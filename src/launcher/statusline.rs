@@ -440,19 +440,21 @@ pub fn run(args: &[String]) -> i32 {
         Some("ensure") => Some(Hook::Ensure),
         _ => None,
     };
+    // Read for every mode, even when unused: exiting first breaks the writer's pipe.
+    let stdin = read_stdin();
     match hook {
         Some(Hook::Inbox) => {
             let db = paths::db_path();
-            if let Some(out) = db.is_file().then(|| inbox(&read_stdin(), &db)).flatten() {
+            if let Some(out) = db.is_file().then(|| inbox(&stdin, &db)).flatten() {
                 println!("{out}");
             }
         }
         Some(Hook::Ensure) => {
-            remember_pane(&read_stdin());
+            remember_pane(&stdin);
             spawn_ensure()
         }
         Some(h) => {
-            record(&paths::statusline_dir(), &read_stdin(), h, now_secs());
+            record(&paths::statusline_dir(), &stdin, h, now_secs());
         }
         None => println!("{}", render(&snapshot(now_secs()))),
     }

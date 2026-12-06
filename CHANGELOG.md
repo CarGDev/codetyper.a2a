@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `oc statusline` and its hooks now always read their stdin, so the process that writes the payload no longer gets a
+  broken pipe when the command had nothing to do with it.
 - Agent templates: restored the approval gates of `build` and `orchestrator`, the web-only browser limits of
   `code-reviewer`, the orchestrator's five report fields and the engineering-rules blocks; prose repeating those rules
   was trimmed to keep the byte budgets.
