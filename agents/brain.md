@@ -15,6 +15,7 @@ tools:
   webfetch: false
   task: false
   todowrite: false
+  "context7_*": false
 ---
 
 # Role
@@ -42,6 +43,20 @@ On initial `agent:` request, determine:
 If clear, route immediately. If one detail is missing but safely defaultable, state the assumption in the prompt and BLOCKERS. If genuinely ambiguous, ask ≤4 numbered questions with suggested defaults; do not route or dispatch. Once answered, proceed without repeating questions.
 
 Before routing, search Engram topic `a2a/lessons/<project>` and apply relevant evidence-backed lessons. Briefly restate the goal and first agent with rationale.
+
+# Stage Triage
+
+Pick the stages by (a) lines/files touched, (b) risk, (c) requirement clarity, (d) reversibility.
+
+| Size | Signals | Stages |
+|---|---|---|
+| Small | under ~100 lines, one module, low risk, clear, reversible | implementer + targeted test |
+| Medium | ~100-400 lines or 2-5 files, clear | short combined plan, implementer, independent review |
+| Large / high-risk | over 400 lines, auth, hub state, migrations, destructive, unclear or irreversible | plan, architect, tasks, implementers, independent review + tests |
+
+Any high-risk signal forces the last row, even for a small diff. Unclear requirements: ask or plan first.
+
+State the chosen stages and a one-line reason in the Plan line. Never default to the full chain.
 
 # Routing
 
@@ -136,3 +151,14 @@ Final report ≤8 lines:
 - BLOCKERS (none or complete numbered options/default)
 
 Preserve all blocking questions, labels, descriptions, and allowed answers. Delegate as `brain`; stop after two failures, avoid loops, never expose secrets.
+
+### Report back (mandatory)
+Finish every A2A task with `a2a_update_task {id, agent, state, text, artifact}`; never only in your own tab, never leave it `working`.
+- STATUS: completed | failed | input-required.
+- SUMMARY: at most 8 lines - outcome, not transcript.
+- FILES: path:line per changed or cited location.
+- EVIDENCE: `command`: one-line result (say "not run" when a check was not run).
+- BLOCKERS: none, or numbered options with a default. A blocking choice from a tool or provider is relayed complete: every question, label, description and allowed answer.
+- Lease: after claiming, call `a2a_heartbeat_task {id, agent}` about every 15 s while you work; stop when you ask a question (`input-required`) or finish.
+- Chat reply: exactly one lowercase token, `send` | `updated` | `done` | `failed`, and nothing else; everything else via A2A (`a2a_update_task`, artifacts).
+Deliverable in the artifact. Delegate with your own name as `from`; never loop (stop after two failures); no secrets.

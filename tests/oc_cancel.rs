@@ -21,8 +21,12 @@ fn sandbox(name: &str) -> PathBuf {
     dir
 }
 
+mod common;
+
 fn oc(dir: &Path, args: &[&str]) -> (String, bool) {
-    let out = Command::new(env!("CARGO_BIN_EXE_codetypera2a"))
+    let mut command = Command::new(env!("CARGO_BIN_EXE_codetypera2a"));
+    common::isolate(&mut command, dir, "/usr/bin:/bin");
+    let out = command
         .arg("oc")
         .args(args)
         .env("A2A_DB", dir.join("hub.db"))
@@ -130,9 +134,11 @@ fn cancel_all_cancels_open_tasks_kills_pending_nudges_and_interrupts_the_running
         "the running session is interrupted once"
     );
     // nothing left to do
-    assert!(oc(&dir, &["cancel", "--all", "--yes"])
-        .0
-        .contains("no open tasks"));
+    assert!(
+        oc(&dir, &["cancel", "--all", "--yes"])
+            .0
+            .contains("no open tasks")
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 

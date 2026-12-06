@@ -1,0 +1,174 @@
+//! Agent registration, listing and session lookups.
+use super::*;
+
+impl Hub {
+    /// Explicit caller sessions are authoritative. NULL is the legacy OpenCode backend.
+    pub(super) fn explicit_backend(
+        &self,
+        agent: &str,
+        session: &str,
+        directory: Option<&str>,
+    ) -> Result<ExplicitBackend, String> {
+        // Session ids are only unique within an agent/project; without a caller directory any row
+        // could belong to another project, so never guess.
+        let Some(directory) = directory else {
+            return Ok(ExplicitBackend::Missing);
+        };
+        let rows = db::sessions(
+            &self.conn,
+            "WHERE session_id = ? AND agent = ? AND status = 'live' ORDER BY created_at DESC",
+            &[session, agent],
+        )?;
+        let Some(row) = rows
+            .into_iter()
+            .find(|row| directory == row.directory || same_project(directory, &row.directory))
+        else {
+            return Ok(ExplicitBackend::Missing);
+        };
+        Ok(match row.backend.as_deref() {
+            None => ExplicitBackend::Valid(BackendKind::Opencode),
+            Some(name) => BackendKind::from_name(name)
+                .map_or(ExplicitBackend::Invalid, ExplicitBackend::Valid),
+        })
+    }
+
+    /// A row for the orchestrator session exists in the same project but is no longer live.
+    fn session_retired(&self, session: &str, project: &str) -> bool {
+        db::sessions(
+            &self.conn,
+            "WHERE session_id = ? AND agent = ? AND status != 'live'",
+            &[session, auth::PRIMARY_AGENT],
+        )
+        .map(|rows| rows.iter().any(|r| same_project(project, &r.directory)))
+        .unwrap_or(true)
+    }
+
+    /// A live row for the orchestrator session in the same project as the credential claims.
+    pub(super) fn session_live(&self, session: &str, project: &str) -> bool {
+        db::sessions(
+            &self.conn,
+            "WHERE session_id = ? AND agent = ? AND status = 'live'",
+            &[session, auth::PRIMARY_AGENT],
+        )
+        .map(|rows| rows.iter().any(|r| same_project(project, &r.directory)))
+        .unwrap_or(false)
+    }
+
+    pub(super) fn register_agent(&self, a: &Args, gate: &Gate) -> Result<Value, String> {
+        let name = need(a, "name")?;
+        gate.may_register(
+            name,
+            s(a, "sessionId"),
+            s(a, "directory"),
+            unix_now(),
+            &|session, project| self.session_retired(session, project),
+        )?;
+        self.tx(|| {
+            let card = json!({
+                "name": name,
+                "description": a.get("description").and_then(Value::as_str).unwrap_or(""),
+                "skills": a.get("skills").cloned().unwrap_or(json!([])),
+                "tags": a.get("tags").cloned().unwrap_or(json!([])),
+                "source": "registered",
+            });
+            let ts = now();
+            Self::db_err(self.conn.execute(
+                "INSERT INTO agents (name, card, status, created_at, updated_at) VALUES (?, ?, 'active', ?, ?) ON CONFLICT(name) DO UPDATE SET card = excluded.card, status = 'active', updated_at = excluded.updated_at",
+                params![name, card.to_string(), ts, ts],
+            ))?;
+            // A registration comes from an opencode session (backend NULL); the dispatcher's headless Claude
+            // sessions (`backend = 'claude'`) are its own and are never retired here.
+            if let (Some(sid), Some(dir)) = (s(a, "sessionId"), s(a, "directory")) {
+                Self::db_err(self.conn.execute(
+                    "UPDATE sessions SET status='stale' WHERE agent=? AND directory=? AND session_id != ? AND backend IS NULL",
+                    params![name, dir, sid],
+                ))?;
+                Self::db_err(self.conn.execute(
+                    "INSERT INTO sessions (agent, directory, session_id, created_at, last_seen_at) VALUES (?,?,?,?,?) ON CONFLICT(agent, directory, session_id) DO UPDATE SET status='live', last_seen_at = excluded.last_seen_at",
+                    params![name, dir, sid, ts, ts],
+                ))?;
+            }
+            Ok(card)
+        })
+    }
+
+    pub(super) fn list_agents(&self, a: &Args, identity: &CallerIdentity) -> Result<Value, String> {
+        let mut st = Self::db_err(self.conn.prepare(
+            "SELECT card FROM agents WHERE card != '{}' AND status = 'active' ORDER BY name",
+        ))?;
+        let mut cards: Vec<Value> = Self::db_err(st.query_map([], |r| r.get::<_, String>(0)))?
+            .flatten()
+            .map(|c| parse(&c))
+            .collect();
+        // Every agent the user has in opencode (not just the installed templates). Hidden ones
+        // (compaction, title, internal reviewers) are left out unless asked for by name or flag.
+        let query = s(a, "query");
+        let want_hidden = truthy_bool(a, "includeHidden");
+        // A Claude caller never reaches for opencode: its agents are the stored cards.
+        let known = (!identity.is_claude())
+            .then(|| crate::opencode::agents(s(a, "directory")).ok())
+            .flatten();
+        if let Some(known) = known {
+            for ag in known {
+                let named = query.is_some_and(|q| q.eq_ignore_ascii_case(&ag.id));
+                if ag.hidden && !want_hidden && !named {
+                    cards.retain(|c| c["name"] != json!(ag.id));
+                    continue;
+                }
+                let card = json!({
+                    "name": ag.id, "description": ag.description, "mode": ag.mode,
+                    "skills": [], "source": "opencode", "hidden": ag.hidden,
+                });
+                match cards.iter_mut().find(|c| c["name"] == json!(ag.id)) {
+                    Some(existing) => *existing = card,
+                    None => cards.push(card),
+                }
+            }
+            cards.sort_by(|x, y| x["name"].as_str().cmp(&y["name"].as_str()));
+        }
+        // never offer the separate harness orchestrator as someone to send work to
+        cards.retain(|c| c["name"] != json!(auth::FORBIDDEN_TARGET));
+        if let Some(q) = query {
+            let q = q.to_lowercase();
+            cards.retain(|c| c.to_string().to_lowercase().contains(&q));
+        }
+        Ok(json!({ "agents": cards }))
+    }
+}
+
+/// Every `agent/*.md` becomes an AgentCard (description + mode from the frontmatter).
+pub(super) fn seed_agent_cards(conn: &Connection, dir: &Path) {
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let fence = Regex::new(r"(?m)^---\s*$").unwrap();
+    let desc_re = Regex::new(r"(?m)^description:\s*(.*)$").unwrap();
+    let mode_re = Regex::new(r"(?m)^mode:\s*(.*)$").unwrap();
+    let quotes = Regex::new(r#"^['"]|['"]$"#).unwrap();
+    let mut names: Vec<(String, std::path::PathBuf)> = rd
+        .flatten()
+        .filter_map(|e| {
+            let n = e.file_name().into_string().ok()?;
+            Some((n.strip_suffix(".md")?.to_string(), e.path()))
+        })
+        .collect();
+    names.sort();
+    for (name, path) in names {
+        let text = std::fs::read_to_string(&path).unwrap_or_default();
+        let head = fence.split(&text).nth(1).unwrap_or("");
+        let cap = |re: &Regex| {
+            re.captures(head)
+                .map(|c| c[1].to_string())
+                .unwrap_or_default()
+        };
+        let description = quotes.replace_all(&cap(&desc_re), "").into_owned();
+        let card = json!({
+            "name": name, "description": description, "mode": cap(&mode_re).trim(),
+            "skills": [], "source": "agent-file",
+        });
+        let _ = conn.execute(
+            "INSERT OR IGNORE INTO agents (name, card, status, created_at, updated_at) VALUES (?, ?, 'active', ?, ?)",
+            params![name, card.to_string(), now(), now()],
+        );
+    }
+}

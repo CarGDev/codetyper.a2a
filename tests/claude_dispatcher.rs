@@ -6,6 +6,8 @@ use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
+mod common;
+
 const BIN: &str = env!("CARGO_BIN_EXE_codetypera2a");
 
 struct Proc(Child);
@@ -45,10 +47,10 @@ impl Env {
             format!(
                 "#!/bin/sh\necho \"$*\" >> {dir}/argv.log\necho \"${{ANTHROPIC_API_KEY:-none}}\" >> {dir}/key.log\npwd >> {dir}/cwd.log\nmode=$(cat {dir}/mode 2>/dev/null || echo complete)\n\
                  id=$(echo \"$2\" | sed -n 's/.*Task \\([0-9a-f-]*\\) is waiting.*/\\1/p')\n\
-                 case \"$mode\" in\n  fail) echo boom >&2; exit 3;;\n  slow) echo $$ > {dir}/slow.pid; sleep 60; exit 0;;\n\
+                 case \"$mode\" in\n  fail) echo boom >&2; exit 3;;\n  maxturns) echo '{{\"type\":\"result\",\"subtype\":\"error_max_turns\",\"is_error\":true,\"num_turns\":100,\"session_id\":\"fake\"}}'; exit 1;;\n  slow) echo $$ > {dir}/slow.pid; sleep 60; exit 0;;\n\
                  esac\n\
                  echo '{hub_call}' | {bin} hub >/dev/null\n\
-                 echo '{{\"type\":\"result\",\"is_error\":false,\"result\":\"ok\",\"session_id\":\"fake\"}}'\n",
+                 echo '{{\"type\":\"result\",\"is_error\":false,\"result\":\"ok\",\"session_id\":\"fake\",\"num_turns\":3,\"total_cost_usd\":0.01,\"usage\":{{\"input_tokens\":11,\"output_tokens\":22,\"cache_creation_input_tokens\":33,\"cache_read_input_tokens\":44}}}}'\n",
                 dir = dir.display(),
                 bin = BIN
             ),
@@ -63,6 +65,12 @@ impl Env {
 
     fn cmd(&self, arg: &str) -> Command {
         let mut c = Command::new(BIN);
+        // an empty environment; PATH stays the real one because some tests wake a real tmux pane
+        common::isolate(
+            &mut c,
+            &self.dir,
+            std::env::var_os("PATH").unwrap_or_default(),
+        );
         c.arg(arg)
             .env("A2A_DB", self.dir.join("hub.db"))
             .env("A2A_DISPATCHER_PID", self.dir.join("d.pid"))
@@ -74,6 +82,9 @@ impl Env {
             .env("DISPATCH_BACKEND", "claude")
             .env("A2A_NO_DISPATCHER", "1")
             .env("DISPATCH_POLL_MS", "100")
+            .env("DISPATCH_REOPEN", "0")
+            // run files and the per-agent MCP config stay inside the test folder
+            .env("A2A_CLAUDE_RUNS_DIR", self.dir.join("runs"))
             .env("DISPATCH_RETRY_BASE_MS", "50")
             .env_remove("TMUX")
             .env_remove("ANTHROPIC_API_KEY")
@@ -86,6 +97,30 @@ impl Env {
 
     fn dispatcher(&self) -> Proc {
         Proc(self.cmd("dispatcher").spawn().unwrap())
+    }
+
+    /// The dispatcher with extra environment variables (the Claude backend's switches).
+    fn dispatcher_with(&self, vars: &[(&str, &str)]) -> Proc {
+        let mut cmd = self.cmd("dispatcher");
+        cmd.envs(vars.iter().copied());
+        Proc(cmd.spawn().unwrap())
+    }
+
+    /// The `--mcp-config` file of the first turn, parsed, with its permission bits.
+    fn mcp_config(&self) -> (Value, u32) {
+        use std::os::unix::fs::PermissionsExt;
+        let line = self.argv().remove(0);
+        let path = line
+            .split(" --mcp-config ")
+            .nth(1)
+            .and_then(|rest| rest.split(' ').next())
+            .unwrap_or_else(|| panic!("no --mcp-config in {line}"))
+            .to_string();
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        (
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap(),
+            mode,
+        )
     }
 
     /// The dispatcher started with an `ANTHROPIC_API_KEY` in its environment and the given auth mode.
@@ -239,7 +274,16 @@ fn a_task_wakes_the_agent_once_resumes_its_session_and_completes() {
     assert_eq!(rows.len(), 1);
     let (backend, session) = rows[0].split_once(' ').unwrap();
     assert_eq!(backend, "claude");
-    assert!(line.contains(&format!("--session-id {session}")));
+    assert!(
+        !line.contains(&format!("--session-id {session}")),
+        "an assignee wake runs in a conversation of its own per task, not in the agent's registered session"
+    );
+    let first_conversation = line
+        .split("--session-id ")
+        .nth(1)
+        .and_then(|r| r.split(' ').next())
+        .unwrap()
+        .to_string();
 
     let second = env.send();
     wait_for("the second task completes", || {
@@ -248,8 +292,10 @@ fn a_task_wakes_the_agent_once_resumes_its_session_and_completes() {
     let argv = env.argv();
     assert_eq!(argv.len(), 2, "{argv:?}");
     assert!(
-        argv[1].contains(&format!("--resume {session}")) && !argv[1].contains("--session-id"),
-        "{}",
+        argv[1].contains("--session-id ")
+            && !argv[1].contains("--resume")
+            && !argv[1].contains(&format!("--session-id {first_conversation}")),
+        "a new task for the same agent starts a fresh conversation: {}",
         argv[1]
     );
     assert_eq!(
@@ -536,4 +582,148 @@ fn the_api_key_is_withheld_from_headless_turns_unless_api_mode_asks_for_it() {
             "A2A_CLAUDE_AUTH={auth}"
         );
     }
+}
+
+#[test]
+fn a_turn_loads_only_the_hub_and_the_servers_the_agent_lists() {
+    let env = Env::new("strict");
+    let _d = env.dispatcher();
+    let id = env.send();
+    wait_for("the task completes", || env.state(&id) == vec!["completed"]);
+    let line = env.argv().remove(0);
+    let strict = line.find("--strict-mcp-config").expect(&line);
+    let config = line.find("--mcp-config").expect(&line);
+    let tools = line.find("--allowedTools").expect(&line);
+    assert!(
+        strict < config && config < tools,
+        "the variadic tools list stays last: {line}"
+    );
+    let (cfg, mode) = env.mcp_config();
+    let servers: Vec<&str> = cfg["mcpServers"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+    assert_eq!(
+        servers,
+        ["a2a", "engram"],
+        "mentor lists mcp__engram__* and the hub"
+    );
+    assert_eq!(mode, 0o600);
+    let text = cfg.to_string();
+    assert!(
+        !text.contains("ANTHROPIC") && !text.contains("test-key"),
+        "{text}"
+    );
+    let _ = std::fs::remove_dir_all(&env.dir);
+}
+
+#[test]
+fn the_strict_config_can_be_switched_off() {
+    let env = Env::new("strict-off");
+    let _d = env.dispatcher_with(&[("DISPATCH_CLAUDE_STRICT_MCP", "0")]);
+    let id = env.send();
+    wait_for("the task completes", || env.state(&id) == vec!["completed"]);
+    let line = env.argv().remove(0);
+    assert!(
+        !line.contains("--strict-mcp-config") && !line.contains("--mcp-config"),
+        "{line}"
+    );
+    assert!(
+        line.contains("--max-turns 100"),
+        "the turn guard is separate: {line}"
+    );
+    let _ = std::fs::remove_dir_all(&env.dir);
+}
+
+#[test]
+fn the_turn_limit_defaults_can_be_changed_and_switched_off() {
+    for (value, want) in [
+        (None, Some("--max-turns 100")),
+        (Some("25"), Some("--max-turns 25")),
+        (Some("0"), None),
+    ] {
+        let env = Env::new(&format!("turns-{}", value.unwrap_or("default")));
+        let _d = match value {
+            Some(v) => env.dispatcher_with(&[("DISPATCH_CLAUDE_MAX_TURNS", v)]),
+            None => env.dispatcher(),
+        };
+        let id = env.send();
+        wait_for("the task completes", || env.state(&id) == vec!["completed"]);
+        let line = env.argv().remove(0);
+        match want {
+            Some(flag) => assert!(line.contains(flag), "{line}"),
+            None => assert!(!line.contains("--max-turns"), "{line}"),
+        }
+        let _ = std::fs::remove_dir_all(&env.dir);
+    }
+}
+
+#[test]
+fn a_run_that_hits_the_turn_limit_fails_the_task_naming_the_limit() {
+    let env = Env::new("maxturns");
+    std::fs::write(env.dir.join("mode"), "maxturns").unwrap();
+    let _d = env.dispatcher();
+    let id = env.send();
+    wait_for("the task fails", || env.state(&id) == vec!["failed"]);
+    let msg = env.rows(&format!(
+        "SELECT status_message FROM tasks WHERE id = '{id}'"
+    ));
+    assert!(
+        msg[0].contains("agent_error") && msg[0].contains("turn limit") && msg[0].contains("100"),
+        "{}",
+        msg[0]
+    );
+    let _ = std::fs::remove_dir_all(&env.dir);
+}
+
+#[test]
+fn the_per_task_session_can_be_switched_off_to_resume_the_agents_session_again() {
+    let env = Env::new("per-agent");
+    let _d = env.dispatcher_with(&[("DISPATCH_CLAUDE_SESSION_PER_TASK", "0")]);
+    let first = env.send();
+    wait_for("the first task completes", || {
+        env.state(&first) == vec!["completed"]
+    });
+    let session = env
+        .rows("SELECT session_id FROM sessions WHERE agent = 'mentor'")
+        .remove(0);
+    assert!(env.argv()[0].contains(&format!("--session-id {session}")));
+    let second = env.send();
+    wait_for("the second task completes", || {
+        env.state(&second) == vec!["completed"]
+    });
+    assert!(
+        env.argv()[1].contains(&format!("--resume {session}")),
+        "{}",
+        env.argv()[1]
+    );
+    let _ = std::fs::remove_dir_all(&env.dir);
+}
+
+#[test]
+fn a_turns_tokens_are_kept_as_a_claude_turn_event_of_its_task_and_not_as_usage() {
+    let env = Env::new("turn-usage");
+    let _d = env.dispatcher();
+    let id = env.send();
+    wait_for("the task completes", || env.state(&id) == vec!["completed"]);
+    wait_for("the turn's usage is recorded", || {
+        !env.rows(&format!(
+            "SELECT detail FROM events WHERE task_id = '{id}' AND kind = 'claude_turn'"
+        ))
+        .is_empty()
+    });
+    let row = env.rows(&format!(
+        "SELECT tokens_in || ' ' || tokens_out || ' ' || tokens_cache_read || ' ' || tokens_cache_write FROM events WHERE task_id = '{id}' AND kind = 'claude_turn'"
+    ));
+    assert_eq!(row, ["11 22 44 33"]);
+    assert_eq!(
+        env.rows(&format!(
+            "SELECT CAST(COUNT(*) AS TEXT) FROM events WHERE task_id = '{id}' AND kind = 'usage'"
+        )),
+        ["0"],
+        "usage events stay with the transcript ingester"
+    );
+    let _ = std::fs::remove_dir_all(&env.dir);
 }

@@ -3,18 +3,25 @@ mod check_models;
 mod cleanup;
 mod cli;
 mod dispatcher;
+mod doctor;
 mod eval;
+mod eval_env;
 mod hub;
+mod identity;
+mod inbox;
 mod launcher;
 mod model_guard;
 mod models;
 mod ollama;
 mod opencode;
 mod paths;
+mod policy_migrate;
+mod stale;
 mod stats_view;
 mod sys;
 mod targets;
 mod trace;
+mod usage;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -32,6 +39,10 @@ fn main() {
         Some("update") => cli::init(&[rest, &["--md-only".to_string()]].concat()),
         Some("uninstall") => cleanup::uninstall(rest),
         Some("reinstall") => cleanup::reinstall(rest),
+        Some("doctor") => doctor::run(rest),
+        Some("identity") => identity::run(rest),
+        Some("usage") => usage::cmd::run(rest),
+        Some("inbox") => inbox::run(rest),
         Some("hub") => hub::server::run(),
         Some("dispatcher") => dispatcher::dispatcher::run(),
         Some("oc") => launcher::oc::run(rest),

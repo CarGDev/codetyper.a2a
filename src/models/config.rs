@@ -94,6 +94,11 @@ fn set_frontmatter_model(text: &str, model: &str) -> Option<String> {
     Some(format!("---\n{}{tail}", fm.replacen(line, &new, 1)))
 }
 
+/// `text` as `sync_agent_files` would leave it for `model`: the same text when it has no model line or names it.
+pub fn with_saved_model(text: &str, model: &str) -> String {
+    set_frontmatter_model(text, model).unwrap_or_else(|| text.to_string())
+}
+
 /// opencode takes an agent's model from its file before `opencode.jsonc`, so a model chosen here
 /// (or kept across `init --force`) has to be written into the installed agent file as well.
 /// Returns how many files changed.

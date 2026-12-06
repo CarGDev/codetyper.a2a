@@ -4,7 +4,7 @@ use std::process::{Command, Output};
 
 mod common;
 
-use common::{BIN, run, sandbox, text};
+use common::{BIN, oc_link_state, run, sandbox, text};
 #[test]
 fn the_dry_run_changes_nothing() {
     let home = sandbox("dry");
@@ -100,7 +100,13 @@ fn uninstall_deletes_everything_and_reinstall_ends_clean() {
         "no backup folder"
     );
 
+    let oc_before = oc_link_state();
     let out = run(&home, &["reinstall", "--yes"]);
+    assert_eq!(
+        oc_link_state(),
+        oc_before,
+        "reinstall touched the oc link next to the test binary"
+    );
     assert!(out.status.success(), "{}", text(&out));
     assert!(text(&out).contains("verified"), "{}", text(&out));
     assert!(

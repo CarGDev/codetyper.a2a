@@ -98,7 +98,8 @@ fn agent_model_is_a_tier() {
 
 #[test]
 fn agent_tools_keep_only_enabled_ones_and_add_companions() {
-    let f = front(&agent("orchestrator", ORCH, None).unwrap());
+    // an agent the plan does not know (one the user added) keeps all three companions, as opencode would give it
+    let f = front(&agent("my-own-agent", ORCH, None).unwrap());
     let tools: Vec<&str> = line(&f, "tools").unwrap().split(", ").collect();
     assert_eq!(
         &tools[..4],
@@ -284,7 +285,7 @@ fn every_embedded_agent_and_command_converts_to_valid_frontmatter() {
         commands += 1;
     }
     assert!(
-        agents >= 22 && commands >= 3,
+        agents >= 22 && commands >= 6,
         "{agents} agents, {commands} commands"
     );
 }
@@ -316,5 +317,92 @@ fn every_agent_converted_with_its_tier_is_haiku_or_sonnet() {
             matches!(model, Some("haiku" | "sonnet")),
             "{name}: {model:?}"
         );
+    }
+}
+
+fn companions_of(name: &str) -> Vec<String> {
+    let f = front(&agent(name, ORCH, None).unwrap());
+    line(&f, "tools")
+        .unwrap()
+        .split(", ")
+        .filter_map(|t| t.strip_prefix("mcp__").and_then(|t| t.strip_suffix("__*")))
+        .filter(|server| *server != "a2a" && *server != "playwright")
+        .map(String::from)
+        .collect()
+}
+
+#[test]
+fn each_agent_gets_only_the_companions_its_job_calls_for() {
+    for (name, expected) in [
+        ("orchestrator", vec!["codegraph", "engram"]),
+        ("brain", vec!["codegraph", "engram"]),
+        ("mentor", vec!["codegraph", "engram"]),
+        ("build", vec!["codegraph", "context7"]),
+        ("code-reviewer", vec!["codegraph"]),
+        ("doc-lookup", vec!["context7"]),
+        ("summarizer", vec![]),
+        ("test-runner", vec![]),
+        ("git-historian", vec![]),
+        ("my-own-agent", vec!["codegraph", "engram", "context7"]),
+        ("Build", vec!["codegraph", "engram", "context7"]), // the plan matches names exactly
+    ] {
+        assert_eq!(companions_of(name), expected, "{name}");
+    }
+}
+
+#[test]
+fn an_agent_is_never_stripped_of_a_companion_its_own_template_names() {
+    let mut conflicts: Vec<String> = Vec::new();
+    let agents = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("agents");
+    for entry in std::fs::read_dir(agents).unwrap().flatten() {
+        let name = entry
+            .path()
+            .file_stem()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned();
+        let full = std::fs::read_to_string(entry.path()).unwrap();
+        // the body only: the frontmatter itself now names the companions an agent does NOT get
+        let text = full.split_once("\n---\n").map_or("", |(_, body)| body);
+        let got = companions_of(&name);
+        let lower = text.to_lowercase();
+        // any spelling a body can use for a companion: its name, its tool prefix, or engram's `mem_*` tools
+        for (server, markers) in [
+            ("codegraph", &["codegraph"][..]),
+            ("context7", &["context7"][..]),
+            ("engram", &["engram", "mem_"][..]),
+        ] {
+            let mentioned = markers.iter().find(|m| lower.contains(**m));
+            if let (Some(marker), false) = (mentioned, got.iter().any(|g| g == server)) {
+                conflicts.push(format!(
+                    "{name} mentions {marker:?} but would not get {server}"
+                ));
+            }
+        }
+    }
+    assert!(conflicts.is_empty(), "{}", conflicts.join("\n"));
+}
+
+#[test]
+fn the_opencode_templates_switch_off_exactly_the_companions_the_plan_leaves_out() {
+    let agents = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("agents");
+    for entry in std::fs::read_dir(agents).unwrap().flatten() {
+        let name = entry
+            .path()
+            .file_stem()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned();
+        let text = std::fs::read_to_string(entry.path()).unwrap();
+        let wanted = super::super::companions::for_agent(&name);
+        let frontmatter = text.split("\n---\n").next().unwrap();
+        for server in super::super::companions::SERVERS {
+            let off = frontmatter.contains(&format!("\"{server}_*\": false"));
+            assert_eq!(
+                off,
+                !wanted.contains(&server),
+                "{name}: {server} (opencode tools map)"
+            );
+        }
     }
 }

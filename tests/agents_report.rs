@@ -44,7 +44,7 @@ fn report_section(text: &str) -> Option<String> {
 fn report_block_is_byte_equal_to_docs_in_every_template() {
     let expected = canonical();
     assert!(
-        expected.starts_with(HEADING) && expected.len() < 700,
+        expected.starts_with(HEADING) && expected.len() < 1_100,
         "{expected}"
     );
     let mut carrying = 0;
@@ -92,4 +92,50 @@ fn no_template_reports_open_issues_or_suggested_next() {
             "{name} still asks for OPEN ISSUES"
         );
     }
+}
+
+#[test]
+fn every_reporting_template_carries_the_one_token_chat_rule() {
+    let block = canonical();
+    for token in ["`send`", "`updated`", "`done`", "`failed`"] {
+        assert!(block.contains(token), "canonical block lacks {token}");
+    }
+    assert!(block.contains("exactly one lowercase token"), "{block}");
+    assert!(block.contains("everything else via A2A"), "{block}");
+    for (name, text) in templates() {
+        if name == "orchestrator" {
+            continue;
+        }
+        let section = report_section(&text).unwrap_or_default();
+        assert!(
+            section.contains("exactly one lowercase token")
+                && section.contains("everything else via A2A"),
+            "{name} lacks the one-token chat rule"
+        );
+    }
+}
+
+const HEARTBEAT_RULE: &str = "- Lease: after claiming, call `a2a_heartbeat_task {id, agent}` about every 15 s while you work; stop when you ask a question (`input-required`) or finish.";
+
+#[test]
+fn every_reporting_template_tells_its_agent_to_heartbeat_while_working() {
+    assert!(
+        canonical().contains(HEARTBEAT_RULE),
+        "docs/report-back.md lacks the lease rule"
+    );
+    let mut carrying = 0;
+    for (name, text) in templates() {
+        let Some(section) = report_section(&text) else {
+            continue;
+        };
+        assert!(
+            section.contains(HEARTBEAT_RULE),
+            "{name} lacks the heartbeat rule"
+        );
+        let lease = section.find(HEARTBEAT_RULE).unwrap();
+        let chat = section.find("- Chat reply:").unwrap();
+        assert!(lease < chat, "{name}: the chat reply stays the last bullet");
+        carrying += 1;
+    }
+    assert_eq!(carrying, 21);
 }

@@ -23,6 +23,8 @@ export interface Snapshot {
   tasks: Task[];
   progress: { done: number; total: number };
   today: { tokens_in: number; tokens_out: number; cost_usd: number };
+  /** Results waiting for an orchestrator session (absent in an older `oc status --json`). */
+  pending?: { waiting: number };
 }
 
 export const EMPTY: Snapshot = {
@@ -71,7 +73,9 @@ export const cost = (usd: number): string => `~$${usd.toFixed(usd >= 1 ? 2 : 4)}
 export const statusLine = (s: Snapshot): string => {
   const open = s.tasks.filter(isOpen).length;
   const t = s.today.tokens_in + s.today.tokens_out;
-  return `a2a ${s.dispatcher ? "●" : "○"} ${open} open · ${cost(s.today.cost_usd)} · ${tokens(t)} tok today`;
+  const base = `a2a ${s.dispatcher ? "●" : "○"} ${open} open · ${cost(s.today.cost_usd)} · ${tokens(t)} tok today`;
+  const waitingResults = s.pending?.waiting ?? 0;
+  return waitingResults > 0 ? `${base} · ${waitingResults} results waiting` : base;
 };
 
 export type Change = { kind: "input" | "done" | "failed" | "cap"; task: Task };

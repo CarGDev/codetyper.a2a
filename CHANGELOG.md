@@ -4,6 +4,728 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project aims to follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.0.x] - unreleased
+
+### Added
+
+- **Identity hardening U5c: review fixes.** Enabling identity is refused in this release: `init --identity --yes` and
+  `identity reissue --yes` exit 1 with `identity cannot be enabled yet: ...` and write nothing, because nothing mints the
+  credential the orchestrator's hub needs (one constant, `CREDENTIAL_MINTER_AVAILABLE`, flips with per-agent credentials,
+  U6); the dry runs print the plan plus that reason. `identity status` and the `doctor` `identity` check warn loudly about a
+  list that already exists, and `identity disable` still works. Key ids are now 16 hex characters (64 bits). A runtime
+  home that anyone can write is refused. The ed25519 signing key is zeroed on drop (dalek `zeroize` feature, no lock
+  change). The kid sidecar and the backup copy no longer follow symlinks, stale `<agent>.key.new` files are cleaned under
+  the lock, `disable` re-checks under the lock, a repeated or empty `--dir` is a usage error, and a cross-process test
+  proves racing enables create once. Known limits stated: an absent list means the legacy open mode, and `disable` opens a
+  fail-open window by design.
+
+- **Identity hardening U5b: key files and the commands.** `codetypera2a init --identity [--yes]` (dry run by default, stands
+  alone; `--dir` is the runtime home) creates the orchestrator's signing key `auth/signing/orchestrator.key` (ed25519 seed
+  as 64 hex + newline, 0600 from creation, seed from the OS `getentropy`, never a fallback) and adds its public key to
+  `auth/trusted-keys` (kid = first 8 hex of the SHA-256 of the public key; at most 2 keys); it is idempotent, completes a
+  half-done state without regenerating, refuses a full list (`identity reissue`) and refuses symlinked or loosely
+  permissioned folders. `identity reissue <agent> [--yes]` rotates a key (previous kid kept as the second key, old key
+  backed up 0600, at most 5 backups) and `identity disable [--yes]` moves the list away (legacy trust; `init --identity
+  --yes` rebuilds it from the kept keys). All writers take `auth/.lock`; key buffers are zeroed after use; nothing but key
+  ids is ever printed. New direct dependency `sha2` (already in the lock through ed25519-dalek; lock change: one line in
+  the package's dependency list). Minting credentials (U6) is not part of this: with a list but no minted credential
+  every connection is `Enforced(None)`.
+
+- **Identity hardening U1d: final review fixes.** With a credential, creating a task now checks `fromDirectory` AND
+  `directory` against the credential's project (the missing one is derived), `blockedBy` and `referenceTaskIds` cannot
+  reach into another project, and registering any agent's session row needs a `directory` in the credential's project
+  (the stale-marking and insert now run in one transaction). A retired primary session is refused with
+  `denied: primary session retired; start a new session` (recovery: a new session and credential). The one-shot credential
+  file is consumed before the revocation lists are evaluated; the invisible-character set is an explicit documented list;
+  the git probe cache is bounded (256 entries, paths over 4096 bytes never probed); the lease deadline for a huge length is
+  capped instead of overflowing. Known limits, plainly: a credential can claim and complete a task it created itself;
+  `to` and `contextId` routing are not bound; the one-shot unlink has a microsecond same-user window; without a
+  credential everything above is unauthenticated.
+
+- **Identity hardening U5a: safe key list and status.** `auth/trusted-keys` is read through a no-follow, descriptor-checked
+  open (regular file, same owner, not group/world-writable, at most 16 KiB) and requires a private `auth/` directory; any
+  other state of an existing list fails closed, an absent list stays the legacy open mode (a FIFO used to hang the hub
+  start). New read-only `codetypera2a identity status` and a `doctor` `identity` check (appended last; off is a PASS)
+  report key ids, signing-key file modes and the problem class, never key bytes. Not in this unit (U5b): `init --identity`,
+  `identity reissue`, `identity disable`, key generation and the signing-key reader.
+
+- **Identity hardening U1c: re-review fixes.** `register_agent` for the primary re-checks the credential's expiry and
+  revocation and refuses to revive a retired session (a first registration of a session with no row stays possible: for an
+  OpenCode orchestrator it is the only writer); this is also a behaviour change for the primary name on a connection
+  without a credential (denied since U2). Names with invisible format characters are refused under an enforced gate.
+  With a credential, replies, cancels, claims, updates and heartbeats on a task of another project are refused
+  (`denied: task belongs to another project`; rows without a directory are not compared). The one-shot credential file is
+  unlinked only if the name still points at the file that was opened. Timestamp arithmetic in `auth/` is saturating
+  (verified in debug and release). Known limits, plainly: the `to` of a task, `referenceTaskIds` and `contextId` routing are
+  not bound to the caller; reads are unscoped; `register_agent` accepts any non-primary name (lookalike names are
+  distinct, non-primary rows); without a credential `agent`/`from` stays unauthenticated.
+
+- **Identity hardening U4: credential lifecycle.** `auth/revoked-jti` and the new `auth/revoked-kid` are re-checked on every
+  gated call (cached by device, inode, size, mtime, ctime and a hash of the first 4 KiB), so a revocation written while the
+  hub runs takes effect on the next call. A list that is unreadable, a symlink, not a regular file, owned by someone else,
+  group/world-writable, over 64 KiB or over 4096 lines fails closed for credentials; connections without a credential are
+  unchanged. Timestamp arithmetic in claim checks, the gate and the replay registry is now saturating (i64 extremes
+  panicked in debug builds). Boundary, malformed-input, fuzz, concurrency and registry-bound tests pin the behaviour.
+  Replay memory is still in-process and lost on restart (bounded by the 15 minute lifetime and the consumed credential
+  file); no persistence was added.
+
+- **Identity hardening U1b: review fixes.** Caller binding now re-checks credential expiry and session liveness on every
+  call (`denied: credential expired` / `denied: primary session could not be validated`) and also covers `cancel_task`
+  and the `from` of a `send_message` reply, so an authenticated orchestrator can no longer post or cancel as an assignee.
+  Open mode and connections without a credential are unchanged (goldens). The credential file is opened with
+  `O_NOFOLLOW` and checked on the descriptor; a poisoned replay-registry lock is its own error and still fails closed;
+  the `auth` module doc is scoped to what is actually gated. Known limits: without a credential (every assignee today)
+  `agent`/`from` is unauthenticated, so any local process can act as any agent; revocation lists are now live (U4);
+  `trusted-keys` is read without mode/owner/symlink checks until the key-list unit (the revocation lists always were checked); `Hub::call` is `Gate::Open` for in-process
+  callers (launcher panel, e2e harness, tests); reads are unscoped (U3).
+
+- **Identity hardening U2: primary session rows (G6).** With keys enforced, `register_agent` for `orchestrator` (or a
+  case/whitespace/control-character variant) is accepted only from the authenticated orchestrator for its own credential's
+  session and project; otherwise it is refused with `denied: the primary agent session is registered by the runtime` and
+  nothing is written, so a forged session row written through the hub tool can no longer make `session_live` true (a process that writes the database file directly still can). Open mode is byte-identical; other
+  agent names are unchanged. Same-user processes that can read the runtime home or the database are not defended.
+
+- **Identity hardening U1: caller binding.** With keys enforced and a credential on the connection, `claim_task`,
+  `update_task` and `heartbeat_task` refuse an `agent` that differs from the credential's agent
+  (`denied: argument does not match the authenticated caller`; the argument is only checked, never used as identity).
+  Open mode and connections without a credential are unchanged (assignees get credentials with U6). The `auth` module
+  doc no longer claims arguments never establish identity for every tool. Still opt-in; nothing is default-on.
+
+- **Token meter review fixes (M-fix).** The feed now runs each `Backend::usage` call on a bounded helper thread too (a hung
+  `opencode api` call can no longer exceed the 1.5 s budget; at most one abandoned helper lives, a new run waits for it) and
+  catches a panic in a helper without using its message. The stage reads its settings, ledger folder and clock from a
+  `Feed` field of the dispatcher (the `cfg!(test)` shortcut is gone; a test runs the real stage over a temp folder);
+  tests moved to `usage_feed_test_support.rs`. The footer no longer recolours the a2a status: the level is a text marker
+  on the meter only (` ▲` warn, ` ‼` alert), and only the whole word `credits` is rewritten. README now documents the
+  first-sighting under-count, the v1 re-seed and `O_NOFOLLOW`.
+
+- **Token meter in the opencode footer (item 2, U5/U6).** `plugins/a2a/usage-logic.ts` (pure, tested with `bun test`) parses
+  `codetypera2a usage --json` defensively (odd input hides the meter, an error shows a fixed `usage: settings invalid`, a
+  ledger warning adds a fixed marker, text cut to 60 chars with control characters and ANSI removed) and schedules the call:
+  at most one process in flight, one call per 30 s, 3 s timeout (killed), last good value kept 5 minutes. `panels.tsx` appends
+  it after the existing status with ` · `. README, INSTALL and SECURITY describe it (tokens, not credits; hub-registered
+  sessions only; first-sighting rule; opencode only). `tests/plugin_usage.rs` pins the wiring and that no network or auth read exists.
+
+- **Token meter dispatcher feed (item 2, U4).** A new tick stage, `usage feed` (`src/dispatcher/usage_feed.rs`), feeds the
+  ledger when `usage.json` enables the meter. It does nothing when the meter is off or the file is invalid (the file is
+  re-read only when its modification time or size changes; an invalid file is logged once per change), runs at most every
+  30 s and stops after 1.5 s (round-robin: the next run resumes after the last session it reached), reads each live,
+  hub-registered opencode session through `Backend::usage` only (no credentials, no opencode files), and ingests the
+  cumulative tokens with the provider from the answer (a session with no provider is skipped). Every first sighting is
+  seeded: the data fetched carries no creation time, so usage before the meter first saw a session is not counted. The
+  ledger call runs on a helper thread and is waited for at most the remaining deadline, so a busy ledger skips the run
+  (logged once per minute) and can never stall or fail a tick; a failing session is logged once per hour without its id;
+  at most one `usage_fed` event per 10 minutes, counts only. A restart or a second dispatcher never double counts (the
+  baselines persist, the ledger lock serialises). `local_offset` in `usage/cmd.rs` became `pub(crate)` (visibility only).
+
+- **Token meter ledger, review fixes (U2b).** Rows (version 2) now store the session's cumulative counters, and crash
+  recovery and a lost baseline SET each session's baseline from the last row's cumulative instead of adding deltas, so a
+  counter reset followed by a crash no longer double counts (rows from older builds are folded best effort and flagged
+  `ApproximateBaseline`). A session the ledger has never seen is seeded (`FirstSeen::Seed`, the default) instead of billing
+  its whole lifetime to this cycle; `FirstSeen::FromCreated(ts)` counts from zero only when the session was created at or
+  after the cycle start. The lock is `try_lock` polled for 2 s (25 ms steps) and every call returns a typed `Busy` instead of
+  waiting forever (the `usage` command shares that lock code and message). Rows and the baseline carry a version and ignore
+  unknown fields (an older binary no longer quarantines a newer binary's rows); the baseline remembers when each session
+  changed and drops sessions untouched for 90 days without rows in the cycle; `Ledger::open(dir, now, tz, config)` sets the
+  rotation limit to the start of the previous cycle (the plain constructor is test-only). Files are opened with `O_NOFOLLOW`
+  (macOS, Linux and FreeBSD constants), session and model ids are cut at 256 bytes and the provider at 64, the quarantine
+  copy's folder is synced, and `Usage::since` / `is_zero` no longer overflow on huge or negative counters. Only tokens are
+  recorded: a change of cost alone appends nothing.
+
+- **`codetypera2a usage` (token meter, item 2, U3).** An opencode-only, read-only-by-default view of the tokens opencode
+  reported for one provider in the current cycle: `usage [--json] [--set key=value]`. Text: the meter line, `level:`
+  and the line "counts tokens reported by opencode for provider <p>; these are not Copilot billing credits"; `--json` is a
+  stable object (`enabled, provider, budgetTokens, resetDay, warnAt, alertAt, cycleStart, nextReset, usedTokens, level, text,
+  hidden, warn, error`) that also answers, with `error`, when the settings file is bad (exit 1). Settings are in
+  `<runtime-home>/usage.json` (read with a 64 KiB cap, strict JSON, no repeated or unknown keys, validated; a symlink is
+  refused; a missing file is the defaults, the meter off). `--set budget|reset_day|enabled|provider|warn_at|alert_at=VALUE`
+  (each key once) validates the whole new setting, then writes atomically with mode 0600 after a `usage.json.bak-<UTC>` copy;
+  an invalid value is exit 2 and nothing is written. The read path never creates a file or folder, never quarantines
+  (corrupt lines are only counted and shown as a warning) and waits at most 2 s for the ledger lock (`ledger is busy, try
+  again`). The local UTC offset is read once from the system (`TZ` honoured); `A2A_USAGE_NOW` replaces the clock for tests.
+  `doctor` gains `usage-meter` (appended last; PASS off/on, WARN for an invalid settings file). Nothing feeds the ledger yet.
+
+- **Policy migration, last re-check findings (U6c).** The automatic additions are now an explicit allow-list
+  (`AUTO_ADDED_KEYS` = `smallDefault`), so a future release key the guard reads is only listed as "needs review" and added
+  with `--accept-new-models` (a test derives the guard's keys from `model_guard::Policy` and fails if one is auto-added).
+  Escaped items are cut before escaping, never inside an escape; restriction items match exactly (documented). The
+  "is this the policy the hub reads" test now resolves a missing file by its folder, so a relative `--dir` or `A2A_POLICY`
+  gives no false warning (`A2A_POLICY` still does not expand `~`). The backup listing stops at 10,000 entries (nothing is
+  pruned then, a rollback is refused) and symlinks or folders named like backups are counted ("N unusual entries
+  ignored"). `doctor` says an edited policy passes with your differences kept and points at `check-models` (it flags
+  read-only agents above the cheap tier, such as a pre-2.2.1 `mentor`).
+
+- **Token meter ledger (item 2, U2), no command yet.** `src/usage/ledger.rs` stores what opencode reported, as TOKENS
+  (opencode-only, never Copilot billing credits, no credential or auth file read): an append-only
+  `<runtime-home>/usage/ledger.jsonl` (one row per delta: seq, UTC timestamp, session, provider, model, the five counters,
+  cost; ids and counts only), a `baseline.json` of the last cumulative totals per session, and a flock on `ledger.lock`
+  held around every ingest and every read, so threads and processes never double count. A counter reset counts from zero
+  (the existing `Usage::since` rule), the same totals add nothing, and totals of another provider are remembered but never
+  billed. A crash between the append and the baseline write is repaired from the row's `seq` on the next call. A line
+  that does not parse (or one cut short by a crash) moves to `ledger.jsonl.corrupt-<UTC>` and the good lines stay; a corrupt
+  baseline is renamed `baseline.json.corrupt-<UTC>` and rebuilt from the ledger. At 5 MiB the ledger rotates to
+  `ledger.jsonl.1` / `.2` (three files at most; the oldest is dropped only when all its rows are older than what a total
+  still needs, otherwise rotation is skipped and flagged). Folder 0700, files 0600 from creation, a symlinked folder or
+  file is refused, sums saturate, a clock that went backwards is accepted and flagged.
+
+- **Policy migration review fixes (U6b).** The policy is a security control, so the migration no longer loosens it: an entry
+  of `allow`, `agentDefaults` or `reviewBy` that the release has and the file lacks is only listed ("not added"; a deletion
+  cannot be told from a new entry) and is added only with `--accept-new-models` (plus `--yes`); items of `denyPatterns`,
+  `blocked` and `readOnlyAgents` the release has and the file lacks are listed (cleaned, cut at 80 characters) and appended
+  only with `--accept-new-restrictions`; keys the guard does not read (such as `smallDefault`) are still added by `--yes`.
+  A missing restriction is a new state: `doctor` WARNs with the exact command and the plain `init` hint names it, and it is
+  never a pass; a `mentor` (or any entry) only the user has is kept and no longer hides other differences (the pre-2.2.1
+  `mentor` special case is gone: it is a user-only entry, shown as a difference). Every outcome prints the full path and
+  whether it is the policy the hub reads (or a WARNING that the hub reads another file). The newest backup is chosen by
+  stamp then number (`-10` is newer than `-2`), names that are not exactly `model-policy.json.bak-<stamp>[-N]` are ignored
+  and never deleted, at most 20 backups are kept, a rollback restores byte for byte and warns when the file is not valid JSON,
+  and a second `--policy-rollback --yes` undoes the first. `--accept-new-*` with `--policy-rollback` is a usage error.
+
+- **Token meter groundwork (item 2, U1), no command yet.** `src/usage/` holds the pure rules of an opencode-only meter
+  that counts the TOKENS opencode reports for one provider (default `github-copilot`, matched exactly on the part of the
+  model id before the `/`), not billing credits, and never reads credentials or auth files: the cycle window from a reset
+  day (1 to 28) at local midnight for a fixed UTC offset (month ends, leap years and the December-to-January rollover
+  covered), the sum of ledger rows in `[cycle start, now)` (input + output + reasoning tokens; cache reads and writes are not
+  counted; saturating), the text `22,798 / 30,000 tokens · resets Dec 1` (`N tokens this cycle · resets Mon D` without a budget;
+  hidden with no usage and no budget), the level (normal, warn at 80%, alert at 95%, compared in whole basis points so 95% of
+  20,000 is exactly the line), and the settings with validation that names the wrong field (disabled by default). The ledger
+  store, the `usage` command, the dispatcher hook and the panel come in the next units.
+
+- **`init --diff` review fixes (U5b).** Every printed key and text line is cleaned (control characters shown as `\xNN`,
+  long ones cut at 80), a key that looks like a token is shown as `(redacted key)`, and key paths are walked as segments,
+  so a server named `a.b` is one name. `default_agent` is shown only when it is a shipped agent name. Models saved in
+  `opencode.jsonc` are applied to the template before comparing (a `models` run is no longer a wall of edits). A file that
+  cannot be read, a template that does not convert for Claude Code and a symlink (with its target class) are refusals; a
+  difference only in line endings says so; `not previewed` now also lists the `oc` link, `--shell`, `--tools` and the
+  `.bak-a2a` copy of legacy Claude files. Golden tests pin what plain `init` writes into `opencode.jsonc` and
+  `~/.claude.json` (empty config, another server, edited or dead `a2a` entry), and a test proves `init --diff` (also
+  `--vscode`, with and without `CODETYPERA2A_HOME`) leaves the whole tree identical.
+
+- **Model policy migration (U6): `init --policy-migrate` and `init --policy-rollback`.** `src/policy_migrate.rs` tells
+  a `model-policy.json` that is missing, current, older than the release (keys it lacks, or `mentor` still read-only),
+  edited, invalid (not JSON, a repeated key, not an object) or unreadable, and merges the release in: new top-level keys
+  and new `allow` / `agentDefaults` / `reviewBy` entries are appended, every value the user has stays, the user's key order
+  is kept, differing values are listed as conflicts (names only), and merging twice equals merging once. The commands are a
+  dry run unless `--yes`; a write makes `model-policy.json.bak-<UTC>` first (never over an older backup) and replaces the
+  file atomically with its own mode; a symlink or symlinked folder, invalid JSON or an unreadable file is refused (exit 1);
+  `--policy-rollback` restores the newest backup byte for byte after backing up the current file (no backup: exit 1); they
+  take only `--dir` and `--yes` (anything else, `--diff` included: exit 2). Plain `init` still never migrates: it keeps an
+  existing policy and now says "run init --policy-migrate to review new policy keys" when it is older. `doctor` shares the
+  detector and names the command in its WARN. Without `--dir` the file is the one the hub reads (`A2A_POLICY` or the runtime home);
+  with `--dir` it is `<dir>/a2a/model-policy.json`, where `init` installs it.
+
+- **`codetypera2a init --diff` (U5).** A preview of what `init` would change that writes nothing (no file, no folder,
+  no `oc` link, no tool setup, no `claude plugin` command, no hub). Per file: create, update, keep-edited, unchanged or
+  refuse, with a compact diff (40 lines, then "... N more lines") for agent, command and plugin files and sizes for the
+  rest; for `opencode.jsonc` and `~/.claude.json` only the key names that would change (the `default_agent` agent name
+  is shown when it looks like one), never values. It uses the install's own rules: the Claude manifest and `stale::classify`,
+  and the same MCP merge functions (`merge_registration`, `merge_servers`, extracted from `register_mcp`, which behaves as
+  before). `--vscode` is the existing VS Code dry run. Exit 0, 1 on a refusal, 2 on a usage error (`--yes` included).
+  Not previewed (listed in the output): skills, agent models, Ollama, `CLAUDE.md`, pane mod files, plugin registration,
+  `settings.json` keys. Plain `init` is unchanged and still has no dry run.
+
+- **VS Code command, last review findings (V4c).** `init --vscode` now exits 1 when an item is refused at WRITE time
+  (it changed, or a symlink appeared, after the plan was shown), not only for a refusal in the plan. `uninstall --vscode`
+  refuses a symlinked manifest (or `.github`) up front, with exit 1, before anything is read or deleted (dry run too);
+  it re-reads an MCP file just before rewriting it and refuses if it changed meanwhile. The user MCP file is checked
+  against the home folder at write time, so a `~/.copilot` symlink created after the plan is never written or chmodded
+  through. The home-folder test compares device and inode (a differently-cased spelling on a case-insensitive
+  filesystem is still the home), `--vscode` given twice is a usage error (exit 2), and the engine refuses the allowed
+  folder itself as a target. Behaviour change on the Claude path: the manifest is now saved atomically (temp file, sync,
+  rename), with mode 0644, and a symlinked manifest is refused instead of written through. A file that cannot be read is
+  kept as it is (reported as kept or refused), never counted as "unchanged". Tests: `reinstall` honours `A2A_NO_LINK=1`
+  (set by the test helper) so no `oc` link is created next to the test binary; the snapshot helper of
+  `tests/init_vscode.rs` now sees folders and modes.
+
+- **VS Code command hardened after the second review (V4b).** `init --vscode` cannot be combined with `--opencode`,
+  `--claude` or `--all` (exit 2, nothing written) and rejects any other flag before doing anything; `--workspace` may be
+  given once and may not be `/` or your home folder (even if it is a git repository). `uninstall --vscode` stops with
+  exit 1 and removes nothing when the manifest is damaged (also in a dry run), checks for a symlink on the way before
+  every write or delete (refusing that item and going on with the others), reports a manifest write failure, refuses an
+  MCP file that repeats a key, and removes the `a2a` entry only when it is exactly what the current binary writes (an entry
+  from an older release or another exe path is kept). The engine fails closed for a path outside its folder, refuses an
+  item whose file changed between the plan and the write, never deletes a file that already sits at its temp name, and
+  `mcp_merge` reports a repeated key through a typed flag instead of matching error text. The Claude install prints
+  `warning: the install manifest is damaged; edited files are treated as legacy` (its behaviour is unchanged; a stricter
+  rule is a follow-up decision). A second `init --vscode` writes 0 files, except that a user MCP file with a wider mode than
+  0600 is tightened.
+
+- **`codetypera2a inbox` (V5, U5).** A read-only list of what waits for an agent, for people and for poll-only hosts
+  such as VS Code: `inbox [--agent <name>] [--dir <folder>] [--as assignee|requester] [--json] [--limit N]`. Assignee:
+  submitted or working tasks for the agent (or `any`), not blocked on dependencies; requester: unseen questions,
+  results and dead letters. Only tasks in the folder or below it (a sibling like `/proj-other` is not below `/proj`);
+  tasks without a folder are not shown. It opens the hub read-only (never creates, migrates, marks seen or heartbeats;
+  a missing hub is an empty list with exit 0, an unreadable or older one exits 1), prints ids, states, ages, lease and a
+  title cut to 80 characters without escape or control characters, and for a question only the number of numbered
+  options; never artifacts, messages or session ids. `--agent` may be left out only when exactly one agent has a live
+  session in the folder (else exit 2). `--limit` is clamped to 1..200, a non-number exits 2. The VS Code agent files
+  now mention the command in their poll note (their golden files were regenerated with `UPDATE_GOLDEN=1`).
+
+- **VS Code write engine hardened after the independent review (V3b).** An existing file that cannot be read
+  (permissions, not UTF-8, a folder) is now refused and left alone instead of being planned as new and replaced without
+  a backup, in the VS Code engine and in the Claude installer (`stale::classify` has a new `Unreadable` outcome; only
+  "not found" means absent). The manifest is written atomically (temp file, fsync, rename, mode 0644, folder synced),
+  never through a symlink, and a missing manifest is told apart from a damaged one (a damaged one is reported, existing
+  files are kept and it is only replaced with `--force`). A failure part-way saves the manifest for what was written and
+  returns the partial report; `uninstall --vscode` ignores files below a symlinked folder; an identical user MCP file
+  with a wider mode is tightened to 0600; an MCP file that repeats a key is refused (and the invalid-input message names
+  comments, trailing commas and a byte-order mark); a non-UTF-8 binary path is refused. Known limits: a race between
+  the symlink check and the rename is narrowed, not closed; JSON with comments (JSONC) is refused, not rewritten;
+  numbers and string escapes in a merged MCP file are written in serde_json's canonical form.
+
+- **`codetypera2a init --vscode` and `uninstall --vscode` (V4, U4b).** The command over the V3 engine: a dry run unless
+  `--yes`, `--workspace <dir>` (default: the current folder), `--mcp-user` (default, `~/.copilot/mcp-config.json`) or
+  `--mcp-workspace` (`<dir>/.mcp.json`, with the note that VS Code needs `chat.mcp.workspaceRootConfig.enabled`), and
+  `--force`. One line per file with its action and whether it is outside the workspace; exit 0 for success or a dry
+  run, 1 for a refusal (invalid MCP JSON, symlink, bad workspace), 2 for a usage error. `--vscode` runs on its own:
+  combined with `--opencode`, `--claude` or `--all` it exits 2 and writes nothing (those targets are not a dry run).
+  `uninstall --vscode` removes only recorded, unchanged agent files and the `a2a` entry when it is exactly what init
+  wrote, and keeps everything else (other servers, edited files, non-empty folders). VS Code agents are poll-only.
+  README and `docs/INSTALL.md` section 10 describe it, including what is unverified.
+
+- **VS Code write engine (V3, U4a), library only.** `src/targets/mcp_merge.rs` merges the `a2a` hub entry
+  (`type`, `command`, `args`, exact `tools`, no `env`) into a VS Code MCP config without touching other servers or keys,
+  and refuses invalid JSON (comments included), a non-object root or a non-object `mcpServers`.
+  `src/targets/vscode_install.rs` plans an install (create, update, unchanged, edited-kept, refused; flags files outside
+  the workspace; notes that `.mcp.json` needs `chat.mcp.workspaceRootConfig.enabled`) and applies it only with `yes`:
+  atomic temp-file-and-rename writes (0644 agent files, 0600 for `~/.copilot/mcp-config.json`), never through or over a
+  symlink, no folders created below one, edited agent files kept (replaced after a `.bak-<UTC>` backup under `force`),
+  writes recorded in `.github/.a2a-manifest.json`, a second run writes nothing, and `removable` lists the recorded files
+  that are still unchanged. There is no command yet (`init --vscode` is the next step), so nothing changes for users.
+
+- **`/a2a-answer`, `/a2a-continue` and `/a2a-cancel` are real commands now.** Before this they existed only as
+  palette/keymap entries of the optional opencode panels plugin (and silently vanished when the plugin did not load);
+  Claude Code had none. They are now `commands/a2a-*.md`, installed by `init` for opencode and (converted) Claude
+  Code, recorded in the manifest and removed by `uninstall` only when unchanged. `/a2a-answer` lists the questions of
+  your `input-required` tasks verbatim and sends only the option you name; `/a2a-continue` runs `oc continue`;
+  `/a2a-cancel` cancels the task id you give (or lists open tasks). The panels plugin keeps the three palette entries but
+  no longer registers the slash names, so there is no duplicate. In Claude Code, `agent: orchestrator` becomes the same
+  "delegate to that subagent" form as the `plan-*` commands.
+
+- **VS Code agent generator (V2, U3).** `src/targets/vscode_agents.rs` turns every agent template into
+  `.github/agents/<name>.agent.md` (front matter `name`, `description`, `tools`; no handoffs, no `model`). Tools are
+  the read-only ones the template enables (`read`, `search`) plus the exact hub ids `a2a/<tool>`, never a wildcard; the
+  body is the template's, so the engineering-rules block and the one-token chat rule are unchanged (a test compares the
+  blocks), with a short poll-only note in front (check the inbox, heartbeat every 15 s, hub tools are spelled
+  `a2a/<tool>`). A pure function that returns the planned file; golden files cover orchestrator, build and
+  code-reviewer. Companions are not mapped because the VS Code install will register only the `a2a` server. The
+  `init --vscode` command (U4) is the next step; nothing is written yet.
+- **Target trait and shared allow list (VS Code integration, V1).** New `src/targets/target.rs`: a `Target` trait
+  (id, label, coming soon, agent-file plan, MCP entry as data, instructions file, wake kind, allowed hub tools, usage
+  source, doctor hook) with opencode and Claude Code wrapping the code they already use, and a VS Code stub: agents at
+  `.github/agents/<name>.agent.md` (name, description, tools; no handoffs), MCP entry for the user file
+  `~/.copilot/mcp-config.json`, the workspace `.mcp.json` as an alternative that needs
+  `chat.mcp.workspaceRootConfig.enabled`, wake by polling. Plans only: nothing is written and `init` does not offer
+  VS Code yet. New `src/targets/allow.rs`: the exact hub tool ids per target spelling (Claude `mcp__a2a__<tool>`,
+  opencode `a2a_<tool>`, VS Code `a2a/<tool>`), a validator that refuses `*`, `mcp__*`, whole-server entries and
+  allow-all flags, and a test that fails when the hub's tool catalog and the list drift apart. Claude Code behaviour
+  is unchanged. Unverified for VS Code (see the plan): tool-name syntax in `tools`, the `model` key, the minimum
+  version, the trust prompt for an externally written MCP entry.
+- **One install guide, `docs/INSTALL.md`.** Twelve short sections: what you get, requirements (Rust 1.89, from
+  `Cargo.toml`), installing the binary, `init` flag by flag, a table of every MCP server (who uses it, how it is
+  registered, how to check it, estimated token cost), per-tool setup for engram, codegraph, context7 and playwright, the
+  first-run check (`oc status`, `codetypera2a doctor`), the default agent, leases and environment variables (lease
+  default 60 s), other targets (planned only), upgrade/uninstall and troubleshooting. The README `## Install` is now a
+  short summary that links to it, and its stale "Rust 1.85" is fixed. `tests/docs_install.rs` keeps it true: every
+  server `init` registers is named, every `codetypera2a <command>` it mentions exists, the Rust version equals
+  `Cargo.toml`, and "default 600" never appears.
+- **`codetypera2a doctor [--json]` (U2, U3).** A read-only health check: hub schema version, migration backup, dispatcher
+  lock (read, never taken or cleared), stale sessions, hop-capped contexts, expired task leases (WARN, FAIL past 2x the
+  lease), pending and dead nudges and dead-lettered tasks, tasks blocked on dependencies, and the `DISPATCH_LEASE_SECS`
+  range (30..600; 0 = sweep off). It opens the database read-only, never creates it, and prints only counts, ages and
+  ids, never task text. Exit 1 only when a check FAILs. JSON: `{version, checks:[{id,name,status,detail}], summary}`.
+- **Doctor file and CLI checks (U4), `doctor --workspace <dir>`.** Appended after the hub checks, in this order: `tmux`,
+  `opencode-cli`, `opencode-mcp`, `claude-cli`, `claude-mcp` (program found on `PATH`, `--version` run without a shell
+  with a 3 s limit, output cleaned and cut to 60 characters, and whether the `a2a` MCP entry is registered; only that
+  entry is looked at), `opencode-agents`, `claude-agents` (counts of current, stale, edited, missing and unreadable files
+  and a damaged manifest; opencode has no manifest, so a model chosen with `models` counts as edited), `model-policy`
+  (pre-2.2.1 shape with `mentor` read-only; the `check-models` result is not available to doctor, it prints instead of
+  returning), `byte-budgets`, `default-agent`, `slash-commands`, and `vscode` (skipped with "pass --workspace" unless a
+  workspace is given; then `vscode-agents` and `vscode-mcp`: agent files, manifest, the `a2a` entry in
+  `~/.copilot/mcp-config.json` and `<dir>/.mcp.json` against what `init --vscode` writes, a user file wider than 0600,
+  symlinked folders; `chat.mcp.workspaceRootConfig.enabled` cannot be checked). All of them are at most WARN, so the exit
+  code is unchanged: 1 only on a FAIL of the hub checks. Doctor still writes and creates nothing, and never prints
+  config contents, environment values or tokens.
+
+### Changed
+
+- **Doctor groundwork (U0, U1).** `cli.rs` and `targets/claude.rs` were already split into `cli/` and `targets/claude/`
+  (every file under 500 lines), so U0 needed no change. New `src/stale.rs`: one read-only `classify` that says whether
+  an installed file is missing, current, stale (still as `init` wrote it, release moved on) or edited, for `doctor`
+  and `init --diff` to share. No command uses it yet, so behaviour is unchanged. The multi-target plan is saved at
+  `.opencode/plans/multi-target/plan.md`.
+- **Review fixes for the companion trim and the send options (TK2c).** `plan` gets engram back (its template saves
+  each phase artifact there first; the plan row is now codegraph + engram + context7, about 7,700 estimated tokens per
+  turn, still an estimate), and the body-versus-plan test now matches any spelling (`Engram`, `mem_`, `engram_`,
+  `codegraph`, `context7`, case-insensitive) and lists every conflict at once; no other agent body conflicted. The message
+  of a Claude run that hits the turn limit now names the limit THAT task ran with (`SendOpts.max_turns` or the
+  environment's), not always the environment's. A real run through a fake `claude` shows the task limit on the command
+  line and the task id in the `claude_turn` event. Documented: a session woken by typing into a tmux pane takes neither
+  option (the interactive session has its own limits), the conversation is still chosen from the prompt text, and the
+  companion plan matches agent names exactly (a differently-cased name is an unknown agent and keeps all three).
+- **Fewer tool schemas per turn, and a per-task send option (TK2, both parts: TK2a + TK2b in one unit).** Every
+  companion MCP server (codegraph, engram, context7) loads its tool schemas into every turn of an agent that has it, and
+  every agent had all three. One plan (`targets/companions.rs`) now says which agent gets which: orchestrator, brain and
+  mentor keep codegraph and engram (their templates use memory); implementers, designers and debuggers get codegraph
+  and context7; reviewers and scanners codegraph only; `doc-lookup` and `playwright-tester` context7 only; `pr-reviewer`,
+  `pr-commenter`, `test-runner`, `git-historian` and `summarizer` none. The Claude Code converter lists only the planned
+  servers in an agent's `tools` (so the per-agent MCP file of a headless turn is smaller too), and the opencode
+  templates carry `"<server>_*": false` lines for the others (like `playwright_*`); a test keeps the two in step and
+  another that no agent loses a companion its own text names. An agent added by the user keeps all three. Rough size
+  (an estimate: engram about 5,000 tokens, codegraph about 1,800, context7 about 900 per turn): 7,700 tokens per turn
+  for every agent before; now 6,800 for orchestrator/brain/mentor, 2,700 for implementers, 1,800 for reviewers, 900 for
+  doc-lookup and playwright-tester, none for five agents. `Backend::send_for_task` and `SendOpts { task_id, max_turns }`
+  let one send carry task settings: the default changes nothing (a backend that ignores the options is the default
+  implementation, the Claude backend uses the turn limit and the task id), and the dispatcher still sends with the
+  defaults. The size table of `tests/agents_slim.rs` was re-baselined for `summarizer` (3,947 to 3,970) and `doc-lookup`
+  (3,566 to 3,585) because their `tools` maps gained the off lines.
+- **Dependencies and dead letters are visible and explained (U6).** `oc status` already prints `BLOCKED: n task(s)
+  waiting for dependencies, oldest ...`, `DEAD-LETTER` and `DELIVERY RETRIES`; `help` and `oc --help` now say so, and
+  `help` names `send_message`'s `blockedBy`. The orchestrator template (only that one) gains a three-bullet block: how
+  to create dependent tasks with `blockedBy`, that an `input-required` task with a `dead_letter:` message means delivery
+  failed 3 times and the orchestrator replies on it to retry (or cancels it), and that a lease re-dispatch is automatic.
+  It sits in the hand-written scheduling section, not in a generated rules block. The orchestrator size budget in
+  `tests/agents_slim.rs` went from 26,600 to 27,200 bytes (the template is 572 bytes larger, 26,922 in all).
+- **Follow-ups of the delivery-budget review (U5c).** A busy REQUESTER wake now backs off like the assignee's (5 s,
+  10 s, ... 60 s, timed from the row's creation) and writes one `busy` event per 10 minutes instead of claiming and
+  logging on every tick (no give-up, attempt counting unchanged); the busy-event dedupe is per task AND agent, so a
+  requester's event no longer hides the assignee's. A busy-streak assignee row whose dead letter keeps failing to post
+  is now ended by the age of its streak (35 minutes) instead of being reclaimed for ever; a failed history note writes
+  a fixed phrase into the event, not the raw error; the retry-delay comment states its real cap. Documented (and
+  tested): the lease retry is one per task lifetime, a requester reply renews the delivery budget but not that retry.
+- **Review fixes for the delivery budget (U5b).** *A lease re-dispatch is no longer a unit:* before, one lease expiry
+  cost two units (the re-dispatch and the delivery after it), so a task with two deliveries used could be dead-lettered
+  "after 3 attempts" with the third prompt never sent. A unit is now exactly one claimed delivery; the re-dispatch only
+  needs one to be left, the "retry once" rule is unchanged, and a task never gets more than 3 prompts. *Busy sessions:*
+  a busy assignee session is looked at again after 5 s, 10 s, ... up to 60 s (it was every tick), writes one `busy` event
+  per 10 minutes, never changes the count, and after 30 minutes of it the nudge ends as a dead letter (`session busy`).
+  *No raw error text:* events, task messages and `last_error` of both assignee and requester wake-ups now carry fixed
+  reason classes only (the raw text stays in the dispatcher log). *Dead letter:* the text says "after 3 delivery
+  attempts (some may not have been confirmed)" (a dispatcher that dies between claim and send leaves a unit spent);
+  the `dead_letter` event is written before the message, once per nudge, so it exists even when a damaged history
+  keeps the message from being posted. `DISPATCH_RETRY_BASE_MS` is clamped to one hour and the time arithmetic cannot
+  panic. `MAX_ATTEMPTS`/`REQUESTER_MAX_ATTEMPTS` is now `NUDGE_MAX_ATTEMPTS` (it also caps any nudge whose claim keeps
+  running out). The Claude dispatcher tests give the child a private `TMUX_TMPDIR` and no inherited `TMUX`. Documented:
+  with the hub in its legacy open mode (no keys file) any local agent can send a reply with `from=<requester>` and
+  renew a budget; with keys enforced only the authenticated requester can.
+- **The default lease is now 60 s (lease unit 7).** `DISPATCH_LEASE_SECS` unset, `0`, negative or unreadable gives
+  60 s (it was the interim 600 s); a positive value is honoured (`DISPATCH_LEASE_SECS=600` restores the old length). The
+  one function `lease_ops::lease_secs_from` still sets every lease (claim, update, hand-over, grandfathering,
+  heartbeat), and `0` still only switches the dispatcher's sweep off. Agents heartbeat about every 15 s (`HEARTBEAT_SECS`).
+  The mid-turn cap `DISPATCH_LEASE_MAX_AGE_SECS` now defaults to 6 lease lengths but never below 1 hour: with 60 s that
+  would be 6 minutes, too short for one long build or test run by a session that is genuinely working on the task. If
+  tasks fail with `lease expired`, check that the agent heartbeats or raise the lease. New end-to-end tests
+  (`tests/lease_e2e.rs`, real hub and dispatcher with a fake opencode and a 2 s lease): an unrenewed claim is sent once
+  more then failed with the requester woken once; a heartbeating agent is never touched across three lease lengths; a
+  hop-capped context fails at expiry without a second send; a question is never swept; a mid-turn session keeps the task
+  until the cap and is then failed as stalled. Earlier entries below that name 600 s describe the interim default.
+- **Review fixes for the dependency release and the tick (R4).** *Hub:* the cycle/depth walk of `blockedBy` treats every
+  task the caller may not see as a leaf, so the depth, size or cycles of a hidden graph cannot be learned even through a
+  visible dependency; `is_blocked` only applies to open tasks, so a finished blocked task answers "terminal". *Release
+  stage:* the SQL for waiting, ready, orphaned and self-dependent tasks lives in one place (`hub/server_deps.rs`); a
+  waiting task whose dependency rows are all gone is released explicitly (`dep_released`, detail `no dependencies
+  left`), a stored self-dependency fails the task as `invalid dependency` (`dep_invalid`), a task somebody already
+  claimed is never released or failed, and a failed context lookup is an error instead of a blank. *Tick:* if the
+  rollback after a caught panic fails, the error is reported and the connection is replaced so later stages keep
+  working. *Tests:* the spawn helpers of `trace`, `eval`, `dispatcher_once`, `claude_dispatcher` and `oc_cancel` start
+  the child from an empty environment (a `CLAUDE_BIN`, `DISPATCH_BACKEND*` or credential variable in the developer's
+  shell no longer reaches it; shared helper `tests/common::isolate`, checked by `tests/spawn_env.rs`); the release race
+  test now makes two threads attempt every row together.
+- **Delivery retries rewritten around one shared dispatch budget (U5).** *Behaviour change:* a wake-up of an assignee
+  is now tried at most 3 times, 5 s and then 30 s apart (it was 5 attempts, 5 s x3 growing to 2 min; `DISPATCH_RETRY_BASE_MS`
+  still scales the schedule, default 5000). The attempt is counted in `tasks.dispatch_attempts` in the same immediate
+  transaction that claims the nudge (a lost race or a failed claim counts nothing; a busy session gives the attempt
+  back), and a lease re-dispatch needs a unit to be left for the delivery that follows (U5b: it spends none itself; still at most once; with no unit left the task fails
+  as `lease expired (delivery budget exhausted)`), so a task never gets more than 3 attempts in all. When the budget is
+  spent the nudge ends `dead` with a fixed reason class (`delivery error`, `session not found`, `session refused`,
+  `timeout`; never raw error text), the task moves to `input-required` with one marked `dead_letter:` message and an
+  event, and the requester decides; only a requester's reply on the task (hub reply path) resets the budget to 0.
+  Requester wake-ups and the pending flow keep their own rules (`REQUESTER_MAX_ATTEMPTS`) and never touch the count.
+  `oc status` adds `DEAD-LETTER` and `DELIVERY RETRIES` counts. New file `dispatcher/delivery_budget.rs`.
+- **Review fixes for `blockedBy` and the tick (R3).** *Hub:* `update_task` refuses a task that waits for its
+  dependencies (it could be moved to `working` or completed before they finish); `blockedBy` on a reply is an error;
+  creation now checks that every listed id exists and is visible (one identical error) BEFORE walking the stored graph,
+  so the depth or size of a graph the caller may not see is never reported; a database error while reading edges or a
+  task fails the creation with a generic internal error (nothing written) instead of passing the check, and the
+  blocked guards fail closed; top-level `blockedBy: null` falls through to `data.blockedBy`; `annotate` is one indexed
+  query of at most 20 rows. The visibility rule is documented as who may CREATE dependents, not as a read boundary
+  (the hub has no caller identity on reads); real read scoping waits for the identity hardening unit. *Dispatcher:* a
+  panic in a stage or in one nudge is caught, logged (once a minute) and the rest of the tick still runs, with any open
+  transaction rolled back (the release has no `panic = "abort"`); the blocked-task log memory is keyed per database.
+  `retry.rs` no longer overflows for `i64::MIN` and takes its text from `MAX_DISPATCH_ATTEMPTS`; `deps.rs` messages come
+  from `MAX_DEPS` and `MAX_DEPTH`. *Tests:* one failing and one panicking test per tick stage; `tests/trace.rs` and
+  `oc eval` run with a `PATH` that holds only their opencode stub (checked), so no real opencode, claude or tmux is reachable.
+- **Dependency release and failure propagation (U4).** A new `dependencies` stage at the start of every tick
+  (`dispatcher/release.rs`): a waiting task whose dependencies are all `completed` is released once (compare-and-set
+  inside an immediate transaction, event `dep_released`, so two dispatchers cannot both release it) and its assignee is
+  woken in the same tick by the normal nudge stage; a waiting task with a `failed`, `canceled` or `rejected`
+  dependency is failed with `dependency <id8> <state>` (event `dep_failed`, requester woken once, guarded on state
+  `submitted` and unreleased), and a chain unwinds one level per tick. Up to 100 tasks per kind per tick, oldest first;
+  a bad row is logged and skipped. Decisions use task states only, never message text; a reply on a waiting task does
+  not release it. `oc status` prints `BLOCKED: n task(s) waiting for dependencies, oldest ...` and `--json` gains
+  `pending.blocked`. A dead-lettered dependency is not propagated yet.
+- **`blockedBy` on the hub, and isolated trace/eval tests (R2).** `send_message` accepts an optional `blockedBy`
+  (a list of task ids, also read from `data.blockedBy`) when it creates a task: checked in the same transaction as the
+  insert with the pure rules of `hub/deps.rs` (no duplicates, at most 20, chains at most 50 levels, no cycle, well-formed
+  ids) plus the hub's own (every id exists and is yours or in the same context, one identical error for a missing and
+  an invisible id, no `failed`/`canceled`/`rejected` dependency). The task stays `submitted`; with an unfinished
+  dependency it is created unreleased (`released_at` NULL), otherwise `released_at = created_at` exactly as before.
+  `get_task` and `list_tasks` add `blockedBy` and `dependencyState` (`waiting`|`ready`|`none`). A blocked task is not
+  listed in an assignee's `inbox`, cannot be claimed, and gets no assignee nudge from the dispatcher (named once in the
+  log); requester nudges and the lease sweep are unchanged. Releasing a task when its dependencies finish is not
+  wired yet, so for now a blocked task waits. New file `hub/server_deps.rs`. *Tests:* `tests/trace.rs` and the `oc eval`
+  scenarios no longer use a fixed `/tmp/projx` (they create a project folder inside their own temporary folder) and set
+  `HOME`, `CLAUDE_CONFIG_DIR` and `OPENCODE_CONFIG_DIR` to it, so they never read the real agent files; the eval waits
+  allow 30 s instead of 10 s under load.
+- **Review fixes for the reopen step and the Claude token work (Dde).** *Pending rows:* every write to a pending
+  requester row is now guarded by its status, so a row that was ended (given up, or cancelled with `oc cancel`) can
+  neither be spent for a reopen nor be put back to `pending`, and a row that is no longer live writes no event or note.
+  A missing or unusable project folder now backs off 15 s, 30 s, 60 s, ... (it was a fixed 15 s), its `no_session` and
+  `reopen_failed` events are written once per hour per reason instead of at every retry, and after 5 such misses the row
+  ends with `pending_gave_up` and the reason `project folder unavailable`. A reopen whose opener cannot be started is
+  judged after 20 s instead of 90 s. The folder is resolved once per evaluation and handed to the opener as it is
+  (`oc open-project` no longer resolves it again). The rule that the post-reopen wait outlasts the opener is a
+  compile-time check in the product code (`reopen_flow.rs`, against `OPEN_TIMEOUT_MS`), not only in tests. A failed
+  deferral of a broken row is logged (once a minute) instead of dropped. The reopen code moved to
+  `dispatcher/reopen_flow.rs` (`pending_flow.rs` is 284 lines). *Claude backend:* the session meta fails closed (a
+  lock that cannot be taken is an error the wake reports, never an unlocked read or write), is written through a
+  temporary file and a rename, and the `.lock` files of sessions that are gone or untouched for 7 days are removed; a
+  task whose conversation transcripts were lost is never sent back to the agent's shared session (after 8 replacements
+  it gets a random fresh conversation); an MCP config file of the same agent is removed only when it is older than 10
+  minutes (a concurrent wake may still read it); the Claude project folders are listed once per lookup round instead
+  of once per id.
+- **Tick isolation and the pure retry and dependency rules (R1).** A dispatcher tick now runs its stages
+  (continue, assignee nudges, pending requesters, requester nudges, failed turns, lease sweep) independently: a nudge
+  that fails, or a whole stage that fails, is logged (one line, the same message at most once a minute) and everything
+  after it still runs, so one poisoned row can no longer keep the lease sweep from running. Every nudge is also its own
+  unit: two failing rows do not block a deliverable one. The tick code lives in `dispatcher/tick_stages.rs`. New pure
+  modules, not wired yet: `dispatcher/retry.rs` (a budget of 3 dispatch attempts per task shared by deliveries and lease
+  re-dispatches, backoff 5 s then 30 s, then a dead letter; waiting for a requester never spends it) and `hub/deps.rs`
+  (dependency checks: no self-dependency, no duplicates, at most 20 dependencies, no cycle, chains of at most 50 levels).
+- **Review fixes for the Claude token work and the idle tab (TK1b).** *Claude backend:* a finished turn now writes the
+  session's meta file before its pid file goes (a wake that comes in between sees the run as busy instead of reading an
+  old list), and the meta is read and updated under a per-session lock (`<session>.lock`). A remembered per-task
+  conversation is resumed only while its transcript is still on disk; if Claude Code removed it the task gets the next
+  conversation id (a fresh `--session-id`, up to 3 times, then the agent's own session). One strict parser finds the
+  task in a wake prompt, for the conversation and for the usage capture (a "Task ..." later in the text no longer
+  counts), and the orchestrator never gets a per-task conversation. The agent name is checked (not empty, no leading
+  `-`, no control character, at most 64 characters) before it becomes `--agent <name>`. MCP config files are named with
+  a hash of the full agent name (`a.b` and `a_b` no longer delete each other's file) and `.tmp` leftovers older than an
+  hour are removed. With `DISPATCH_CLAUDE_MAX_TURNS=0` the turn-limit message names no number. The agent-file allow list
+  methods moved to `dispatcher/claude_allowed.rs` and the meta handling to `claude_meta.rs`
+  (`claude_backend.rs` is 425 lines). *Idle tab and status:* a `time.updated` in the future is not recent; when the
+  session list of a folder comes back full (25) and no tab matched, one stderr line says a tab beyond it may be missed;
+  `oc status` prints only the dispatcher's own pending reasons (anything else is `other`, control characters never
+  reach the terminal) and ignores an unparseable `pending_since` when it computes the oldest age.
+- **Review fixes for the reopen step (unit Dd).** The folder cap now counts one folder whatever its spelling: the
+  `reopen` event stores the canonical path (the same one the opener gets), so `/a/proj`, `/a/proj/` and a symlink to it
+  share the three-per-hour allowance; a folder that cannot be canonicalized is counted by its normalised path and is
+  never opened. A row is judged only after the opener can no longer succeed (the 60 s `oc open-project` waits for the
+  session, plus the time to start the tab, plus a margin: 90 s; the opener itself is stopped at 75 s), so a session
+  that registers at 31-60 s is delivered instead of the row giving up. The row's one reopen and its `reopen` event are
+  written in a single transaction before the spawn (if the event cannot be written nothing is spent or spawned). A
+  newer result after a give-up gets a fresh nudge of its own (the nudge key includes the message id; a dead row is
+  never revived). The pending scan looks at the least recently reviewed rows first and pauses a row whose review failed,
+  so rows that keep failing or staying due cannot keep the ones behind them out of its 50-row limit. A failing nudge
+  still ends the tick that meets it (the tick uses `?`), which delays the later steps of that tick (lease sweep); that
+  is unchanged and noted as a known limit.
+- **Fewer tokens in headless Claude turns (TK1).** Each turn now passes `--strict-mcp-config --mcp-config <file>` with the
+  `a2a` hub and only the MCP servers the agent's tools line names (definitions from this product's own list, file `0600`
+  under `claude-mcp/` next to the run folder, rebuilt when the tools change; `DISPATCH_CLAUDE_STRICT_MCP=0` turns it off,
+  and a build failure falls back to the old behaviour with one log line). `--max-turns` (default 100,
+  `DISPATCH_CLAUDE_MAX_TURNS`, 0 = none) ends a runaway run, and a run that hits it fails the task naming the limit. An
+  assignee wake now runs in a Claude conversation of its own per (agent, task): first wake `--session-id`, a reply
+  `--resume`, a new task a fresh one (the registered session still keys the run files, `oc cancel` and the lease
+  sweep); `DISPATCH_CLAUDE_SESSION_PER_TASK=0` restores one resumed session per agent. The result event of every turn
+  is kept as a `claude_turn` event of its task (tokens in/out, cache read/creation, cost, turns); it is not a `usage`
+  event, because the transcript ingester already counts the turn in `oc stats`. **Behaviour change:** the integration test
+  that expected the second task to `--resume` the first task's session now expects a fresh conversation. New code is in
+  `dispatcher/claude_mcp.rs`, `claude_flags.rs`, `claude_task_session.rs` and `claude_usage_capture.rs`.
+- **Idle orchestrator tab and pending results in `oc status` (unit E).** When a task is sent and no session of that agent
+  is running a turn, the one idle tab of that agent in the folder that was used within the last 10 minutes
+  (`IDLE_TAB_MAX_AGE_SECS`) is recorded as the session the task was sent from; two idle tabs, or two running ones, record
+  none and log why; a session with an unknown agent is never recorded. `oc status` gets a PENDING block (results waiting
+  by reason, the oldest age, a `run: oc continue <ctx>` hint for hop-capped ones, and the last 24 h of
+  `pending_gave_up`, `pending_expired`, `pending_superseded`, `reopen`, `reopen_failed` and `message_dropped`; hidden when
+  there is nothing to show), `oc status --json` an additive `pending` object, and the opencode status line "N results
+  waiting" when N > 0. No task text is printed. New code is in `launcher/pending_status.rs`.
+- **Reopen an orchestrator session for pending results (unit D).** A pending result for the orchestrator on opencode
+  with no session now opens one: `oc open-project <folder> --prompt "A2A result is waiting: call a2a_inbox"`, started by
+  the dispatcher as an argument array (no shell), with the canonical folder from the task, no task text, an allow-listed
+  environment without credentials and a 90 s limit. Once per row (compare-and-set on `reopen_attempts`), at most 3 per
+  folder per hour (counted from `reopen` events, which are written before the spawn so a crash cannot loop), never when
+  the context is at its hop cap, when two sessions make the target ambiguous, for Claude results (reason `reopen not
+  available for claude`) or for a requester other than the orchestrator, and not if a session appears right before the
+  spawn. A failed start is a `reopen_failed` event and is not retried. 30 s later the row is delivered, or ends as dead
+  with `reopen did not produce a session`, the event `pending_gave_up` and a note in the task history. `DISPATCH_REOPEN=0`
+  turns it off (reason `reopen disabled`). New code is in `dispatcher/reopen.rs` and `pending_flow.rs`.
+- **Review fixes for pending results (unit Cc).** The requester session count is one function that only counts live
+  sessions of the backend the result goes through (before, a Claude and an opencode session of the requester made two
+  and held an opencode result for ever, and a lone Claude session counted as one for an opencode result that could
+  never be delivered). Pending rows are now scanned directly, oldest first, 50 per tick, whatever the age of their
+  task: a row whose task got a newer result ends as dead with the event `pending_superseded`; a row nobody took for
+  `DISPATCH_PENDING_MAX_AGE_SECS` (default 7 days) ends with `pending_expired` and the reason
+  "no orchestrator session for N days; result stays in the hub"; a row held by the hop cap is re-checked with a backoff
+  and carries the reason `hop cap`. The note of an exhausted nudge goes to the task history only, so it is no new wake-up.
+- **Internal refactor, no behaviour change.** `src/cli.rs` is now the `src/cli/` module (`help`, `init`, `mcp`, tests) and
+  `src/targets/claude.rs` the `src/targets/claude/` module (`manifest`, `mcp`, `plugin`, tests), so every file is under
+  500 lines. The code was moved unchanged and every path is re-exported; `codetypera2a help` is byte-identical. The
+  stale-file detection (`Manifest`, `sync_file`) is in its own `claude/manifest.rs`.
+- **Pending requester results (unit C).** A wake-up for a requester with no valid open session is no longer ended as
+  `dead`: the nudge stays `pending` (`pending_since` set once, `reason`, `next_attempt_at` from the backoff 15 s, 30 s,
+  60 s ... capped at 300 s), the task history gets one dispatcher note (marked, and not a new status message, so it
+  wakes nobody), and each due tick asks the pure rules in `pending.rs`. One session in the task's project delivers, with
+  the existing claim so two dispatchers cannot both send it; two sessions hold it (`two requester sessions`, the result is
+  no longer sent to the newest of two when the task names no session); a row that would need a reopen keeps waiting
+  (`reopen not available yet`; opening a session comes in a later unit). A result held by the hop cap is held as before
+  and delivered after `oc continue`. Pending rows live in the database, so they survive a dispatcher restart. Nothing
+  changes for a requester that has a valid session, and no wording of any message decides any of this. New code is in
+  `dispatcher/pending_flow.rs`.
+- **Review fixes for the lease sweep (5d).** Every pass through the hop cap now needs the dispatcher as sender and its
+  own top-level marker on the message (`sent_by_dispatcher`): the sweep's lease failure and the dispatcher's own hop-cap
+  notice. The old wording check (`hop_cap:` text) is gone, so an assignee cannot force wake-ups past the cap by writing
+  that text or any `data`. A dispatcher message that can never be posted (for example a task whose history is damaged)
+  no longer retries for ever: after the usual number of delivery attempts (5) the nudge ends as dead, a
+  `message_dropped` event is recorded and, if the task is still open, a dispatcher note says so in its history. The
+  6x stall cap now counts from the first hand-over of a task, so a requester who keeps replying cannot keep a stalled
+  session alive for ever. **Upgrade note:** a task that is already `working` when the hub is upgraded gets a lease of
+  the normal length but has no recorded hand-over, so a busy session is not renewed for it; if it runs longer than one
+  lease it is sent to its agent once more (a duplicate prompt is possible) and then fails normally.
+- **Hub schema v8 (additive; nothing reads it yet).** One migration for the pending-requester, retry and dependency
+  work: `nudges.pending_since`, `nudges.reopen_attempts` (default 0) and `nudges.reason`; `tasks.dispatch_attempts`
+  (default 0) and `tasks.released_at`; a `task_deps(task_id, depends_on, created_at)` table (both ids reference `tasks`
+  with `ON DELETE CASCADE`, the pair is the primary key); indexes `idx_deps_dep`, `idx_tasks_release` and
+  `idx_nudges_pending`. Existing rows: `dispatch_attempts` is 2 where `lease_retried` is 1 (else 0; `lease_retried`
+  stays) and `released_at` is `created_at`, so nothing is released again. The pending plan's `attempts` and
+  `next_try_at` already exist as `nudges.attempts` and `next_attempt_at`, so they are not added again. The v7 file is
+  kept as `<db>.bak-v7` before the write lock, as for earlier steps. A database written by a newer a2a (a higher
+  `user_version`) is now refused with a clear error instead of being opened; it is never touched. New code is in
+  `hub/migrations_v8.rs`.
+- **Stage triage.** `brain`, `mentor` and `orchestrator` now pick the stages a request needs from lines/files touched,
+  risk, requirement clarity and reversibility. Small, low-risk changes go straight to an implementer with a targeted
+  test; medium ones get a short combined plan, an implementer and an independent review; large or high-risk ones keep
+  plan, architect, tasks, implementers, and independent review plus tests. `brain` and `mentor` state the stages with a
+  one-line reason, and `orchestrator` follows `brain`'s triage instead of defaulting to the full chain.
+- **Results only wake the requester's own session.** A task result or question is delivered only to a session that
+  really runs the requester agent (for example `orchestrator`), never to another agent's tab. `detect` no longer
+  accepts a lone running session of a different agent, the requester session must run the requester agent, the
+  "newest session in the folder" fallback is gone, and the assignee's own session is never the requester. With no valid
+  requester the result stays in the hub.
+- **One-token chat replies.** Every agent except `orchestrator` now carries the same report-back block
+  (`docs/report-back.md`, byte-equal in all 21 templates): its chat reply is exactly one lowercase token (`send`,
+  `updated`, `done` or `failed`) and everything else goes through A2A (`a2a_update_task`, artifacts). Only the
+  orchestrator talks to the user. Each template's own report section was replaced by the shared block.
+- **Sessions are never switched to another agent (opencode backend only).** The dispatcher no longer changes the
+  agent of a live opencode session when it delivers a wake or a task; a session known to run another agent is refused
+  (`session refused: it is running <agent>`), that session row is retired, and the target agent's own session is used
+  or created on the next try. One policy covers tasks and results: a session whose agent opencode does not report is
+  accepted only when the dispatcher created or registered it for the target agent (a freshly created session gets its
+  first prompt), and any other unknown-agent session is refused. The Claude backend is unchanged: a headless turn still
+  passes `--agent <agent>` together with `--resume`/`--session-id` (whether that re-assigns a resumed session's agent is
+  unverified), and a prompt typed into an interactive tmux pane is not agent-checked. `oc open-project --prompt` keeps
+  its explicit switch. The task prompt now also carries the one-token chat rule.
+- **Delivery hardening.** Retiring a refused session only touches the target agent's row; a task whose backend is not
+  available fails closed instead of being sent through another runtime; at most two sessions are opened per task, then
+  the assignee gets a `no_session` message instead of one new tab per retry.
+- **Dependencies.** Updated: `ratatui` 0.29.0 -> 0.30.2, `instability` 0.3.10 -> 0.3.14, `rusqlite` 0.40.2 -> 0.43.0
+  (bundled SQLite; `libsqlite3-sys` 0.38.2 -> 0.40.0) and `uuid` 1.28.0 -> 1.29.3, with no source changes. The
+  declared minimum Rust (`rust-version`) is now 1.89, which `rusqlite` and `uuid` require. Not changed:
+  `generic-array` 0.14.7 and `unicode-width` 0.2.0 (pinned with `=` by `crypto-common` and `ratatui`; they move only
+  with `ed25519-dalek` 3 or a newer `ratatui`) and `ed25519-dalek` 2.2.0 (3.0.0 needs a security review first).
+- **Internal refactor.** `dispatcher/dispatcher.rs` (1760 lines) is split into `sessions`, `hops`, `nudges`, `stall`,
+  `lifecycle` and test modules, and the Claude backend tests moved to their own file; every file in `src/dispatcher/`
+  is under 500 lines. A pure move: no behaviour or public path changes.
+- **Hub schema v7 (lease columns, not used yet).** `tasks` gains `lease_expires_at` (ISO-8601 UTC text, NULL = no
+  lease) and `lease_retried` (integer, default 0) plus index `idx_tasks_lease`. Opening an older database first keeps a
+  consistent snapshot of it (`VACUUM INTO`, so committed WAL pages are included) as `<db>.bak-v<version>`, taken before
+  the write transaction and published atomically; an existing backup is never replaced, and if the snapshot cannot be
+  written the migration does not start. It then migrates once inside the write transaction; tasks already `working`
+  (also those of a v1 file) get a lease of the configured length (600 s by default, like a claim) so they are not failed at once. The step adds each column only if
+  missing and is safe to repeat; a newer database is left untouched. The migration code moved from `hub/db.rs` to `hub/migrations.rs`, and
+  `db.rs` tests to `hub/db_tests.rs`. Nothing reads or sets a lease yet.
+- **Pending-requester rules (groundwork).** New pure module `dispatcher/pending.rs` defines what to do with a
+  requester result that finds no session: back off 15 s, 30 s, 60 s ... up to 5 min; deliver to exactly one
+  requester session; hold on two sessions (`two requester sessions`) or a hop-capped context (`hop cap`, release with
+  `oc continue`); reopen once per row and at most 3 times per folder per hour (`reopen cap`); give up with
+  `reopen did not produce a session`; never touch a row that is not pending. Not wired in yet.
+- **Task lease: `claim_task` starts it, new `heartbeat_task` renews it (additive wire change).** A claim now sets a
+  lease (60 s final length; see the lease-sweep safety entry for the interim default) (`tasks.lease_expires_at`) and every task JSON gains an optional `leaseExpiresAt` (null when there is
+  none). The new hub tool `heartbeat_task {id, agent}` lets only the claiming owner renew it; it is rejected for
+  unclaimed, unknown, finished and `input-required`/`auth-required` tasks, and changes nothing else (not the state,
+  owner, artifacts, `version` or `updated_at`, so it cannot make an `update_task` with `expectedVersion` conflict).
+  An owner `update_task` also keeps the lease honest, in the same statement as the state change: it renews it
+  while the task is `submitted`/`working` (so a task that resumes after a question gets a fresh one), and clears it
+  when the task moves to `input-required`, `auth-required` or a final state; `lease_retried` is never touched.
+  Existing clients keep working. Nothing enforces the lease yet: the dispatcher sweep and the agents' heartbeat calls
+  arrive in the next units. `tools/list` now has 10 tools. New code is in `hub/server_lease.rs`.
+- **Backup hardening and lease test/doc cleanup.** The pre-migration backup code moved to `hub/backup.rs`. Temporary
+  snapshot names carry a process-wide counter, a non-UTF-8 database path is refused, the snapshot is flushed through a
+  write handle, and on a filesystem without hard links the snapshot is renamed into place (never over an existing
+  backup; if that fails the migration does not start). Temporary snapshots older than an hour that a crashed run left
+  next to the database are removed at migration start. An existing `<db>.bak-vN` is still never replaced, and a note is
+  printed to stderr saying it was kept as is. `heartbeat_task` is documented as advisory until the sweep acts, the
+  tool description and `a2a/PROTOCOL.md` say it changes neither `version` nor `updated_at`, and clients must not assume
+  a fixed number of tools.
+- **The lease sweep replaces the stall check: a task no longer waits forever on a silent agent.** Every poll the
+  dispatcher looks at `submitted`/`working` tasks that hold a lease. A lease that ran out (no
+  `heartbeat_task`/`update_task` for the lease length, 60 s final) first checks the hop cap: a capped context fails the task at once
+  (`lease expired (hop cap)`, event `lease_hop_capped`, nothing is sent again); otherwise the task is sent to its
+  assignee once more (`submitted`, claimable again, `lease_retried = 1`, event `lease_retry`, the requester hears
+  nothing yet); the second expiry fails it (`lease expired: <agent> did not renew within 60s after one retry.`, event
+  `lease_failed`) and the requester is woken as for any failure. `input-required`, `auth-required` and finished tasks
+  are never swept, and a task without a lease is left alone. Each task is swept in its own `BEGIN IMMEDIATE`
+  transaction that re-reads it and changes it with a compare-and-swap on `version`, so two dispatchers or a late
+  heartbeat/update give one outcome; the retry count lives in the database and survives a restart. Handing a task to
+  its assignee starts its lease when it has none, so an agent that never answers still expires. The nudge-age stall
+  check and `DISPATCH_STALL_SECS` are gone; a failed turn still fails the task at once (`agent_error`). `oc status`
+  last-24h counts gain `lease_retry`, `lease_failed` and `lease_hop_capped`. Agents must call `heartbeat_task` about
+  every 15 s (or `update_task`) while they work; the agent templates and helpers that do this are the next unit, so do
+  not release before it.
+- **Claude agents keep their tools; a refused tool is named.** Every headless Claude turn (the first and each
+  `--resume`) passes `--allowedTools` with the installed agent file's `tools:` line, the hub (`mcp__a2a__*`) and the
+  `Agent(...)` subagent list of the current release (no `--permission-mode`, no `--dangerously-skip-permissions`,
+  nothing written to `settings.json`). Before a turn the installed agent file is compared with the current release's:
+  a file `init` wrote and you never edited is refreshed, an edited or project file is kept with one logged warning
+  naming the missing entries, and the turn still gets them. A turn that was refused tools now fails with
+  `tool(s) refused: <names>` taken from the stream (`permission_denials` and refused tool results; the exact event
+  fields are unverified against a live Claude Code, so the reader accepts several spellings), instead of the agent
+  saying "no permission". `CLAUDE.md` gains one line: role tools and the a2a MCP are always available, a refused call
+  is reported by tool name and error text. Claude Code's handling of `--resume` permissions and of the agent file's
+  `tools:` versus `--allowedTools` is unverified; the opencode backend is untouched.
+- **Lease sweep safety (default 600 s, kill switch, review fixes).** The lease length is `DISPATCH_LEASE_SECS`
+  (default 600 s) for the claim, update, hand-over and grandfathered leases and for `heartbeat_task`, in every hub
+  process and in the dispatcher. `0` does not mean "no lease": it only switches the dispatcher's sweep off, so the hub
+  and the dispatcher can never disagree about whether a task has a lease. An assignee whose session is running a turn
+  keeps the lease alive, but only the session this task was delivered to, and only while that session's latest
+  delivery is this task (a session busy with a later task does not keep this one alive), and only for
+  `DISPATCH_LEASE_MAX_AGE_SECS` (default 6 lease lengths) after the hand-over: past that the task fails as
+  `lease expired (session stalled)` and the requester is woken once. The assignee prompt says
+  `Keep the lease alive: call heartbeat_task every 15 s while working.` A lease that is not a timestamp is never swept
+  (logged once per task, the log set is bounded). The requester is woken about a lease failure even at the hop cap, and
+  that exemption needs the sweep's own marker on a message from the dispatcher, which an assignee's `update_task` cannot
+  produce; no unrelated task of the context is flipped to `input-required`. A dispatcher message (no-agent, no-session,
+  directory missing, delivery failed, agent error, hop notice) is written only against the version and open state it
+  was read in: if the task only changed version it is posted on a second read, if the task is over an explicit
+  `message_dropped` event is recorded, and if it cannot be posted the nudge stays retriable (and the hop-cap notice is
+  not marked as given) instead of being lost. `DISPATCH_STALL_SECS` is gone from `codetypera2a help`; the `stall_*`
+  counts of `oc status` keep counting old events for 24 hours.
+- **Agents heartbeat.** The shared report-back block (`docs/report-back.md`, byte-equal in the 21 templates that
+  report back) gains one rule: after claiming, call `a2a_heartbeat_task {id, agent}` about every 15 s while working, and
+  stop when asking a question or finishing. A test ties the rule to `HEARTBEAT_SECS`. There is no separate CLI helper
+  that agents use for a2a calls (they call the hub's MCP tools), so the heartbeat is the agent's own call, backed by the
+  dispatcher's mid-turn renewal. The default lease stays at 600 s (`DISPATCH_LEASE_SECS`); it moves to 60 s once this has
+  been run end to end. The block grew by 160 bytes; the template size budgets were not re-baselined, the block's own
+  cap in `tests/agents_report.rs` went from 900 to 1100 bytes.
+- **Known limit: a gave-up requester wake is only logged.** When waking the requester fails `MAX_ATTEMPTS` times the
+  nudge is marked dead and logged (`nudge_dead`); the result stays in the hub and is not retried until the
+  pending-requester work lands.
+- **Template budgets.** `tests/agents_slim.rs` now pins the current template sizes and the triage block.
+- **Task lease rules (groundwork).** New pure module `hub/lease.rs` defines the lease contract the dispatcher will
+  enforce: a lease is 60 s and a heartbeat 15 s; when a `submitted` or `working` lease expires, a hop-capped context
+  fails (`lease expired (hop cap)`), otherwise the task is re-dispatched once, then fails (`lease expired`).
+  `input-required`, `auth-required` and terminal tasks are exempt. Nothing is wired in yet: no heartbeat tool and
+  no sweep until the next units (the schema columns are in the v7 entry above). The package version is now 3.0.0 (docs say 3.0.x).
+
 ## [2.2.2] - unreleased
 
 ### Changed

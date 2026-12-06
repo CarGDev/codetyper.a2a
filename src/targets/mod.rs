@@ -3,11 +3,21 @@
 //! what is coming and adding one later is one more row in `TARGETS`.
 use std::path::{Path, PathBuf};
 
+pub mod allow;
+pub(crate) mod atomic;
 pub mod claude;
+pub mod companions;
 pub mod convert;
 pub mod guarded;
+pub mod mcp_merge;
 pub mod picker;
 pub mod settings;
+pub mod target;
+#[cfg(test)]
+#[path = "target_tests.rs"]
+mod target_tests;
+pub mod vscode_agents;
+pub mod vscode_install;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Id {

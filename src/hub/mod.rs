@@ -1,5 +1,12 @@
 pub mod auth;
+mod backup;
 pub mod db;
+pub mod deps;
 pub mod e2etest;
+pub mod lease;
+pub mod lease_ops;
+pub mod migrations;
+mod migrations_v8;
 pub mod project;
 pub mod server;
+pub(crate) mod server_deps;

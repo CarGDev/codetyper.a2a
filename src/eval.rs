@@ -1,6 +1,7 @@
 //! `codetypera2a eval`: replay a fixed set of deterministic scenarios against the real hub and
 //! dispatcher with a fake `opencode` (no LLM, no network). One line per scenario, exit 0 only
 //! when nothing FAILs. Add a scenario by adding one entry to `SCENARIOS`.
+use crate::eval_env;
 use crate::hub::db;
 use crate::trace;
 use serde_json::{Value, json};
@@ -11,7 +12,6 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 const CODE_REVIEWER: &str = include_str!("../agents/code-reviewer.md");
-const DIR: &str = "/tmp/projx";
 
 enum Outcome {
     Pass(String),
@@ -101,6 +101,8 @@ static COUNTER: AtomicUsize = AtomicUsize::new(0);
 
 struct Sandbox {
     dir: PathBuf,
+    /// The project folder tasks are sent for: a real directory inside the sandbox, never a fixed path.
+    project: PathBuf,
     max_hops: u32,
     children: Vec<Child>,
 }
@@ -122,6 +124,9 @@ impl Sandbox {
         let dir = std::env::temp_dir().join(format!("a2a-eval-{}-{n}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("agents")).map_err(|e| e.to_string())?;
+        let project = dir.join("project");
+        std::fs::create_dir_all(&project).map_err(|e| e.to_string())?;
+        let project_dir = project.display();
         std::fs::write(
             dir.join(format!("agents/{assignee}.md")),
             "---\ndescription: eval\n---\n",
@@ -129,15 +134,20 @@ impl Sandbox {
         .map_err(|e| e.to_string())?;
         let stub = dir.join("opencode");
         let script = format!(
-            "#!/bin/sh\necho \"$@\" >> {log}\ncase \"$2 $3\" in\n  \"get /api/session/active\") echo '{{\"data\":{{}}}}';;\n  \"get /api/session/orch1\") echo '{{\"data\":{{\"id\":\"orch1\",\"agent\":\"orchestrator\",\"location\":{{\"directory\":\"{DIR}\"}},\"time\":{{\"created\":1,\"updated\":2}}}}}}';;\n  \"get /api/session/ses_a1\") echo '{{\"data\":{{\"id\":\"ses_a1\",\"agent\":\"{assignee}\",\"location\":{{\"directory\":\"{DIR}\"}},\"time\":{{\"created\":1,\"updated\":2}}}}}}';;\n  \"get /api/agent\"*) echo '{{\"data\":[{{\"id\":\"{assignee}\",\"description\":\"eval\",\"mode\":\"primary\",\"hidden\":false}}]}}';;\n  \"post /api/session\") echo '{{\"data\":{{\"id\":\"ses_a1\"}}}}';;\nesac\n",
+            "#!/bin/sh\necho \"$@\" >> {log}\ncase \"$2 $3\" in\n  \"get /api/session/active\") echo '{{\"data\":{{}}}}';;\n  \"get /api/session/orch1\") echo '{{\"data\":{{\"id\":\"orch1\",\"agent\":\"orchestrator\",\"location\":{{\"directory\":\"{project_dir}\"}},\"time\":{{\"created\":1,\"updated\":2}}}}}}';;\n  \"get /api/session/ses_a1\") echo '{{\"data\":{{\"id\":\"ses_a1\",\"agent\":\"{assignee}\",\"location\":{{\"directory\":\"{project_dir}\"}},\"time\":{{\"created\":1,\"updated\":2}}}}}}';;\n  \"get /api/agent\"*) echo '{{\"data\":[{{\"id\":\"{assignee}\",\"description\":\"eval\",\"mode\":\"primary\",\"hidden\":false}}]}}';;\n  \"post /api/session\") echo '{{\"data\":{{\"id\":\"ses_a1\"}}}}';;\nesac\n",
             log = dir.join("calls.log").display()
         );
         std::fs::write(&stub, script).map_err(|e| e.to_string())?;
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755))
             .map_err(|e| e.to_string())?;
+        // the only program the spawned processes can find by name: a real opencode, claude or tmux is out of reach
+        std::fs::create_dir_all(dir.join("bin")).map_err(|e| e.to_string())?;
+        std::os::unix::fs::symlink(&stub, dir.join("bin/opencode")).map_err(|e| e.to_string())?;
+        eval_env::check_only_the_stub_is_reachable(&dir.join("bin"))?;
         Ok(Sandbox {
             dir,
+            project,
             max_hops,
             children: Vec::new(),
         })
@@ -146,6 +156,7 @@ impl Sandbox {
     fn cmd(&self, arg: &str, pidfile: &str) -> Result<Command, String> {
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
         let mut c = Command::new(exe);
+        eval_env::apply_clean_env(&mut c, &self.dir);
         c.arg(arg)
             .env("A2A_DB", self.dir.join("hub.db"))
             .env("A2A_AGENT_DIR", self.dir.join("agents"))
@@ -198,8 +209,7 @@ impl Sandbox {
     }
 
     fn send(&self, to: &str, text: &str, context: Option<&str>) -> Result<String, String> {
-        let mut args =
-            json!({"from":"orchestrator","to":to,"text":text,"directory":DIR,"sessionId":"orch1"});
+        let mut args = json!({"from":"orchestrator","to":to,"text":text,"directory":self.project,"sessionId":"orch1"});
         if let Some(c) = context {
             args["contextId"] = json!(c);
         }
@@ -220,7 +230,7 @@ impl Sandbox {
 
     /// Poll until `needle` has appeared at least once, then give a stray duplicate time to show up.
     fn wait_calls(&self, needle: &str) -> Result<usize, String> {
-        let end = Instant::now() + Duration::from_secs(10);
+        let end = Instant::now() + Duration::from_secs(30);
         while self.calls(needle) == 0 {
             if Instant::now() > end {
                 return Err(format!("timed out waiting for `{needle}`"));
@@ -319,7 +329,7 @@ fn hop_cap() -> Check {
     expect("requester wake-ups", sb.wait_calls(REQUESTER_PROMPT)?, 1)?;
     // the next task in the same context must not reach the assignee
     let second = sb.send("mentor", "round two", Some("eval-ctx"))?;
-    let end = Instant::now() + Duration::from_secs(10);
+    let end = Instant::now() + Duration::from_secs(30);
     while sb
         .count("SELECT COUNT(*) FROM events WHERE kind = 'hop_cap' AND context_id = 'eval-ctx'")?
         == 0

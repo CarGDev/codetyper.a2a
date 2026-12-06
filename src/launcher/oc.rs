@@ -45,7 +45,7 @@ USAGE:
                         Arguments are passed to opencode: `oc -c`, `oc /path/to/project`, ...
 
 COMMANDS:
-  oc status             dispatcher state, running sessions, open tasks
+  oc status             dispatcher state, running sessions, open tasks, results waiting for a session, blocked tasks, dead letters
   oc watch              live view of the dispatcher (what the tmux tab shows)
   oc ensure             start the dispatcher and open the status tab, without starting opencode
                         (the opencode tabs plugin runs this whenever opencode starts)
@@ -61,7 +61,7 @@ COMMANDS:
   oc shutdown           cancel open tasks, stop running turns and the dispatcher (automatic when
                         the last opencode started with `oc` exits and no Claude work is live;
                         --force ignores other opencodes and Claude work)
-  oc status --json      the same as JSON (tasks, questions, progress, today's cost, diagnostics); --dir <folder>
+  oc status --json      the same as JSON (tasks, questions, progress, today's cost, diagnostics, pending results); --dir <folder>
   oc messages --json    the latest task messages, newest first; --since <iso>, --limit N (default 50)
   oc answer <task> <text>
                         reply to a task that waits for you (input-required)
@@ -714,6 +714,9 @@ pub fn run(args: &[String]) -> i32 {
                         String::new()
                     }
                 );
+            }
+            for line in crate::launcher::pending_status::lines(&d) {
+                println!("{line}");
             }
         }
         // anything else (including nothing) is a normal opencode invocation

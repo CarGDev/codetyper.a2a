@@ -16,6 +16,7 @@
 
 ## Reporting (A2A tasks)
 - Finish with `a2a_update_task`: STATUS, SUMMARY (at most 8 lines), FILES (path:line), EVIDENCE (command: one-line result), BLOCKERS. A blocking choice stays complete (see above).
+- Your role tools and the a2a MCP are always available. If a tool call is refused, report the tool name and the error text, never a general permission problem.
 
 ## Review (RDD)
 - Review is user-owned (`gentle-ai review mode status`); never toggle it. Each candidate needs its own consent; relay the consent envelope complete.

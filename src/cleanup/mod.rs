@@ -137,6 +137,9 @@ fn run_plan(keep_binary: bool, apply: bool) -> Result<usize, String> {
 
 /// `codetypera2a uninstall [--yes] [--keep-binary]`.
 pub fn uninstall(args: &[String]) -> i32 {
+    if args.iter().any(|a| a == "--vscode") {
+        return crate::cli::uninstall_vscode(args);
+    }
     if unknown(args, &["--yes", "--keep-binary"]).is_some() {
         eprintln!("{UNINSTALL_USAGE}");
         return 2;
@@ -221,8 +224,12 @@ pub fn reinstall(args: &[String]) -> i32 {
             return 1;
         }
     }
-    let init =
-        std::env::current_exe().and_then(|exe| Command::new(exe).args(["init", "--yes"]).status());
+    // `A2A_NO_LINK=1` (set by the tests) keeps init from putting an `oc` link next to the running binary
+    let mut init_args = vec!["init", "--yes"];
+    if std::env::var("A2A_NO_LINK").as_deref() == Ok("1") {
+        init_args.push("--no-link");
+    }
+    let init = std::env::current_exe().and_then(|exe| Command::new(exe).args(&init_args).status());
     if !init.is_ok_and(|s| s.success()) {
         eprintln!("init failed");
         return 1;

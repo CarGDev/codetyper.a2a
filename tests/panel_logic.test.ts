@@ -52,3 +52,10 @@ test("status line", () => {
     today: { tokens_in: 1_000_000, tokens_out: 500_000, cost_usd: 0 } };
   expect(statusLine(s)).toBe("a2a ● 1 open · ~$0.0000 · 1.5M tok today");
 });
+
+
+test("statusLine adds the number of results waiting for a session only when there are some", () => {
+  const base: Snapshot = { ...EMPTY, dispatcher: true };
+  expect(statusLine({ ...base, pending: { waiting: 0 } })).toBe(statusLine(base));
+  expect(statusLine({ ...base, pending: { waiting: 3 } })).toBe(`${statusLine(base)} · 3 results waiting`);
+});

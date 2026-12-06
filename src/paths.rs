@@ -37,6 +37,16 @@ fn runtime_home_from(override_home: Option<PathBuf>, home: Option<PathBuf>) -> P
     })
 }
 
+/// The token meter's settings: `<runtime-home>/usage.json`.
+pub fn usage_config_path() -> PathBuf {
+    runtime_home().join("usage.json")
+}
+
+/// The token meter's ledger folder: `<runtime-home>/usage`.
+pub fn usage_dir() -> PathBuf {
+    runtime_home().join("usage")
+}
+
 /// `$A2A_DB`, else `<runtime-home>/hub.db`.
 pub fn db_path() -> PathBuf {
     env_path("A2A_DB").unwrap_or_else(|| runtime_home().join("hub.db"))
@@ -105,14 +115,15 @@ pub fn legacy_dispatcher_live(legacy: &Path) -> bool {
 pub fn resolve_runtime_home(canonical: &Path, legacy: &Path) -> RuntimeHome {
     // Legacy state is migration input only and can never become an active owner.
     let _ = legacy;
-    RuntimeHome { root: canonical.to_path_buf(), legacy: false }
+    RuntimeHome {
+        root: canonical.to_path_buf(),
+        legacy: false,
+    }
 }
 
 pub fn runtime_paths(home: &RuntimeHome) -> RuntimePaths {
     RuntimePaths {
-        pid: env_path("A2A_DISPATCHER_PID").unwrap_or_else(|| {
-            home.root.join("dispatcher.pid")
-        }),
+        pid: env_path("A2A_DISPATCHER_PID").unwrap_or_else(|| home.root.join("dispatcher.pid")),
         lock: env_path("A2A_DISPATCHER_LOCK").unwrap_or_else(|| home.root.join("dispatcher.lock")),
         log: env_path("A2A_DISPATCHER_LOG").unwrap_or_else(|| home.root.join("dispatcher.log")),
         tabs: env_path("A2A_TABS").unwrap_or_else(|| home.root.join("tabs.jsonl")),
@@ -206,32 +217,87 @@ pub fn migrate_legacy_locked(
                 home.display()
             ));
         }
-        if !legacy.is_dir() { return Err("legacy runtime root is not a directory".into()); }
-        let quarantine_root = legacy.parent().unwrap_or(Path::new(".")).join(".codetypera2a-legacy-quarantine");
+        if !legacy.is_dir() {
+            return Err("legacy runtime root is not a directory".into());
+        }
+        let quarantine_root = legacy
+            .parent()
+            .unwrap_or(Path::new("."))
+            .join(".codetypera2a-legacy-quarantine");
         ensure_private_dir(&quarantine_root).map_err(|e| e.to_string())?;
         let mut quarantine = None;
-        let entries = std::fs::read_dir(legacy).map_err(|e| e.to_string())?.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())?;
+        let entries = std::fs::read_dir(legacy)
+            .map_err(|e| e.to_string())?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())?;
         for entry in entries {
             let name = entry.file_name();
-            if std::fs::symlink_metadata(entry.path()).map_err(|e| e.to_string())?.file_type().is_symlink() {
+            if std::fs::symlink_metadata(entry.path())
+                .map_err(|e| e.to_string())?
+                .file_type()
+                .is_symlink()
+            {
                 return Err("legacy runtime state contains a symlink".into());
             }
-            let recognized = matches!(name.to_str(), Some("hub.db" | "hub.db-wal" | "hub.db-shm" | "dispatcher.pid" | "hub.db.dispatcher.pid" | "dispatcher.lock" | "dispatcher.log" | "tabs.jsonl" | "dispatcher.stopped" | "model-policy.json" | "clients" | "statusline-subagents" | "claude-runs"));
-            if !recognized { continue; }
+            let recognized = matches!(
+                name.to_str(),
+                Some(
+                    "hub.db"
+                        | "hub.db-wal"
+                        | "hub.db-shm"
+                        | "dispatcher.pid"
+                        | "hub.db.dispatcher.pid"
+                        | "dispatcher.lock"
+                        | "dispatcher.log"
+                        | "tabs.jsonl"
+                        | "dispatcher.stopped"
+                        | "model-policy.json"
+                        | "clients"
+                        | "statusline-subagents"
+                        | "claude-runs"
+                )
+            );
+            if !recognized {
+                continue;
+            }
             let src = entry.path();
             restrict_tree(&src).map_err(|e| format!("legacy runtime state is unsafe: {e}"))?;
             let dst = home.join(&name);
-            if dst.exists() { return Err(format!("migration destination already contains {}", name.to_string_lossy())); }
-            if let Some(dir) = dst.parent() { ensure_private_dir(dir).map_err(|e| e.to_string())?; }
+            if dst.exists() {
+                return Err(format!(
+                    "migration destination already contains {}",
+                    name.to_string_lossy()
+                ));
+            }
+            if let Some(dir) = dst.parent() {
+                ensure_private_dir(dir).map_err(|e| e.to_string())?;
+            }
             if quarantine.is_none() {
                 let mut i = 0u32;
-                loop { let candidate = quarantine_root.join(format!("state-{i}")); if std::fs::create_dir(&candidate).is_ok() { quarantine = Some(candidate); break; } i += 1; if i == 1000 { return Err("legacy quarantine unavailable".into()); } }
+                loop {
+                    let candidate = quarantine_root.join(format!("state-{i}"));
+                    if std::fs::create_dir(&candidate).is_ok() {
+                        quarantine = Some(candidate);
+                        break;
+                    }
+                    i += 1;
+                    if i == 1000 {
+                        return Err("legacy quarantine unavailable".into());
+                    }
+                }
             }
             let quarantine_path = quarantine.as_ref().unwrap().join(&name);
             copy_tree(&src, &dst).map_err(|e| e.to_string())?;
             std::fs::rename(&src, &quarantine_path).map_err(|e| e.to_string())?;
         }
-        if legacy.read_dir().map_err(|e| e.to_string())?.next().is_none() { let _ = std::fs::remove_dir(legacy); }
+        if legacy
+            .read_dir()
+            .map_err(|e| e.to_string())?
+            .next()
+            .is_none()
+        {
+            let _ = std::fs::remove_dir(legacy);
+        }
         let marker = home.join(".migration-release");
         std::fs::write(&marker, COMPAT_RELEASE).map_err(|e| e.to_string())?;
         ensure_private_file(&marker).map_err(|e| e.to_string())?;
@@ -242,9 +308,22 @@ pub fn migrate_legacy_locked(
 
 fn copy_tree(src: &Path, dst: &Path) -> std::io::Result<()> {
     let meta = std::fs::symlink_metadata(src)?;
-    if meta.file_type().is_symlink() { return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "symlink in migration")); }
-    if meta.is_dir() { ensure_private_dir(dst)?; for e in std::fs::read_dir(src)? { let e = e?; copy_tree(&e.path(), &dst.join(e.file_name()))?; } }
-    else { std::fs::copy(src, dst)?; ensure_private_file(dst)?; }
+    if meta.file_type().is_symlink() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "symlink in migration",
+        ));
+    }
+    if meta.is_dir() {
+        ensure_private_dir(dst)?;
+        for e in std::fs::read_dir(src)? {
+            let e = e?;
+            copy_tree(&e.path(), &dst.join(e.file_name()))?;
+        }
+    } else {
+        std::fs::copy(src, dst)?;
+        ensure_private_file(dst)?;
+    }
     Ok(())
 }
 
@@ -513,11 +592,17 @@ mod tests {
         std::fs::write(legacy.join("hub.db"), "db").unwrap();
         std::fs::write(&relative, "relative file").unwrap();
         assert!(migrate_legacy(&relative, &legacy).is_err());
-        assert_eq!(std::fs::read_to_string(legacy.join("hub.db")).unwrap(), "db");
+        assert_eq!(
+            std::fs::read_to_string(legacy.join("hub.db")).unwrap(),
+            "db"
+        );
         std::fs::remove_file(&relative).unwrap();
         std::fs::write(&home, "not a directory").unwrap();
         assert!(migrate_legacy(&home, &legacy).is_err());
-        assert_eq!(std::fs::read_to_string(legacy.join("hub.db")).unwrap(), "db");
+        assert_eq!(
+            std::fs::read_to_string(legacy.join("hub.db")).unwrap(),
+            "db"
+        );
         let _ = std::fs::remove_dir_all(root);
     }
 

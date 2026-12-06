@@ -219,3 +219,24 @@ fn skill_description_mentions_review_due_trigger() {
         "{description}"
     );
 }
+
+#[test]
+fn claude_user_md_says_a_refused_tool_is_reported_by_name() {
+    let start = CLAUDE_MD.find("## Reporting").unwrap();
+    let section: String = CLAUDE_MD[start..]
+        .lines()
+        .skip(1)
+        .take_while(|l| !l.starts_with("## "))
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(
+        section.contains("Your role tools and the a2a MCP are always available."),
+        "{section}"
+    );
+    assert!(
+        section.contains(
+            "report the tool name and the error text, never a general permission problem"
+        ),
+        "{section}"
+    );
+}

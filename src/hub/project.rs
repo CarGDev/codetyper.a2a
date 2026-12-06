@@ -8,11 +8,17 @@ use std::time::{Duration, Instant};
 /// Long-lived hub process: a folder may become a repo later.
 const TTL: Duration = Duration::from_secs(30);
 
+/// Caller-supplied directories reach the cache: it is bounded (oldest entry evicted) and a path longer
+/// than `MAX_PROBE_DIR_BYTES` is never probed.
+const MAX_CACHE_ENTRIES: usize = 256;
+const MAX_PROBE_DIR_BYTES: usize = 4096;
+
 static GIT_CACHE: LazyLock<Mutex<HashMap<String, (Option<String>, Instant)>>> =
     LazyLock::new(Default::default);
 
 pub fn git_root(dir: &str) -> Option<String> {
-    if dir.is_empty() {
+    if dir.is_empty() || dir.len() > MAX_PROBE_DIR_BYTES {
+        // Caller-supplied and unbounded: an oversized path is never probed or cached (exact match only).
         return None;
     }
     let mut cache = GIT_CACHE.lock().unwrap();
@@ -31,8 +37,22 @@ pub fn git_root(dir: &str) -> Option<String> {
         .filter(|o| o.status.success())
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
         .filter(|s| !s.is_empty());
+    if cache.len() >= MAX_CACHE_ENTRIES && !cache.contains_key(dir) {
+        let oldest = cache
+            .iter()
+            .min_by_key(|(_, (_, at))| *at)
+            .map(|(k, _)| k.clone());
+        if let Some(oldest) = oldest {
+            cache.remove(&oldest);
+        }
+    }
     cache.insert(dir.to_string(), (root.clone(), Instant::now()));
     root
+}
+
+#[cfg(test)]
+fn cache_len() -> usize {
+    GIT_CACHE.lock().unwrap().len()
 }
 
 pub fn clear_project_cache() {
@@ -64,6 +84,24 @@ pub fn project_root(dir: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_git_cache_is_bounded_and_long_paths_never_probe_git() {
+        for n in 0..(MAX_CACHE_ENTRIES + 40) {
+            let _ = git_root(&format!("/no/such/bound-{n}"));
+        }
+        assert!(cache_len() <= MAX_CACHE_ENTRIES, "{}", cache_len());
+        let long = format!("/{}", "a".repeat(MAX_PROBE_DIR_BYTES + 1));
+        let before = cache_len();
+        assert_eq!(git_root(&long), None);
+        assert_eq!(
+            cache_len(),
+            before,
+            "an oversized path is not cached or probed"
+        );
+        assert!(same_project(&long, &long), "exact equality still holds");
+        assert!(!same_project(&long, &format!("{long}x")));
+    }
 
     #[test]
     fn identity_rules() {

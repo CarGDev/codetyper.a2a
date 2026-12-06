@@ -422,7 +422,8 @@ fn register_session(session: &str, cwd: &str, pane: &str) {
     let Ok(conn) = crate::hub::db::open(&paths::db_path()) else {
         return;
     };
-    let _ = crate::hub::db::register_interactive(&conn, "orchestrator", cwd, session, pane, "claude");
+    let _ =
+        crate::hub::db::register_interactive(&conn, "orchestrator", cwd, session, pane, "claude");
 }
 
 /// `oc statusline [--hook start|stop]`; always exits 0 so it can never break Claude Code.

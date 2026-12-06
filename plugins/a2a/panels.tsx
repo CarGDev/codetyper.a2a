@@ -4,7 +4,8 @@
 //   - composer: banner when a task waits for you or a context hit the hop cap
 //   - footer:   dispatcher up/down, open tasks, today's estimated cost
 //   - sounds:   system notification + sound when a task needs you, finishes or fails
-//   - commands: /a2a-answer (pick an option for an `input-required` task), /a2a-continue, /a2a-cancel
+//   - palette commands: A2A: answer a task (pick an option for an `input-required` task), continue, cancel. The slash
+//     names /a2a-answer, /a2a-continue and /a2a-cancel belong to the command files (commands/a2a-*.md)
 // Data comes from `oc status --json`; actions run `oc answer|continue|cancel`.
 // Loaded by tui.ts through a dynamic import, so a problem here never takes the tabs down.
 // Docs: https://opencode.ai/v2/docs/build/plugins/cli (ui.slot, ui.dialog, keymap.layer, attention).
@@ -17,6 +18,7 @@ import {
   type Snapshot, type Task,
 } from "./panel-logic.ts";
 import { a2aBin, configDir } from "./runtime-home.ts";
+import { current, initial, onFailure, onSuccess, shouldRun, startRun, viewOf, withFooter, type Schedule } from "./usage-logic.ts";
 
 const MUTED = "#7f849c";
 const WARN = "#e0af68";
@@ -26,6 +28,20 @@ const oc = (args: string[]): Promise<{ ok: boolean; out: string }> =>
     execFile(a2aBin(), ["oc", ...args], { timeout: 8000 }, (err, stdout, stderr) =>
       resolve({ ok: !err, out: String(err ? stderr || err.message : stdout).trim() }),
     );
+  });
+
+const USAGE_TIMEOUT_MS = 3000;
+
+/** `usage --json` through the same runner as `oc`: no arguments from the user, killed after the timeout. */
+const usageJson = (): Promise<unknown> =>
+  new Promise((resolve) => {
+    execFile(a2aBin(), ["usage", "--json"], { timeout: USAGE_TIMEOUT_MS, killSignal: "SIGKILL", maxBuffer: 64 * 1024 }, (err, stdout) => {
+      try {
+        resolve(err ? null : JSON.parse(String(stdout)));
+      } catch {
+        resolve(null);
+      }
+    });
   });
 
 const colors = new Map<string, string>();
@@ -83,6 +99,21 @@ export function install(context: any): () => void {
   };
   void poll();
   const timer = setInterval(poll, 2000);
+
+  // the token meter: at most one `usage --json` in flight, one call per 30 s, the last good value kept for 5 minutes
+  let schedule: Schedule = initial();
+  const [meter, setMeter] = createSignal(current(schedule, Date.now()));
+  const pollUsage = async () => {
+    const now = Date.now();
+    if (!shouldRun(schedule, now)) return;
+    schedule = startRun(schedule, now);
+    const raw = await usageJson();
+    const view = viewOf(raw);
+    schedule = raw === null ? onFailure(schedule) : onSuccess(schedule, Date.now(), view);
+    setMeter(current(schedule, Date.now()));
+  };
+  void pollUsage();
+  const usageTimer = setInterval(() => void pollUsage(), 5000);
 
   // ---- commands ---------------------------------------------------------------------------------
   const pick = async (title: string, tasks: Task[]): Promise<Task | undefined> => {
@@ -176,15 +207,15 @@ export function install(context: any): () => void {
     );
   };
 
-  const Footer = () => <text fg={MUTED}>{statusLine(snap())}</text>;
+  const Footer = () => <text fg={MUTED}>{withFooter(statusLine(snap()), meter())}</text>;
 
   // keymap.layer belongs to the component that calls it, so it lives in one mounted at the app root
   const Commands = () => {
     context.keymap.layer(() => ({
       commands: [
-        { id: "a2a.answer", title: "A2A: answer a task", group: "A2A", palette: true, slash: { name: "a2a-answer" }, run: () => void answer() },
-        { id: "a2a.continue", title: "A2A: continue a capped context", group: "A2A", palette: true, slash: { name: "a2a-continue" }, run: () => void cont() },
-        { id: "a2a.cancel", title: "A2A: cancel a task", group: "A2A", palette: true, slash: { name: "a2a-cancel" }, run: () => void cancel() },
+        { id: "a2a.answer", title: "A2A: answer a task", group: "A2A", palette: true, run: () => void answer() },
+        { id: "a2a.continue", title: "A2A: continue a capped context", group: "A2A", palette: true, run: () => void cont() },
+        { id: "a2a.cancel", title: "A2A: cancel a task", group: "A2A", palette: true, run: () => void cancel() },
       ],
     }));
     return <box height={0} />;
@@ -200,6 +231,7 @@ export function install(context: any): () => void {
 
   return () => {
     clearInterval(timer);
+    clearInterval(usageTimer);
     for (const stop of stops) stop();
   };
 }

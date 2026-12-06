@@ -98,3 +98,24 @@ fn oc_open_project_outside_tmux_fails_cleanly() {
     assert!(!ok);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn help_mentions_dependencies_dead_letters_and_what_status_shows() {
+    let dir = std::env::temp_dir().join(format!("a2a-help-deps-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (text, ok) = run(&["help"], &dir);
+    assert!(ok);
+    for needed in ["blockedBy", "BLOCKED", "DEAD-LETTER"] {
+        assert!(
+            text.contains(needed),
+            "help should mention {needed}: {text}"
+        );
+    }
+    let (oc, ok) = run(&["oc", "--help"], &dir);
+    assert!(ok);
+    assert!(
+        oc.contains("blocked") && oc.contains("dead letters"),
+        "oc help says what status shows: {oc}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

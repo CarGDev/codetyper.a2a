@@ -1,0 +1,255 @@
+//! Task reads and lifecycle tools: inbox, get, list, update, claim and cancel.
+use super::*;
+
+/// The agent a claim/update/heartbeat acts as. Under an authenticated caller the `agent` argument
+/// is only checked against it (see `Gate::bind_agent`); without one it is the legacy argument,
+/// with the legacy `'agent' is required` error, until per-agent credentials exist.
+pub(super) fn acting_agent<'a>(
+    gate: &'a Gate,
+    a: &'a Args,
+    now: i64,
+    live: &dyn Fn(&str, &str) -> bool,
+) -> Result<&'a str, String> {
+    let claimed = match a.get("agent") {
+        None | Some(Value::Null) => None,
+        // Present but not a usable string: never equal to a caller, so it is denied under a credential.
+        Some(value) => Some(value.as_str().unwrap_or("")),
+    };
+    let bound = gate.bind_agent(
+        claimed.filter(|_| matches!(gate, Gate::Enforced(Some(_)))),
+        now,
+        live,
+    )?;
+    match bound {
+        Some(agent) => Ok(agent),
+        None => need(a, "agent"),
+    }
+}
+
+impl Hub {
+    pub(super) fn inbox(&self, a: &Args) -> Result<Value, String> {
+        let agent = need(a, "agent")?;
+        let lim = limit(a) as usize;
+        let dir = s(a, "directory");
+        if s(a, "as") == Some("requester") {
+            let rows: Vec<TaskRow> = db::tasks(
+                &self.conn,
+                "WHERE from_agent = ? AND state != 'submitted' AND (requester_seen_at IS NULL OR updated_at > requester_seen_at) ORDER BY updated_at",
+                &[agent],
+            )?
+            .into_iter()
+            .filter(|r| {
+                let own = r.from_directory.as_deref().or(r.directory.as_deref());
+                in_project(dir, &[own, r.directory.as_deref()])
+            })
+            .take(lim)
+            .collect();
+            if !truthy_bool(a, "peek") && !rows.is_empty() {
+                let ts = now();
+                for r in &rows {
+                    Self::db_err(self.conn.execute(
+                        "UPDATE tasks SET requester_seen_at = ? WHERE id = ?",
+                        params![ts, r.id],
+                    ))?;
+                }
+            }
+            return Ok(json!({
+                "as": "requester", "count": rows.len(),
+                "tasks": rows.iter().map(|r| row_to_task(r, 3)).collect::<Vec<_>>(),
+            }));
+        }
+        let rows: Vec<TaskRow> = db::tasks(
+            &self.conn,
+            &format!(
+                "WHERE ((to_agent = ? AND state IN ('submitted','working')) OR (to_agent = 'any' AND state = 'submitted'))
+                   AND (claimed_by IS NULL OR claimed_by = ?) AND NOT {} ORDER BY priority DESC, created_at",
+                server_deps::BLOCKED_SQL
+            ),
+            &[agent, agent],
+        )?
+        .into_iter()
+        .filter(|r| in_project(dir, &[r.directory.as_deref()]))
+        .take(lim)
+        .collect();
+        Ok(json!({
+            "as": "assignee", "count": rows.len(),
+            "tasks": rows.iter().map(|r| row_to_task(r, 3)).collect::<Vec<_>>(),
+        }))
+    }
+
+    pub(super) fn get_task(&self, a: &Args) -> Result<Value, String> {
+        let row = self.row(need(a, "id")?)?;
+        let n = num(a, "historyLength").unwrap_or(10.0).max(0.0) as usize;
+        let mut task = row_to_task(&row, n);
+        server_deps::annotate(&self.conn, &mut task);
+        Ok(task)
+    }
+
+    pub(super) fn list_tasks(&self, a: &Args) -> Result<Value, String> {
+        let mut clauses = Vec::new();
+        let mut args: Vec<&str> = Vec::new();
+        for (key, col) in [
+            ("contextId", "context_id"),
+            ("state", "state"),
+            ("from", "from_agent"),
+            ("to", "to_agent"),
+        ] {
+            if let Some(v) = s(a, key) {
+                clauses.push(format!("{col} = ?"));
+                args.push(v);
+            }
+        }
+        let wh = if clauses.is_empty() {
+            String::new()
+        } else {
+            format!("WHERE {} ", clauses.join(" AND "))
+        };
+        let rows = db::tasks(
+            &self.conn,
+            &format!("{wh}ORDER BY updated_at DESC LIMIT {}", limit(a)),
+            &args,
+        )?;
+        Ok(json!({ "count": rows.len(), "tasks": rows.iter().map(|r| {
+                let mut task = row_to_task(r, 1);
+                server_deps::annotate(&self.conn, &mut task);
+                task
+            }).collect::<Vec<_>>() }))
+    }
+
+    pub(super) fn update_task(&self, a: &Args, gate: &Gate) -> Result<Value, String> {
+        let id = need(a, "id")?;
+        let agent = acting_agent(gate, a, unix_now(), &|s, p| self.session_live(s, p))?;
+        let state = s(a, "state");
+        if let Some(st) = state {
+            if !STATES.contains(&st) {
+                return Err(format!(
+                    "invalid state '{st}'; use one of {}",
+                    STATES.join(", ")
+                ));
+            }
+        }
+        self.tx(|| {
+            let row = self.row(id)?;
+            gate.may_touch_project(row.from_directory.as_deref(), row.directory.as_deref())?;
+            if server_deps::is_blocked(&self.conn, id) {
+                return Err(format!("task {id} is waiting for its dependencies"));
+            }
+            if TERMINAL.contains(&row.state.as_str()) {
+                return Err(format!("task {id} is {} (terminal); it cannot change", row.state));
+            }
+            if row.to_agent == "any" {
+                return Err(format!("task {id} is not claimed yet: call claim_task first"));
+            }
+            if row.to_agent != agent {
+                return Err(format!(
+                    "only the assignee '{}' may update this task (you are '{agent}')",
+                    row.to_agent
+                ));
+            }
+            if let Some(owner) = row.claimed_by.as_deref().filter(|o| *o != agent) {
+                return Err(format!("task {id} is claimed by '{owner}', not '{agent}'"));
+            }
+            if let Some(want) = num(a, "expectedVersion") {
+                if want as i64 != row.version {
+                    return Err(format!("version conflict on task {id}: expected {want}, current {}", row.version));
+                }
+            }
+            let ts = now();
+            let mut history = parse(&row.history);
+            let mut artifacts = parse(&row.artifacts);
+            let mut status_message = row.status_message.clone();
+            let p = to_parts(a);
+            if !p.is_empty() {
+                let msg = mk_message("agent", agent, p, vec![("taskId", json!(id))]);
+                history.as_array_mut().map(|h| h.push(msg.clone()));
+                status_message = Some(msg.to_string());
+            }
+            if let Some(Value::Object(art)) = a.get("artifact").filter(|v| !v.is_null()) {
+                let ap = to_parts(art);
+                if ap.is_empty() {
+                    return Err("artifact needs text, data or parts".into());
+                }
+                let str_or = |k: &str, d: &str| s(art, k).unwrap_or(d).to_string();
+                artifacts.as_array_mut().map(|v| {
+                    v.push(json!({
+                        "artifactId": uuid(), "name": str_or("name", "result"),
+                        "description": str_or("description", ""), "parts": ap, "createdAt": ts,
+                    }))
+                });
+            }
+            let new_state = state.unwrap_or(if row.state == "submitted" { "working" } else { &row.state });
+            Self::db_err(self.conn.execute(
+                "UPDATE tasks SET state=?, status_message=?, history=?, artifacts=?, updated_at=?, claimed_by=COALESCE(claimed_by, ?),
+                   version=version+1, completed_at=CASE WHEN ? THEN ? END, lease_expires_at=? WHERE id=? AND version=?",
+                params![new_state, status_message, history.to_string(), artifacts.to_string(), ts, agent,
+                        TERMINAL.contains(&new_state), ts, server_lease::lease_after_update(new_state), id, row.version],
+            ))?;
+            db::record_event(&self.conn, Some(id), Some(&row.context_id), "state_change", Some(agent), Some(new_state));
+            Ok(row_to_task(&self.row(id)?, 10))
+        })
+    }
+
+    /// Atomic claim: of any number of agents asking for the same task, exactly one wins. The task
+    /// must still be `submitted` and addressed to the caller or to `any`.
+    pub(super) fn claim_task(&self, a: &Args, gate: &Gate) -> Result<Value, String> {
+        let id = need(a, "id")?;
+        let agent = acting_agent(gate, a, unix_now(), &|s, p| self.session_live(s, p))?;
+        self.tx(|| {
+            let row = self.row(id)?;
+            gate.may_touch_project(row.from_directory.as_deref(), row.directory.as_deref())?;
+            if server_deps::is_blocked(&self.conn, id) {
+                return Err(format!("task {id} is waiting for its dependencies"));
+            }
+            Self::db_err(db::ensure_agent(&self.conn, agent))?;
+            let ts = now();
+            let n = Self::db_err(self.conn.execute(
+                "UPDATE tasks SET to_agent=?, claimed_by=?, state='working', version=version+1, updated_at=?, lease_expires_at=?
+                 WHERE id=? AND state='submitted' AND claimed_by IS NULL AND (to_agent=? OR to_agent='any')",
+                params![agent, agent, ts, server_lease::lease_deadline(), id, agent],
+            ))?;
+            if n != 1 {
+                return Err(match row.claimed_by.as_deref() {
+                    Some(owner) => format!("task {id} is already claimed by '{owner}'"),
+                    None if row.to_agent != "any" && row.to_agent != agent => {
+                        format!("task {id} is addressed to '{}', not '{agent}'", row.to_agent)
+                    }
+                    None => format!("task {id} cannot be claimed (state {})", row.state),
+                });
+            }
+            db::record_event(&self.conn, Some(id), Some(&row.context_id), "task_claimed", Some(agent), Some(&row.to_agent));
+            Ok(row_to_task(&self.row(id)?, 10))
+        })
+    }
+
+    pub(super) fn cancel_task(&self, a: &Args, gate: &Gate) -> Result<Value, String> {
+        let id = need(a, "id")?;
+        let agent = acting_agent(gate, a, unix_now(), &|s, p| self.session_live(s, p))?;
+        self.tx(|| {
+            let row = self.row(id)?;
+            gate.may_touch_project(row.from_directory.as_deref(), row.directory.as_deref())?;
+            if TERMINAL.contains(&row.state.as_str()) {
+                return Err(format!("task {id} is already {}", row.state));
+            }
+            if agent != row.from_agent && agent != row.to_agent {
+                return Err("only the requester or assignee may cancel".into());
+            }
+            if agent == row.from_agent {
+                gate.may_act_as_requester(&row.from_agent, agent, unix_now(), &|s, p| self.session_live(s, p))?;
+            }
+            let msg = mk_message(
+                "agent",
+                agent,
+                vec![json!({ "text": s(a, "reason").unwrap_or("canceled") })],
+                vec![("taskId", json!(id))],
+            );
+            let mut history = parse(&row.history);
+            history.as_array_mut().map(|h| h.push(msg.clone()));
+            Self::db_err(self.conn.execute(
+                "UPDATE tasks SET state='canceled', status_message=?, history=?, updated_at=?, completed_at=?, version=version+1 WHERE id=?",
+                params![msg.to_string(), history.to_string(), now(), now(), id],
+            ))?;
+            db::record_event(&self.conn, Some(id), Some(&row.context_id), "state_change", Some(agent), Some("canceled"));
+            Ok(row_to_task(&self.row(id)?, 10))
+        })
+    }
+}

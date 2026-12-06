@@ -1,4 +1,4 @@
-//! The seam between the dispatcher's state machine (claim, hop cap, retries, stall check, who is
+//! The seam between the dispatcher's state machine (claim, hop cap, retries, lease sweep, who is
 //! woken when) and the runtime that actually runs an agent. A backend finds or creates the agent's
 //! session, tells which sessions are running a turn, hands them a prompt and reports how a turn
 //! ended. The dispatcher itself never names a runtime.
@@ -7,7 +7,7 @@
 //! (`claude_backend.rs`) runs headless `claude -p` turns.
 use super::claude_backend::ClaudeBackend;
 use super::dispatcher::log;
-use crate::hub::project::{project_root, same_project};
+use crate::hub::project::same_project;
 use crate::{opencode, paths};
 use serde_json::json;
 use std::collections::{BTreeSet, HashSet};
@@ -29,6 +29,30 @@ pub struct Style {
     pub tool_prefix: &'static str,
     /// Appended to the assignee prompt (leading space included); empty when nothing is needed.
     pub assignee_note: &'static str,
+}
+
+/// Whether the dispatcher itself created, or has registered, the session for the agent it is
+/// about to wake. Only then may a session whose agent the runtime does not report yet receive a
+/// prompt; any other unknown-agent session is refused.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Registration {
+    RegisteredForAgent,
+    Unregistered,
+}
+
+/// Every refusal of a session starts with this, so the dispatcher can tell it from a transport
+/// error and retire the session row instead of retrying it.
+pub const SESSION_REFUSED: &str = "session refused:";
+
+/// Settings that belong to one task's send, not to the backend: both are optional and `Default` changes nothing.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SendOpts {
+    /// The task this prompt is about, when the caller knows it (otherwise a backend that needs it reads it from the
+    /// dispatcher's own prompt text).
+    pub task_id: Option<String>,
+    /// A turn limit for this send, for a runtime that has one (Claude's `--max-turns`; `0` = no limit); overrides the
+    /// environment's value for this send only.
+    pub max_turns: Option<u32>,
 }
 
 pub trait Backend: Send + Sync {
@@ -54,7 +78,29 @@ pub trait Backend: Send + Sync {
     /// Wake `agent` in `session` with `text`. `Ok(false)` = the session is mid-turn; try again later.
     /// The dispatcher has already checked `active_ids` (cached), so a backend that can be raced
     /// re-checks itself.
-    fn send(&self, session: &str, agent: &str, dir: Option<&str>, text: &str) -> R<bool>;
+    fn send(
+        &self,
+        session: &str,
+        agent: &str,
+        dir: Option<&str>,
+        text: &str,
+        registration: Registration,
+    ) -> R<bool>;
+
+    /// `send` with the settings of one task. A runtime without per-task settings ignores `opts`, which is what this
+    /// default does, so `send_for_task(.., &SendOpts::default())` is always the same as `send`.
+    fn send_for_task(
+        &self,
+        session: &str,
+        agent: &str,
+        dir: Option<&str>,
+        text: &str,
+        registration: Registration,
+        opts: &SendOpts,
+    ) -> R<bool> {
+        let _ = opts;
+        self.send(session, agent, dir, text, registration)
+    }
 
     /// Cumulative usage of a session. `None` = the dispatcher must not record usage for it.
     fn usage(&self, session: &str) -> Option<opencode::Usage>;
@@ -76,14 +122,10 @@ pub trait Backend: Send + Sync {
         None
     }
 
-    /// Validate an explicit requester session against the task project when the runtime can inspect it.
-    fn session_matches(&self, _session: &str, _directory: Option<&str>) -> bool {
+    /// Validate an explicit requester session against the task project and the agent it must be
+    /// running, when the runtime can inspect it.
+    fn session_matches(&self, _session: &str, _directory: Option<&str>, _agent: &str) -> bool {
         true
-    }
-
-    /// The newest usable session open in `dir` (a requester that never registered).
-    fn newest_in(&self, _dir: &str) -> Option<String> {
-        None
     }
 }
 
@@ -183,14 +225,22 @@ impl Backend for OpencodeBackend {
         opencode::active_ids()
     }
 
-    fn send(&self, session: &str, agent: &str, _dir: Option<&str>, text: &str) -> R<bool> {
-        let info =
-            opencode::get(session).ok_or_else(|| format!("session {session} no longer exists"))?;
-        if info.agent.as_deref() != Some(agent) {
-            opencode::switch_agent(session, agent)?;
-        }
-        opencode::prompt(session, text)?;
-        Ok(true)
+    fn send(
+        &self,
+        session: &str,
+        agent: &str,
+        _dir: Option<&str>,
+        text: &str,
+        registration: Registration,
+    ) -> R<bool> {
+        send_checked(
+            opencode::get(session),
+            session,
+            agent,
+            text,
+            registration,
+            opencode::prompt,
+        )
     }
 
     fn usage(&self, session: &str) -> Option<opencode::Usage> {
@@ -238,22 +288,59 @@ impl Backend for OpencodeBackend {
             .map(|i| i.id.clone())
     }
 
-    fn session_matches(&self, session: &str, directory: Option<&str>) -> bool {
+    fn session_matches(&self, session: &str, directory: Option<&str>, agent: &str) -> bool {
         let Some(dir) = directory else { return false };
-        opencode::get(session).is_some_and(|i| {
-            i.directory.is_empty() || i.directory == dir || same_project(dir, &i.directory)
-        })
+        opencode::get(session)
+            .is_some_and(|i| session_fits(&i.directory, i.agent.as_deref(), dir, agent))
     }
+}
 
-    fn newest_in(&self, dir: &str) -> Option<String> {
-        let mut found = opencode::list(dir).into_iter().find(usable);
-        if found.is_none() {
-            if let Some(root) = project_root(dir).filter(|r| r != dir) {
-                found = opencode::list(&root).into_iter().find(usable);
-            }
-        }
-        found.map(|s| s.id)
+/// Delivers `text` only to a session that passes the one agent policy; `post` is the transport.
+pub(super) fn send_checked(
+    info: Option<opencode::SessionInfo>,
+    session: &str,
+    agent: &str,
+    text: &str,
+    registration: Registration,
+    post: impl FnOnce(&str, &str) -> R<()>,
+) -> R<bool> {
+    let info = info.ok_or_else(|| format!("session {session} no longer exists"))?;
+    check_runs_agent(info.agent.as_deref(), agent, registration)?;
+    post(session, text)?;
+    Ok(true)
+}
+
+/// The single policy for waking a session. A tab belongs to whoever opened it, so the dispatcher
+/// never switches a session to another agent: one known to run a different agent is refused. One
+/// whose agent is unknown is refused too, unless the dispatcher created or registered it for the
+/// target agent. The caller then uses (or creates) the target agent's own session.
+pub(super) fn check_runs_agent(
+    session_agent: Option<&str>,
+    agent: &str,
+    registration: Registration,
+) -> R<()> {
+    match (session_agent, registration) {
+        (Some(running), _) if running == agent => Ok(()),
+        (Some(running), _) => Err(format!(
+            "{SESSION_REFUSED} it is running {running}, not {agent}; it is never switched"
+        )),
+        (None, Registration::RegisteredForAgent) => Ok(()),
+        (None, Registration::Unregistered) => Err(format!(
+            "{SESSION_REFUSED} its agent is unknown and it was not registered for {agent}"
+        )),
     }
+}
+
+/// A session fits a requester when it is in the task's project and passes the agent policy as
+/// an unregistered session, so a result is never delivered to another agent's tab.
+pub(super) fn session_fits(
+    session_dir: &str,
+    session_agent: Option<&str>,
+    dir: &str,
+    agent: &str,
+) -> bool {
+    check_runs_agent(session_agent, agent, Registration::Unregistered).is_ok()
+        && (session_dir.is_empty() || session_dir == dir || same_project(dir, session_dir))
 }
 
 #[cfg(test)]
@@ -269,3 +356,81 @@ mod only_tests {
         assert_eq!(only_from(None), None);
     }
 }
+
+#[cfg(test)]
+mod send_tests {
+    use super::*;
+    use std::cell::RefCell;
+
+    fn info(agent: Option<&str>) -> Option<opencode::SessionInfo> {
+        Some(opencode::SessionInfo {
+            id: "s".into(),
+            agent: agent.map(String::from),
+            directory: "/tmp".into(),
+            updated: 1,
+            is_child: false,
+        })
+    }
+
+    fn sent(
+        agent: Option<&str>,
+        target: &str,
+        registration: Registration,
+    ) -> (R<bool>, Vec<String>) {
+        let posted = RefCell::new(vec![]);
+        let result = send_checked(info(agent), "s", target, "hi", registration, |_, text| {
+            posted.borrow_mut().push(text.to_owned());
+            Ok(())
+        });
+        (result, posted.into_inner())
+    }
+
+    #[test]
+    fn a_session_on_the_target_agent_is_delivered_to() {
+        let (result, posted) = sent(Some("build"), "build", Registration::Unregistered);
+        assert_eq!(result, Ok(true));
+        assert_eq!(posted, ["hi"]);
+    }
+
+    #[test]
+    fn a_session_on_another_agent_is_refused_and_nothing_is_posted() {
+        for registration in [Registration::RegisteredForAgent, Registration::Unregistered] {
+            let (result, posted) = sent(Some("build"), "orchestrator", registration);
+            let err = result.unwrap_err();
+            assert!(err.starts_with(SESSION_REFUSED), "{err}");
+            assert!(err.contains("running build"), "{err}");
+            assert!(posted.is_empty());
+        }
+    }
+
+    #[test]
+    fn a_registered_session_without_a_reported_agent_gets_its_first_prompt() {
+        let (result, posted) = sent(None, "build", Registration::RegisteredForAgent);
+        assert_eq!(result, Ok(true));
+        assert_eq!(posted, ["hi"]);
+    }
+
+    #[test]
+    fn an_unregistered_session_without_a_reported_agent_is_refused() {
+        let (result, posted) = sent(None, "build", Registration::Unregistered);
+        assert!(result.unwrap_err().starts_with(SESSION_REFUSED));
+        assert!(posted.is_empty());
+    }
+
+    #[test]
+    fn a_vanished_session_is_an_error_not_a_refusal() {
+        let result = send_checked(
+            None,
+            "s",
+            "build",
+            "hi",
+            Registration::Unregistered,
+            |_, _| Ok(()),
+        );
+        assert!(!result.unwrap_err().starts_with(SESSION_REFUSED));
+    }
+}
+
+#[cfg(test)]
+#[path = "send_opts_tests.rs"]
+mod send_opts_tests;

@@ -13,6 +13,7 @@ tools:
   edit: false
   webfetch: false
   todowrite: true
+  "context7_*": false
 permission:
   # subagents run inside this session (Task tool); the last matching rule wins
   task:
@@ -215,6 +216,20 @@ Never say:
 Instead, choose the appropriate available agent, retrieve its findings, and answer.
 
 If no agent or tool can complete the request, explain the actual limitation.
+
+# Stage Triage
+
+Follow brain's triage when it gives one; otherwise decide by (a) lines/files touched, (b) risk, (c) requirement clarity, (d) reversibility. Never default to the full chain.
+
+| Size | Signals | Stages |
+|---|---|---|
+| Small | under ~100 lines, one module, low risk, clear, reversible | implementer + targeted test |
+| Medium | ~100-400 lines or 2-5 files, clear | short combined plan, implementer, independent review |
+| Large / high-risk | over 400 lines, auth, hub state, migrations, destructive, unclear or irreversible | plan, architect, tasks, implementers, independent review + tests |
+
+Any high-risk signal forces the last row, even for a small diff. Unclear requirements: ask or plan first.
+
+Small maps to Level 2, Medium to a short plan then Level 2, Large / high-risk to Level 3 or 4. State the stages and a one-line reason.
 
 # Workflow Levels
 
@@ -605,6 +620,12 @@ After dispatching:
 - Wait for an A2A wake-up.
 
 Never poll or sleep waiting for agents.
+
+## Dependencies, dead letters and retries
+
+- Work that must wait for other tasks: create it with `blockedBy: [task ids]` on `a2a_send_message` (tasks you may see, at most 20). The hub holds it until they are `completed`; if one fails, is canceled or rejected, the dependent fails with `dependency <id> <state>`.
+- `input-required` with a `dead_letter:` message means delivery failed 3 times: reply on the task to retry (that renews the budget) or cancel it.
+- A lease re-dispatch (a silent assignee gets the task once more) is automatic: do not resend the task yourself.
 
 # A2A Wake-Up Handling
 

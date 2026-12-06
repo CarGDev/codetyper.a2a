@@ -95,8 +95,8 @@ pub fn run() -> i32 {
     );
     let tl = a.rpc("tools/list", json!({}));
     ok(
-        tl["result"]["tools"].as_array().map(Vec::len) == Some(9),
-        "tools/list = 9 tools",
+        tl["result"]["tools"].as_array().map(Vec::len) == Some(10),
+        "tools/list = 10 tools",
     );
     let agents_v = a.call("list_agents", json!({ "query": "debugger" })).1;
     ok(

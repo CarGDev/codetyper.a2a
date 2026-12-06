@@ -1,4 +1,4 @@
-//! The hub database migrates from the original (v1) schema to a2a_hub.dbml (v6) without losing rows.
+//! The hub database migrates from the original (v1) schema to a2a_hub.dbml (v8) without losing rows.
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -39,9 +39,13 @@ fn tmp(name: &str) -> PathBuf {
 
 /// A mutating `oc` call opens (and so migrates) the database.
 fn open_via_oc(db: &std::path::Path) {
+    // never the real home: the runtime home and HOME live next to the database
+    let home = db.parent().unwrap();
     let st = Command::new(env!("CARGO_BIN_EXE_codetypera2a"))
         .args(["oc", "continue", "__schema_seed__"])
         .env("A2A_DB", db)
+        .env("HOME", home)
+        .env("CODETYPERA2A_HOME", home.join(".codetypera2a"))
         .env("A2A_DISPATCHER_PID", db.with_extension("pid"))
         .env("OPENCODE_BIN", "/usr/bin/false")
         .env_remove("TMUX")
@@ -67,12 +71,12 @@ fn one(c: &rusqlite::Connection, sql: &str) -> String {
 }
 
 #[test]
-fn fresh_database_is_v6_with_every_table() {
+fn fresh_database_is_v8_with_every_table() {
     let d = tmp("fresh");
     let db = d.join("hub.db");
     open_via_oc(&db);
     let c = rusqlite::Connection::open(&db).unwrap();
-    assert_eq!(one(&c, "PRAGMA user_version"), "6");
+    assert_eq!(one(&c, "PRAGMA user_version"), "8");
     for t in [
         "agents",
         "contexts",
@@ -170,7 +174,7 @@ fn v1_database_is_migrated_and_keeps_its_rows() {
     open_via_oc(&db);
     open_via_oc(&db); // idempotent
     let c = rusqlite::Connection::open(&db).unwrap();
-    assert_eq!(one(&c, "PRAGMA user_version"), "6");
+    assert_eq!(one(&c, "PRAGMA user_version"), "8");
     assert!(
         d.join("hub.db.bak-v1").exists(),
         "a backup of the v1 file is kept"
@@ -246,7 +250,7 @@ fn v5_database_drops_derived_claude_rows_and_their_offsets_and_keeps_the_rest() 
     open_via_oc(&db);
     open_via_oc(&db); // idempotent
     let c = rusqlite::Connection::open(&db).unwrap();
-    assert_eq!(one(&c, "PRAGMA user_version"), "6");
+    assert_eq!(one(&c, "PRAGMA user_version"), "8");
     assert!(
         d.join("hub.db.bak-v5").exists(),
         "a backup of the v5 file is kept"

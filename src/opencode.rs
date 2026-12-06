@@ -67,6 +67,9 @@ pub fn agents(dir: Option<&str>) -> Result<Vec<AgentInfo>, String> {
     Ok(list)
 }
 
+mod pick;
+pub use pick::*;
+
 pub fn bin() -> String {
     std::env::var("OPENCODE_BIN").unwrap_or_else(|_| "opencode".into())
 }
@@ -80,7 +83,7 @@ pub struct SessionInfo {
     pub is_child: bool,
 }
 
-fn parse_info(v: &Value) -> Option<SessionInfo> {
+pub(crate) fn parse_info(v: &Value) -> Option<SessionInfo> {
     Some(SessionInfo {
         id: v["id"].as_str()?.to_string(),
         agent: v["agent"].as_str().map(String::from),
@@ -137,7 +140,7 @@ pub struct Usage {
 impl Usage {
     /// What was used between `prev` and `self` (counters only grow; a reset counts from zero).
     pub fn since(&self, prev: &Usage) -> Usage {
-        let d = |a: i64, b: i64| if a >= b { a - b } else { a };
+        let d = |a: i64, b: i64| if a >= b { a.saturating_sub(b) } else { a };
         Usage {
             input: d(self.input, prev.input),
             output: d(self.output, prev.output),
@@ -154,7 +157,16 @@ impl Usage {
     }
 
     pub fn is_zero(&self) -> bool {
-        self.input + self.output + self.reasoning + self.cache_read + self.cache_write == 0
+        // no counter above zero (a negative one is not usage); never summed, so nothing can overflow
+        [
+            self.input,
+            self.output,
+            self.reasoning,
+            self.cache_read,
+            self.cache_write,
+        ]
+        .iter()
+        .all(|n| *n <= 0)
     }
 
     /// USD: opencode's own figure when it charges, else an estimate from the published price table
@@ -239,36 +251,46 @@ pub fn get(id: &str) -> Option<SessionInfo> {
 
 /// Sessions whose folder is `dir`, newest first (sub-sessions excluded).
 pub fn list(dir: &str) -> Vec<SessionInfo> {
-    let route = format!("/api/session?directory={}&limit=25", sys::url_encode(dir));
-    let Ok(r) = sys::api(&bin(), "get", &route, None) else {
-        return vec![];
-    };
-    let mut v: Vec<SessionInfo> = r["data"]
-        .as_array()
-        .map(|a| a.iter().filter_map(parse_info).collect())
-        .unwrap_or_default();
-    v.retain(|s| !s.is_child);
-    v.sort_by_key(|s| std::cmp::Reverse(s.updated));
-    v
+    list_checked(dir).0
 }
 
-/// The session a tool call comes from: it is the one running a turn right now. Prefer a running
-/// session in `dir` whose agent is `agent`; accept a lone running session in `dir`.
+/// `list`, and whether the answer was cut off at `LIST_LIMIT`.
+fn list_checked(dir: &str) -> (Vec<SessionInfo>, bool) {
+    let route = format!(
+        "/api/session?directory={}&limit={LIST_LIMIT}",
+        sys::url_encode(dir)
+    );
+    match sys::api(&bin(), "get", &route, None) {
+        Ok(r) => parse_sessions(&r["data"]),
+        Err(_) => (vec![], false),
+    }
+}
+
+/// The session a tool call comes from (see `pick_requester_session`). Idle tabs are only listed when no session of the
+/// agent is running a turn, so the common case costs no extra request.
 pub fn detect(dir: &str, agent: &str) -> Option<String> {
-    let running = active_ids().ok()?;
-    let here: Vec<SessionInfo> = running
-        .iter()
-        .filter_map(|id| get(id))
-        .filter(|s| s.directory == dir || crate::hub::project::same_project(dir, &s.directory))
-        .collect();
-    let by_agent: Vec<&SessionInfo> = here
-        .iter()
-        .filter(|s| s.agent.as_deref() == Some(agent))
-        .collect();
-    match (by_agent.as_slice(), here.as_slice()) {
-        ([one], _) => Some(one.id.clone()),
-        ([], [one]) => Some(one.id.clone()),
-        _ => None,
+    let running: Vec<SessionInfo> = active_ids().ok()?.iter().filter_map(|id| get(id)).collect();
+    let now_ms = chrono::Utc::now().timestamp_millis();
+    let mut pick = pick_requester_session(dir, &running, &[], agent, now_ms);
+    if pick == Pick::None {
+        let (idle, cut_off) = list_checked(dir);
+        pick = pick_requester_session(dir, &running, &idle, agent, now_ms);
+        if pick == Pick::None
+            && cut_off
+            && !LIST_CUT_OFF_LOGGED.swap(true, std::sync::atomic::Ordering::Relaxed)
+        {
+            eprintln!(
+                "a2a: {LIST_LIMIT} sessions came back for {dir} and none was the sender's: an idle tab beyond them may be missed"
+            );
+        }
+    }
+    match pick {
+        Pick::One(id) => Some(id),
+        Pick::Ambiguous(why) => {
+            eprintln!("a2a: {why} in {dir}; the task is not tied to one of them");
+            None
+        }
+        Pick::None => None,
     }
 }
 
@@ -314,7 +336,11 @@ pub fn create_session(body: &Value) -> Result<String, String> {
 
 /// File the dispatcher appends to and the TUI plugin tails to open session tabs.
 pub fn tabs_file() -> std::path::PathBuf {
-    tabs_file_from(std::env::var_os("A2A_TABS").filter(|v| !v.is_empty()).map(Into::into))
+    tabs_file_from(
+        std::env::var_os("A2A_TABS")
+            .filter(|v| !v.is_empty())
+            .map(Into::into),
+    )
 }
 
 fn tabs_file_from(explicit: Option<std::path::PathBuf>) -> std::path::PathBuf {
@@ -353,6 +379,40 @@ pub fn models() -> Result<Vec<String>, String> {
 #[cfg(test)]
 mod usage_tests {
     use super::*;
+
+    #[test]
+    fn since_and_is_zero_never_overflow_on_odd_counters() {
+        let big = Usage {
+            input: i64::MAX,
+            output: i64::MAX,
+            ..Usage::default()
+        };
+        let negative = Usage {
+            input: -5,
+            output: -9,
+            ..Usage::default()
+        };
+        assert_eq!(big.since(&negative).input, i64::MAX, "a - b saturates");
+        assert!(!big.is_zero(), "summing i64::MAX twice must not wrap");
+        assert!(negative.is_zero(), "a negative counter is not usage");
+        assert!(Usage::default().is_zero());
+        assert!(
+            !Usage {
+                cache_write: 1,
+                ..Usage::default()
+            }
+            .is_zero()
+        );
+        let d = Usage {
+            input: 10,
+            ..Usage::default()
+        }
+        .since(&Usage {
+            input: 4,
+            ..Usage::default()
+        });
+        assert_eq!(d.input, 6);
+    }
 
     #[test]
     fn a_failed_turn_after_the_hand_over_is_reported_with_its_error() {

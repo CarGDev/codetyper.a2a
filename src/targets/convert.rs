@@ -28,10 +28,6 @@ const TOOLS: [(&str, &str); 12] = [
     ("question", "AskUserQuestion"),
 ];
 
-/// opencode lets an agent use every tool its `tools` map does not name; Claude Code only the listed
-/// ones. The companion servers `init` registers are therefore always listed, to keep that parity.
-const COMPANIONS: [&str; 3] = ["mcp__codegraph__*", "mcp__engram__*", "mcp__context7__*"];
-
 /// Model names Claude Code accepts for a subagent, matched by substring in a template's model id.
 const TIERS: [&str; 3] = ["haiku", "sonnet", "opus"];
 
@@ -151,7 +147,7 @@ fn agent_tool(permission: &Entry) -> Option<String> {
     }
 }
 
-fn tools(entry: &Entry, permission: Option<&Entry>) -> String {
+fn tools(name: &str, entry: &Entry, permission: Option<&Entry>) -> String {
     let mut out: Vec<String> = Vec::new();
     for line in &entry.block {
         let Some((name, on)) = line.trim().split_once(':') else {
@@ -173,7 +169,11 @@ fn tools(entry: &Entry, permission: Option<&Entry>) -> String {
             None => out.insert(0, spawn),
         }
     }
-    out.extend(COMPANIONS.map(String::from));
+    out.extend(
+        super::companions::for_agent(name)
+            .into_iter()
+            .map(|server| format!("mcp__{server}__*")),
+    );
     out.join(", ")
 }
 
@@ -237,7 +237,8 @@ pub fn agent(name: &str, text: &str, model: Option<&str>) -> Result<String, Stri
         format!("description: {}", description(&entries)?),
     ];
     front.extend(
-        get(&entries, "tools").map(|e| format!("tools: {}", tools(e, get(&entries, "permission")))),
+        get(&entries, "tools")
+            .map(|e| format!("tools: {}", tools(name, e, get(&entries, "permission")))),
     );
     front.extend(model_line(model, get(&entries, "model"))?);
     front.extend(

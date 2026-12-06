@@ -92,8 +92,17 @@ pub fn run(home: &Path, args: &[&str]) -> Output {
         .env("OPENCODE_BIN", "/usr/bin/false")
         .env("PATH", "/usr/bin:/bin")
         .env("TMPDIR", &tmp)
+        // init (also run by `reinstall`) must not put an `oc` link next to the test binary, outside the sandbox
+        .env("A2A_NO_LINK", "1")
         .output()
         .unwrap()
+}
+
+/// What `oc` next to the test binary looks like now (`None` when absent): compared before and after a run.
+pub fn oc_link_state() -> Option<(bool, Option<std::time::SystemTime>)> {
+    let link = Path::new(BIN).parent()?.join("oc");
+    let meta = std::fs::symlink_metadata(link).ok()?;
+    Some((meta.file_type().is_symlink(), meta.modified().ok()))
 }
 
 pub fn text(out: &Output) -> String {
@@ -102,4 +111,32 @@ pub fn text(out: &Output) -> String {
         String::from_utf8_lossy(&out.stdout),
         String::from_utf8_lossy(&out.stderr)
     )
+}
+
+/// Make `command` start from an EMPTY environment, then give it only what a sandboxed run needs: `path` as the whole
+/// `PATH`, a throw-away `HOME` and config folders under `dir`, and the temp folder. Call it BEFORE adding the test's own
+/// variables (they are added on top). Nothing is inherited: no `CLAUDE_BIN`, `DISPATCH_BACKEND*`, `A2A_CLAUDE_AUTH`,
+/// credential file or token from the developer's shell can make a test run a real claude, opencode or tmux.
+pub fn isolate<'a>(
+    command: &'a mut Command,
+    dir: &Path,
+    path: impl AsRef<std::ffi::OsStr>,
+) -> &'a mut Command {
+    command
+        .env_clear()
+        .env("PATH", path.as_ref())
+        .env("HOME", dir)
+        .env("CLAUDE_CONFIG_DIR", dir.join("claude"))
+        .env("OPENCODE_CONFIG_DIR", dir.join("opencode-config"))
+        .env("TMPDIR", std::env::temp_dir())
+}
+
+/// On top of `isolate`: tmux, if anything in the child calls it, uses a private socket folder under `dir` and no
+/// inherited `TMUX`/`TMUX_PANE`, so a test can never touch the developer's own tmux server. (A test that wants a pane
+/// woken sets `TMUX` itself, after this, to its own throw-away server.)
+pub fn isolate_tmux<'a>(command: &'a mut Command, dir: &Path) -> &'a mut Command {
+    command
+        .env("TMUX_TMPDIR", dir.join("tmux"))
+        .env_remove("TMUX")
+        .env_remove("TMUX_PANE")
 }

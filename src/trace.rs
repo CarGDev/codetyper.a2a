@@ -261,6 +261,7 @@ mod tests {
             version: 0,
             claimed_by: None,
             priority: 0,
+            lease_expires_at: None,
             explicit_dir: false,
         }
     }

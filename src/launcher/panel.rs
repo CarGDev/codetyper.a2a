@@ -84,6 +84,7 @@ pub fn status_json(args: &[String]) -> Result<Value, String> {
         "progress": { "done": done, "total": tasks.len() },
         "today": { "tokens_in": tin, "tokens_out": tout, "cost_usd": cost },
         "diagnostics": diagnostics(&d, owner.legacy),
+        "pending": super::pending_status::block(&d),
     }))
 }
 
@@ -121,7 +122,13 @@ fn diagnostics(d: &rusqlite::Connection, legacy_owner: bool) -> Value {
             "input_required": count("SELECT COUNT(*) FROM tasks WHERE state='input-required'"),
         },
         "oldest_open_age_secs": age,
-        "last_24h": { "stall_retry": events("stall_retry"), "stall_failed": events("stall_failed") },
+        "last_24h": {
+            // the stall check is gone (the lease sweep replaced it); these keep counting its old events for a day
+            // so scripts that read them do not break
+            "stall_retry": events("stall_retry"), "stall_failed": events("stall_failed"),
+            "lease_retry": events("lease_retry"), "lease_failed": events("lease_failed"),
+            "lease_hop_capped": events("lease_hop_capped"),
+        },
     })
 }
 

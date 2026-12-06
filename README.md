@@ -13,8 +13,8 @@
 
 <p>
 <a href="https://github.com/CarGDev/codetyper.a2a/releases"><img src="https://img.shields.io/github/v/release/CarGDev/codetyper.a2a?style=for-the-badge&label=release" alt="Latest release"></a>
-<img src="https://img.shields.io/badge/version-2.2.2-2ac3de?style=for-the-badge" alt="Version 2.2.2">
-<img src="https://img.shields.io/badge/Rust-1.85%2B-f74c00?style=for-the-badge&logo=rust&logoColor=white" alt="Rust 1.85+">
+<img src="https://img.shields.io/badge/version-3.0.x-2ac3de?style=for-the-badge" alt="Version 3.0.x">
+<img src="https://img.shields.io/badge/Rust-1.89%2B-f74c00?style=for-the-badge&logo=rust&logoColor=white" alt="Rust 1.89+">
 <img src="https://img.shields.io/badge/macOS%20%C2%B7%20Linux-7aa2f7?style=for-the-badge" alt="Platform">
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg?style=for-the-badge" alt="License: Apache 2.0"></a>
 </p>
@@ -70,7 +70,7 @@ agent finishes, the orchestrator's tab is woken with the result. Switch tabs wit
 | Command                | What it does                                                        |
 | ---------------------- | ------------------------------------------------------------------- |
 | `oc help`              | oc's own help (opencode's is `opencode --help`)                      |
-| `oc status`            | dispatcher state, running sessions, open tasks                      |
+| `oc status`            | dispatcher state, running sessions, open tasks, and a PENDING block: results waiting for an orchestrator session by reason, the oldest age, and the last 24 h of `pending_gave_up`, `pending_expired`, `pending_superseded`, `reopen`, `reopen_failed`, `message_dropped` (no task text) |
 | `oc watch`             | live view of the dispatcher log (what the tmux window shows)        |
 | `oc dispatch`          | run the dispatcher in this pane (foreground)                        |
 | `oc stop`              | stop this home's registered dispatchers and the pid-file owner (after an upgrade `oc` then starts the current one) |
@@ -81,7 +81,7 @@ agent finishes, the orchestrator's tab is woken with the result. Switch tabs wit
 | `oc stats`             | coloured per-agent table, most tokens first, with a share bar: tasks, average duration (`3m 46s`), tokens in/out (`1.3M/13.1k`) and cost (opencode's figure, or an estimate from the price table when it reports 0); unknown values stay blank |
 | `oc stats --model`     | the same table per model, one titled table per tool (`opencode`, `claude code`), each with its own total (read from the `events.model` / `events.source` columns of the hub database, schema v6): tokens in/out, share bar, cost, turns, tasks and agents that used it; opencode events without a recorded model are grouped as `unknown`. It first reads new Claude Code transcripts (`$CLAUDE_CONFIG_DIR` or `~/.claude`, `projects/**/*.jsonl`) into the hub, once per message id, so reruns add nothing; the `claude code` table shows `in` (non-cached input), `out` and `cache r/w` apart, with `sessions` instead of `tasks` (schema v6), and its cost is an estimate that prices cache reads at 0.1x and cache writes at 1.25x (5 minutes) / 2x (1 hour) of the input price, blank for models the price table does not list. Transcripts omit some calls Claude Code bills (side queries), so totals can sit below `/usage`. A transcript that cannot be read only prints a warning |
 | `oc stats --ingest`    | only the transcript step above: prints how many new `claude code` usage rows were added |
-| `oc status --json`     | the same state as JSON (tasks, questions, progress, today's cost); `--dir <folder>` |
+| `oc status --json`     | the same state as JSON (tasks, questions, progress, today's cost, `pending`); `--dir <folder>` |
 | `oc messages --json`   | recent task messages as JSON, newest first (`--since <iso>`, `--limit N`); what the Claude Code pane reads |
 | `oc follow <log>`      | render a Claude agent's live turn log (what its tmux window runs) |
 | `oc answer <task> <text>` | reply to a task that waits for you (`input-required`)           |
@@ -122,8 +122,9 @@ show up, the tabs still work):
 - **Banner** above the prompt when a task waits for you or a context hit the hop cap.
 - **Notifications:** a toast and, with the window in the background, a system notification and sound when
   a task needs you, finishes or fails.
-- **Slash commands:** `/a2a-answer` (pick one of the numbered options of an `input-required` task, or
-  write your own), `/a2a-continue` and `/a2a-cancel`.
+- **Commands:** `/a2a-answer` (shows the questions of `input-required` tasks verbatim and sends the option you name),
+  `/a2a-continue` and `/a2a-cancel`. They are command files (`commands/a2a-*.md`) installed for opencode and Claude Code;
+  the panels plugin adds the same three to the opencode command palette (with the interactive picker).
 
 ### Plans and small chunks
 
@@ -147,6 +148,30 @@ Like the [A2A protocol](https://github.com/a2aproject/A2A) it borrows from, a ta
 to know how another one is built. The wire protocol of the A2A project (HTTP agent cards and JSON-RPC) is
 not implemented here; this hub is the local, opencode-native version of the same idea.
 
+**A task never waits forever on a silent agent.** A claimed task has a lease. Every agent template tells its agent to call `a2a_heartbeat_task` about every 15 s while
+it works. When the lease runs out (no heartbeat
+or `a2a_update_task`, and the agent's session is not running a turn), the dispatcher sends the task to its agent once
+more and then fails it with `lease expired`, which wakes the requester like any failure; a context at its hop cap fails
+at once. A question (`input-required`) is never timed out. `DISPATCH_LEASE_SECS` sets the length (default 60 s, agents heartbeat about every 15 s; `0` only
+switches the sweep off, leases are stored either way). An agent whose session is running a turn for that very task keeps
+it alive, but only for `DISPATCH_LEASE_MAX_AGE_SECS` (default 6 lease lengths, at least 1 h, so a 60 s lease does not stop one long
+build at 6 minutes); after that the task fails as `lease expired (session stalled)`. **If tasks fail with `lease expired`**, check
+that the agent calls `a2a_heartbeat_task` or raise the lease (for example `DISPATCH_LEASE_SECS=600`); `DISPATCH_LEASE_SECS=0` only turns the sweep off. `oc status` counts `lease_retry`,
+`lease_failed` and `lease_hop_capped`. Every task has one budget of 3 dispatch attempts counted per claimed wake-up delivery
+(retried after 5 s, then 30 s; a lease re-dispatch spends none but needs one left); when it is spent the task becomes `input-required` with a
+`dead_letter:` message and your reply on it renews the budget (`oc status` shows `DEAD-LETTER` and `DELIVERY RETRIES`).
+
+**A result is never dropped because nobody is listening.** When the requester has no open session (or two sessions
+make the target ambiguous), the wake-up stays `pending` in the hub instead of being given up: it is retried after 15 s,
+30 s, 60 s ... (at most 300 s apart), the task history gets one dispatcher note ("result is waiting for an orchestrator
+session"), and it is delivered exactly once as soon as a single valid requester session exists. A result held by the hop
+cap stays held until `oc continue`. A pending result is looked at whatever the age of its task. It ends (never silently:
+an event `pending_superseded` or `pending_expired` and a reason in the row) when the task got a newer result, or when
+no session appeared for `DISPATCH_PENDING_MAX_AGE_SECS` (default 7 days). If no session exists, the dispatcher reopens an orchestrator tab for that folder once per result
+(`oc open-project`, tmux only, a fixed prompt, never task text), at most 3 times per folder per hour, never when the hop
+cap holds the result or two sessions make it ambiguous, and never for Claude results (`DISPATCH_REOPEN=0` turns it
+off). If that produces no session the result stays in the hub and the task history says so.
+
 ## Harness engineering
 
 codetyper.a2a is a small agent harness: everything around the model (prompts, tools, memory,
@@ -156,80 +181,41 @@ Research's [harness2](https://github.com/google-research/harness2) and the
 
 | Practice | Where it lives here |
 | --- | --- |
-| Context: give each agent only what it needs | One session per agent and project; tasks carry a message with parts and a `contextId`; `codegraph` and `engram` MCP servers for retrieval instead of reading whole trees |
-| Tools: narrow, well-described interfaces | The hub's `a2a_*` MCP tools (`send_message`, `inbox`, `get_task`, `update_task`, ...); `playwright_*` denied unless an agent needs a browser |
+| Context: give each agent only what it needs | One session per agent and project; tasks carry a message with parts and a `contextId`; `codegraph` and `engram` MCP servers for retrieval instead of reading whole trees, and each agent only gets the companions its job calls for (`src/targets/companions.rs`, names matched exactly, unknown agents keep all three; the opencode templates switch the others off, the Claude Code converter does not list them; a per-task turn limit applies to headless Claude turns, not to a session woken in a tmux pane), because every companion's tool schemas are loaded on every turn |
+| Tools: narrow, well-described interfaces | The hub's `a2a_*` MCP tools (`send_message`, `inbox`, `get_task`, `update_task`, `heartbeat_task`, ...; `send_message` takes an optional `blockedBy` list so a task can wait for others; it is released when they complete and failed if one fails; `oc status` lists them as `BLOCKED`, and the orchestrator template explains `blockedBy` and `dead_letter:` tasks); `playwright_*` denied unless an agent needs a browser |
 | Guardrails: least privilege and bounded loops | `tools:` / `permission:` blocks per agent template; read-only shells for reviewers; hop cap per context (`oc continue` to allow more); `model-policy.json` lint |
 | Verification: independent checks | Every code change is checked by `code-reviewer` and `test-runner`, and the reviewers are separate agents with read-only rules |
 | Parallel probes (harness2) | For uncertain work the orchestrator sends 2-3 read-only probes to different agents and compares their artifacts before choosing |
 | Evidence-backed lessons (harness2) | Lessons are saved to Engram (`a2a/lessons/<project>`) only with evidence, and `brain` reads them when routing |
 | Memory and state | SQLite hub (`hub.db`) for tasks and nudges; Engram for long-term lessons |
-| Orchestration: plan, decompose, hand off | `orchestrator` -> `brain` -> `plan` -> `architect` -> implementers -> tests, route chosen per request (debug only, debugger first, tests first), plans saved to Engram and `~/.config/opencode/plans/`; `oc open-project <dir>` opens another project in a tmux tab |
+| Orchestration: plan, decompose, hand off | `orchestrator` -> `brain` -> `plan` -> `architect` -> implementers -> tests, route chosen per request (debug only, debugger first, tests first) and stages sized by a stage triage (small: implementer + targeted test; medium: short plan, implementer, review; large or high-risk: full chain; 3.0.x), plans saved to Engram and `~/.config/opencode/plans/`; `oc open-project <dir>` opens another project in a tmux tab |
 | Observability | `oc status`, `oc watch`, the live `a2a-status` tmux window and the dispatcher log; `oc trace <task>` for a per-task timeline and `oc stats` per agent |
 | Evals | `codetypera2a eval` replays fixed scenarios (routing, hop cap, no duplicate nudges, seeded-bug reviewer) offline with a fake opencode; `cargo test` and CI can gate on its exit code |
 | Human in the loop | Plan approval gates; the dispatcher reports back to the session the task came from |
 
 ## Install
 
-### Requirements
+The full guide, with every MCP server, is [docs/INSTALL.md](docs/INSTALL.md). The short version:
 
-- macOS or Linux (it uses `kill`, `ps`, symlinks and process groups; Windows is not supported).
-- [opencode](https://opencode.ai) v2 (developed against 2.0.32). Check with `opencode --version`.
-  Or [Claude Code](https://code.claude.com) (tested with 2.1.310): see [Claude Code](#claude-code) below.
-- A Rust toolchain (edition 2024, so Rust 1.85 or newer) to build it: `brew install rust` or
-  [rustup](https://rustup.rs). SQLite is bundled, nothing else to install.
-- `tmux`: a2a opens one tab per agent and the live `a2a-status` window in tmux, so `oc` and the plugin
-  refuse to start without it (`brew install tmux`, then run opencode inside a `tmux` session).
-- Optional: the companion MCP tools below.
-
-### Option A: Homebrew
-
-The formula lives in the tap [CarGDev/homebrew-codetypera2a](https://github.com/CarGDev/homebrew-codetypera2a).
-Homebrew installs the Rust toolchain it needs to build, so you do not need `cargo` or a clone:
+- macOS or Linux, [opencode](https://opencode.ai) v2 or [Claude Code](https://code.claude.com), and `tmux`
+  (`brew install tmux`). Building from source needs Rust 1.89 or newer (`brew install rust` or
+  [rustup](https://rustup.rs)); SQLite is bundled.
 
 ```sh
-brew install CarGDev/codetypera2a/codetypera2a
-codetypera2a --version        # codetypera2a 2.2.2
+brew install CarGDev/codetypera2a/codetypera2a      # Option A: Homebrew (the tap builds it)
+codetypera2a --version                                # codetypera2a 3.0.x
 ```
 
-Update later with `brew update && brew upgrade codetypera2a`. To build the latest `master` instead of
-the last release: `brew install --HEAD CarGDev/codetypera2a/codetypera2a`.
-
-If you previously ran `cargo install codetypera2a`, remove it first (`cargo uninstall codetypera2a`),
-otherwise `~/.cargo/bin` can shadow the Homebrew binary in your `PATH`. If the binary moved (for
-example from cargo to Homebrew), you do not have to edit anything by hand: `codetypera2a init` or
-any `oc` run repairs a dead `a2a` path in `opencode.jsonc` and `a2a/codetypera2a.path` by itself
-(a backup is kept as `opencode.jsonc.bak-a2a`).
-
-### Option B: download the repo
-
 ```sh
-git clone https://git.cargdev.io/CarGDev/codetyper.a2a.git
+git clone https://git.cargdev.io/CarGDev/codetyper.a2a.git     # Option B: from source
 cd codetyper.a2a
-cargo install --path . --force        # installs codetypera2a into ~/.cargo/bin
+cargo install --path . --force                                  # into ~/.cargo/bin
 ```
 
-Or without cloning: `cargo install --git https://git.cargdev.io/CarGDev/codetyper.a2a.git --force`.
-Make sure `~/.cargo/bin` is on your `PATH`.
-
-### Then, on either path
-
-```sh
-codetypera2a init --shell     # install the agents/commands/plugin/MCP entries; --shell adds alias opencode='oc'
-```
-
-Restart opencode (or run `opencode reload`), then check:
-
-```sh
-codetypera2a help             # the binary runs
-oc status                     # dispatcher: running (it is started by the a2a MCP server)
-```
-
-`init` is safe to re-run (existing files are skipped unless `--force`). After upgrading the binary,
-`codetypera2a init --md-only` (alias `codetypera2a update`) refreshes only the agent, command and
-PROTOCOL markdown and keeps your saved models. Useful options:
-`--tools` runs the companion tools' own opencode setup first (`engram setup opencode`,
-`codegraph install`), `--no-link` skips the `oc` symlink, `--dir <path>` / `$OPENCODE_CONFIG_DIR`
-targets another config dir.
+Then run `codetypera2a init --shell` (installs the agents, commands, plugin and the MCP entries `a2a`, `codegraph`,
+`context7`, `engram`, `playwright`; `--shell` adds `alias opencode='oc'`), restart opencode, and check with `oc status`
+and `codetypera2a doctor`. `init` is safe to re-run; `codetypera2a update` refreshes only the markdown after an upgrade.
+Leases default to 60 s (`DISPATCH_LEASE_SECS`).
 
 ### Claude Code
 
@@ -256,7 +242,7 @@ one tool and give the same result as picking only that tool on the screen; `--al
 | the agents, converted (`agents/`)         | `~/.claude/agents/<name>.md` (model tier, tool list and color translated; `mode`, `steps` and `permission` have no Claude Code equivalent and are dropped) |
 | a lean `CLAUDE.md` (about 3 kB: authorization, blocking choices, A2A coordination and reports, RDD pointer, Engram, safety, language) | `~/.claude/CLAUDE.md`. Written only when missing or still exactly what `init` wrote; a file of yours (or one you edited, or managed by gentle-ai) is kept, and `--force` replaces it after a backup `CLAUDE.md.bak-<UTC timestamp>`; a symlink is never replaced. `uninstall` removes it only when unchanged |
 | the `rdd-review` skill (about 3 kB, loaded on demand when a gentle-ai review is due; also installed for opencode under `~/.config/opencode/skills/rdd-review/`) | `~/.claude/skills/rdd-review/SKILL.md`, with the same keep-and-backup rules as `CLAUDE.md`; opencode keeps a different file and `init --opencode --force` replaces it after a backup. `uninstall` removes only unchanged copies (and the folder when empty); skills of yours are never touched |
-| slash commands, converted (`commands/`)   | `~/.claude/commands/` (`/plan-new`, `/plan-continue`, `/plan-status`; opencode's `agent:` becomes "delegate to that subagent") |
+| slash commands, converted (`commands/`)   | `~/.claude/commands/` (`/plan-new`, `/plan-continue`, `/plan-status`, `/a2a-answer`, `/a2a-continue`, `/a2a-cancel`; opencode's `agent:` becomes "delegate to that subagent") |
 | MCP servers `a2a`, `codegraph`, `context7`, `engram`, `playwright` | `~/.claude.json` (`mcpServers`, the user scope `claude mcp add --scope user` writes; backup `~/.claude.json.bak-a2a`; existing entries are never overwritten, except that a dead `a2a` binary path is repaired) |
 | a footer status line and four hooks (`SubagentStart`, `SubagentStop`, `UserPromptSubmit`, `SessionStart`) | `~/.claude/settings.json` (`statusLine`, `hooks`; backup `settings.json.bak-a2a`; only added when absent, your own status line and hooks are kept) |
 
@@ -286,10 +272,38 @@ the converted markdown by the same rules.
 runs every agent. A task sent to such an agent runs one headless turn in the project folder
 (`claude -p --agent <name> --session-id <uuid>`, later `--resume <uuid>`, `--allowedTools` from the agent's `tools:`
 plus `mcp__a2a__*`), with the same rules as for opencode: one wake per task and status message, hop cap, retries,
-stall check. A failed turn (non-zero exit or an error result) fails the task with `agent_error:`, `oc cancel`
+lease sweep (a failing row or stage never stops the rest of a tick, the lease sweep included). A failed turn (non-zero exit or an error result) fails the task with `agent_error:`, `oc cancel`
 stops a running turn, `oc status` shows `claude turns running`, and `oc stats --model` counts the turns from their
 transcripts (the dispatcher does not record them, so nothing is counted twice). Set
 `DISPATCH_BACKEND_ORCHESTRATOR=opencode` if your orchestrator runs in opencode while the rest runs in Claude Code.
+
+**Fewer tokens per Claude turn.** Three things keep a headless turn small, each with a switch. (1) *Minimal MCP
+config:* every turn gets `--strict-mcp-config --mcp-config <file>`, a file with only the `a2a` hub and the servers that
+agent's tools line names (`mcp__codegraph__*`, `mcp__engram__*`, `mcp__context7__*`, `mcp__playwright__*`), so a
+worker without the browser no longer loads Playwright's tools. The definitions come from this product's own list, never
+from your `~/.claude.json`; the file is written `0600` under `<runtime home>/claude-mcp/` (one per agent and content),
+and if it cannot be built the turn runs as before (one log line). `DISPATCH_CLAUDE_STRICT_MCP=0` turns it off. Leave
+`ENABLE_TOOL_SEARCH` as it is: set to `false` it makes Claude Code load every MCP tool definition up front and defeats
+the saving. (2) *`--max-turns`:* default 100, `DISPATCH_CLAUDE_MAX_TURNS=<n>` changes it, `0` passes no flag; a run
+that stops there fails the task with a message naming the limit. (3) *One conversation per task:* an assignee wake of a
+task starts its own conversation (`--session-id`), a reply on the same task resumes it (`--resume`), and a new task
+starts a fresh one, so history no longer piles up across tasks; the requester keeps its single resumed session.
+`DISPATCH_CLAUDE_SESSION_PER_TASK=0` brings the old one-session-per-agent back. To measure, `oc stats --model` shows the
+transcript totals per model; `oc trace <task>` also lists a `claude_turn` event per turn (tokens in/out, cache read and
+creation, cost, turns) read from the turn's result event, which `oc stats` does not count twice. The size of the saving
+depends on your servers and is not measured by the tests.
+
+**Tools in headless Claude turns.** A headless turn cannot ask for permission, so it only has the tools it is told it
+may use. Every turn, a resumed one included, runs exactly
+`claude -p <prompt> --output-format stream-json --verbose --agent <name> (--session-id <uuid> | --resume <uuid>)
+[--add-dir <task folder>] --allowedTools <the agent file's tools: line, mcp__a2a__*, and the Agent(...) subagent list of
+the current release>`; it passes no `--permission-mode` or `--dangerously-skip-permissions`, and nothing is written to
+your `settings.json`. Before each turn the dispatcher compares the installed agent file with what this release would
+install: a file `init` wrote and you never edited is refreshed; any other (edited, or a project's own copy) is kept, a
+warning naming the missing entries goes to the dispatcher log, and the turn still gets them on `--allowedTools`. If a
+tool is refused anyway, the task fails with `tool(s) refused: <names>` (read from the turn's `permission_denials` and
+refused tool results) instead of a vague "no permission". To check a run, read the dispatcher log line about the agent file, and the argument list of a running turn (`ps`, or a
+`CLAUDE_BIN` wrapper script that logs `"$@"`).
 The `UserPromptSubmit` hook (`oc statusline --hook inbox`) adds the finished results to your next prompt in an
 interactive Claude Code session and marks them seen; set `A2A_REQUESTER` if your requester is not `orchestrator`.
 
@@ -383,6 +397,73 @@ codetypera2a init --no-ollama                                    # skip the disc
 - Claude Code cannot take arbitrary providers, so this is opencode only. Check the provider with
   `opencode models --standalone | grep ollama`.
 
+### Inbox (read-only)
+
+`codetypera2a inbox --agent <name>` lists what waits for an agent in the current folder (and below it): id, state,
+age, lease, a short title, and for a blocking question only the number of options. `--as requester` shows results and
+questions you have not seen yet; `--dir`, `--json` and `--limit N` (1 to 200) are the other options. It only reads the hub,
+never marks anything seen, and a missing hub is an empty list. Poll-only hosts such as VS Code can run it from a shell;
+agents use the `a2a_inbox` tool.
+
+### VS Code (Copilot Chat)
+
+`codetypera2a init --vscode` shows what it would do and writes nothing; add `--yes` to apply. It installs the agents into
+`<workspace>/.github/agents/` and the `a2a` hub entry (exact tool ids, no wildcard) into `~/.copilot/mcp-config.json`, or
+with `--mcp-workspace` into `<workspace>/.mcp.json`, which VS Code reads only after you turn on its experimental setting
+`chat.mcp.workspaceRootConfig.enabled` (we never edit VS Code settings). Other MCP servers and agent files you edited are
+kept (nothing is written through a symlink; a symlinked workspace root is resolved first, and a symlinked manifest makes `uninstall` stop with exit 1 before it removes anything; an item refused at write time also exits 1); running it twice writes nothing (a user MCP file with a mode wider than 0600 is tightened); run it on its own, not
+together with `--opencode`, `--claude` or `--all`; `codetypera2a uninstall --vscode --workspace <dir> --yes` removes only what it
+wrote and left unchanged, and the `a2a` entry only when it is exactly what the current binary writes.
+VS Code agents are poll-only (no push wake). Unverified: the tool-name spelling in `tools`, the trust prompt on first
+use. Full steps: [docs/INSTALL.md](docs/INSTALL.md#10-vs-code-and-other-targets).
+
+### Preview: `init --diff`
+
+`codetypera2a init --diff [--opencode] [--claude] [--vscode --workspace <dir>] [--dir <path>] [--claude-dir <path>] [--force]`
+shows what `init` would change and writes nothing, not even a folder: per file `create`, `update`, `keep-edited`,
+`unchanged` or `refuse`, a diff of at most 40 lines for the agent and command files, only the key names for
+`opencode.jsonc` and `~/.claude.json` (`mcp.servers.a2a (added)`, `default_agent: build -> orchestrator`, never values),
+a summary and the line `nothing was written`. Exit 1 when the plan has a refusal (unreadable file, symlink, invalid
+JSON), 2 on a usage error (`--diff --yes`, an unknown option). What it cannot predict is printed as `not previewed`.
+A symlinked config or agent file (stow, chezmoi) is refused with the class of its target ("inside" or "outside the
+config folder"), never a name; printed keys and text are cleaned of control characters, and a token-looking key shows as
+`(redacted key)`. Models you saved with `models` are applied before comparing, so they are not shown as edits.
+Plain `init` still has no dry run and behaves as before.
+
+### Token meter (opencode only)
+
+The opencode footer shows the meter after the a2a status (` · `), refreshed every 30 s from `codetypera2a usage --json`; it shows tokens, never credits, and only for sessions the hub registered.
+
+`codetypera2a usage` shows how many tokens opencode reported for one provider (default `github-copilot`) in the current
+cycle, against a budget you set: `22,798 / 30,000 tokens · resets Dec 1`, with a level (normal, warn at 80%, alert at 95%).
+These are tokens as opencode counts them, not Copilot billing credits, and the meter reads no credentials and calls no
+Copilot endpoint. It is off until you turn it on: `codetypera2a usage --set enabled=true --set budget=30000` (other keys:
+`reset_day` 1 to 28, `provider`, `warn_at`, `alert_at`; each key once; the whole new setting is validated before
+`<runtime-home>/usage.json` is written atomically, mode 0600, with a `usage.json.bak-<UTC>` copy of the file it replaces).
+Plain `usage` and `usage --json` only read: they create no file or folder and wait at most 2 s for a busy ledger
+(`ledger is busy, try again`, exit 1). The ledger is `<runtime-home>/usage/ledger.jsonl`; the dispatcher feeds it: when the meter is
+on, a tick stage reads (at most every 30 s and for at most 1.5 s, never failing a tick) the cumulative tokens of the
+hub's live opencode sessions through the same local opencode call it already uses, and nothing else (no credentials, no
+opencode files). Only sessions the hub registered are counted: a Copilot tab the hub never registered is not. The first
+time the meter sees a session it only records where it stands, so tokens used before that are not counted. Usage a session had before the meter first saw it is not counted; a session created and used within one 30 s feed interval is not counted at all. Ledger rows from an older format carry no totals: their sessions are re-seeded at their current total, up to N tokens (the rows' own, shown in the warning) are not counted, never more. Files of the meter are opened with the platform's `O_NOFOLLOW` (`libc`), so a symlink in their place is refused. Only tokens are recorded: a change of cost alone is not. `doctor` reports the settings file (`usage-meter`).
+
+### Doctor
+
+`codetypera2a doctor` (add `--json` for scripts) checks the hub without changing anything: schema version, migration
+backup, dispatcher lock, stale sessions, hop-capped contexts, expired leases, pending and dead nudges, dead-lettered
+tasks and tasks blocked on dependencies, and the `DISPATCH_LEASE_SECS` range. It also checks, still read-only: tmux on
+`PATH`; the `opencode` and `claude` programs (`--version`, 3 s limit, no shell, output cut and cleaned) and whether the
+`a2a` MCP server is registered in `opencode.jsonc` and `~/.claude.json`; how many installed agent files are current,
+stale, edited, missing or unreadable (against this release and the manifest; opencode keeps no manifest, so a model chosen
+with `models` counts as edited); the pre-2.2.1 `model-policy.json` shape; the agent byte budgets; `default_agent`; and the
+`/a2a-answer`, `/a2a-continue`, `/a2a-cancel` commands. `codetypera2a doctor --workspace <dir>` adds VS Code: the agent
+files in `<dir>/.github/agents`, their manifest, the `a2a` entry in `~/.copilot/mcp-config.json` and `<dir>/.mcp.json`
+(equal to what `init` writes or not), a user MCP file wider than 0600 and symlinked folders; without `--workspace` that
+check is skipped, and doctor cannot see VS Code's `chat.mcp.workspaceRootConfig.enabled` setting. Each check is PASS, WARN
+or FAIL; the exit code is 1 only when something FAILs (the hub checks), so a missing or older optional piece is a WARN. It
+opens the database read-only, never creates it or any file, and prints counts, names and ages, never task text, file
+contents, environment values or tokens.
+
 ### Clean uninstall / reinstall
 
 ```sh
@@ -422,7 +503,7 @@ the agent and command files `init` wrote to `~/.claude/{agents,commands}`, and t
 | It installs                                | Where                                             |
 | ------------------------------------------ | ------------------------------------------------- |
 | agent templates (`agents/`)                | `~/.config/opencode/agents/`                      |
-| slash commands (`commands/`)               | `~/.config/opencode/commands/` (`/plan-new` ...)  |
+| slash commands (`commands/`)               | `~/.config/opencode/commands/` (`/plan-new`, `/a2a-answer` ...)  |
 | tabs plugin (`plugins/a2a/tui.ts`)         | `~/.config/opencode/plugins/a2a/`                 |
 | `PROTOCOL.md`, `model-policy.json`         | `~/.codetypera2a/`                         |
 | MCP servers `a2a`, `codegraph`, `context7`, `engram`, `playwright` + `default_agent` | `opencode.jsonc` (`mcp.servers`, backup kept; existing entries are never overwritten, except that a dead `a2a` binary path is repaired) |
@@ -515,6 +596,41 @@ the extra cost is worth it.
 `cheap` model. A pick the policy does not allow is still saved; the screen warns and `check-models` flags
 it. `init` does not overwrite an existing policy file (add `--force`): an older installed policy may still list `mentor`
 as read-only, so `check-models` flags `mentor` (now on the balanced tier) until `init --force` refreshes it.
+
+`codetypera2a init --policy-migrate [--dir <path>]` is a dry run: it names the file it works on (and says whether that is
+the policy the hub reads, or warns that the hub reads another path) and lists what this release has that your policy
+lacks. The policy is a security control, so nothing that could loosen or change behaviour is added by itself: with
+`--yes` it backs the file up as `model-policy.json.bak-<UTC>` and adds only keys the guard does not read (for example
+`smallDefault`). Entries of `allow`, `agentDefaults` and `reviewBy` the release has and you lack are listed as "not added"
+(a deleted entry is NOT re-added, because a deletion cannot be told from a new entry) and are added only with
+`--accept-new-models`; items of `denyPatterns`, `blocked` and `readOnlyAgents` the release has and you lack are listed
+and appended only with `--accept-new-restrictions` (they only restrict, but they can block something you use). Your
+values, your own entries and your key order are never changed; invalid JSON, a repeated key or a symlink is refused.
+`doctor` WARNs, and plain `init` prints the exact command, while a release restriction is missing (an entry you removed
+on purpose keeps that WARN: add it or accept it). `init --policy-rollback [--yes]` restores the newest backup byte for
+byte (newest by stamp, then number) after backing the current file up, so a second `--policy-rollback --yes` undoes the
+first; it warns when the restored file is not valid JSON, and at most 20 backups are kept (the oldest go first). Only
+`smallDefault` is ever added by `--yes` alone; any other new top-level key is listed as "needs review" and needs
+`--accept-new-models`. Restriction items are compared exactly (case and spaces count), so ` Summarizer` does not satisfy
+`summarizer`. `A2A_POLICY` is used as written (a literal `~` is not expanded). A policy folder with more than 10,000 entries
+is not pruned (nothing is deleted) and a rollback there is refused; symlinks and folders named like backups are counted and ignored.
+
+## Caller identity (opt-in, read side)
+
+By default the hub trusts the `agent`/`from` argument of every call (one user, one machine). An opt-in layer signs the
+primary agent's connection: with a `<runtime home>/auth/trusted-keys` file (lines `<id> <64 hex public key>`, at most 2
+keys) the hub requires a signed credential for the orchestrator's task creation and requester actions and checks
+`agent` against it for claim/update/heartbeat/cancel/replies. `codetypera2a identity status` is read-only: on/off, the
+key ids, signing key file modes and whether the files are safe (never key bytes), exit 1 when one is unsafe; `doctor` has
+an `identity` check (off is a PASS). The key list must be a regular file that others cannot write, in a private `auth/`
+folder you own; anything else fails closed. Enabling is **not available in 3.0.x**: this release cannot mint the credential the orchestrator's hub needs, so with
+a key list in place it could no longer create tasks. `codetypera2a init --identity` and `identity reissue <agent>` show
+their plan (dry run) but `--yes` refuses until per-agent credentials (unit U6) exist; nothing is written. If a key list
+exists from an earlier build, `identity status` and `doctor` warn loudly and `identity disable --yes` removes it (moves
+it aside; a missing list means the legacy open mode, so deleting or renaming it, which a process of yours can do, also
+turns identity off). It does **not**
+defend against another process of the same user that can read your runtime home or open the database, and assignees
+still run with legacy trust (see `a2a/PROTOCOL.md`, Known limits).
 
 ## Security notes
 

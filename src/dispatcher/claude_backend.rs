@@ -6,65 +6,44 @@
 //!  - the turn runs in the folder the session was registered under (Claude Code looks sessions up by
 //!    folder); the task's own folder is added with `--add-dir` when it is a sub-folder
 //!  - headless turns cannot ask for permission, so `--allowedTools` is built from the `tools:` line of
-//!    the installed agent file (always with the hub's `mcp__a2a__*`)
+//!    the installed agent file (always with the hub's `mcp__a2a__*`, and with the entries a stale file lacks, see
+//!    `claude_permissions`) and passed on every turn, `--resume` included; a refused tool is named in the failure
 //!  - a turn is a child process in its own process group, tracked in `<db>.claude-runs/<session>.pid`
 //!    (busy = the pid is alive; `oc cancel` signals the group from another process); its stream-json
 //!    output goes to `<session>.log`, which the agent's tmux window follows (`oc follow`, opened by
 //!    `request_tab`, off with `DISPATCH_AUTO_OPEN=0`); closing the window never touches the turn
 //!  - a non-zero exit or an `is_error` result is kept in memory and reported by `failure_since`, which
 //!    feeds the dispatcher's existing `agent_error:` path; a spawn error goes through `delivery_failed`
-//!  - usage is NOT reported (`usage` is `None`): headless turns write normal transcripts, which the
-//!    transcript ingester (`launcher/claude_usage.rs`) already counts; recording them here too would
-//!    count every turn twice
+//!  - `usage` stays `None`: the transcript ingester (`launcher/claude_usage.rs`) already counts every turn in
+//!    `oc stats`; a turn's result event is only kept as a `claude_turn` event of its task (`claude_usage_capture`)
+//!  - each turn also gets `--strict-mcp-config` with the agent's own minimal servers and `--max-turns`
+//!    (`claude_flags`, `claude_mcp`); an assignee wake runs in a conversation of its own per task
+//!    (`claude_task_session`), the requester keeps its single resumed session
 //!  - the requester is never woken through this backend unless it is a registered headless session: an
 //!    interactive Claude Code session cannot be injected into; it sees results through the
 //!    `UserPromptSubmit` hook and the status line (`oc statusline`)
 //!
 //! Binary: `CLAUDE_BIN` (default `claude`).
 use super::backend::{Backend, R, SessionState, Style};
+pub use super::claude_stream::{follow, follow_command, parse_result};
 use super::dispatcher::{first_line, log};
+use super::{claude_flags, claude_meta, claude_task_session, claude_usage_capture};
 use crate::hub::project::project_root;
 use crate::opencode::Usage;
 use crate::{paths, sys};
-use serde_json::{Value, json};
+use serde_json::json;
 use std::collections::{HashMap, HashSet};
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 
-/// What a headless turn printed (`--output-format stream-json`, one event per line).
-#[derive(Debug, PartialEq)]
-pub struct Outcome {
-    pub is_error: bool,
-    pub text: String,
-    pub session_id: Option<String>,
-}
-
-fn outcome_of(v: &Value) -> Option<Outcome> {
-    (v["type"] == "result").then(|| Outcome {
-        is_error: v["is_error"].as_bool().unwrap_or(false),
-        text: v["result"].as_str().unwrap_or("").to_string(),
-        session_id: v["session_id"].as_str().map(String::from),
-    })
-}
-
-/// The `result` message of a turn: the whole output as one object or an event list, else the last
-/// line that is one (a CLI may print notices around it).
-pub fn parse_result(stdout: &str) -> Option<Outcome> {
-    let whole = serde_json::from_str::<Value>(stdout.trim()).ok();
-    let events = whole.as_ref().and_then(Value::as_array).map(|a| a.iter().rev().find_map(outcome_of));
-    events.flatten().or_else(|| whole.as_ref().and_then(outcome_of)).or_else(|| {
-        stdout.lines().rev().filter_map(|l| serde_json::from_str::<Value>(l.trim()).ok()).find_map(|v| outcome_of(&v))
-    })
-}
-
 /// Tools a headless agent may use when its file lists none (the agent inherits everything).
 const DEFAULT_TOOLS: [&str; 6] = ["Read", "Grep", "Glob", "Edit", "Write", "Bash"];
 const HUB_TOOLS: &str = "mcp__a2a__*";
 
 /// Split on commas that are not inside parentheses (`Agent(a, b), Read`).
-fn split_tools(line: &str) -> Vec<String> {
+pub(super) fn split_tools(line: &str) -> Vec<String> {
     let (mut out, mut depth, mut cur) = (Vec::new(), 0_i32, String::new());
     for c in line.chars() {
         depth += i32::from(c == '(') - i32::from(c == ')');
@@ -75,13 +54,20 @@ fn split_tools(line: &str) -> Vec<String> {
         cur.push(c);
     }
     out.push(cur);
-    out.into_iter().map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).collect()
+    out.into_iter()
+        .map(|t| t.trim().to_string())
+        .filter(|t| !t.is_empty())
+        .collect()
 }
 
 /// `--allowedTools` for an agent: the `tools:` line of its installed file (front matter only), plus the hub.
 pub fn allowed_tools(agent_file: Option<&str>) -> Vec<String> {
-    let front = agent_file.and_then(|t| t.strip_prefix("---")).and_then(|t| t.split("\n---").next());
-    let listed = front.and_then(|f| f.lines().find_map(|l| l.strip_prefix("tools:"))).map(split_tools);
+    let front = agent_file
+        .and_then(|t| t.strip_prefix("---"))
+        .and_then(|t| t.split("\n---").next());
+    let listed = front
+        .and_then(|f| f.lines().find_map(|l| l.strip_prefix("tools:")))
+        .map(split_tools);
     let mut tools = listed.unwrap_or_else(|| DEFAULT_TOOLS.iter().map(|t| t.to_string()).collect());
     if !tools.iter().any(|t| t == HUB_TOOLS) {
         tools.push(HUB_TOOLS.to_string());
@@ -90,9 +76,29 @@ pub fn allowed_tools(agent_file: Option<&str>) -> Vec<String> {
 }
 
 /// The arguments of one turn. The variadic `--allowedTools` list goes last so it cannot swallow a flag.
-pub fn argv(prompt: &str, agent: &str, session: &str, resume: bool, task_dir: Option<&str>, cwd: &str, tools: &[String]) -> Vec<String> {
+pub fn argv(
+    prompt: &str,
+    agent: &str,
+    session: &str,
+    resume: bool,
+    task_dir: Option<&str>,
+    cwd: &str,
+    tools: &[String],
+) -> Vec<String> {
     let session_flag = if resume { "--resume" } else { "--session-id" };
-    let mut a: Vec<String> = ["-p", prompt, "--output-format", "stream-json", "--verbose", "--agent", agent, session_flag, session].map(String::from).to_vec();
+    let mut a: Vec<String> = [
+        "-p",
+        prompt,
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--agent",
+        agent,
+        session_flag,
+        session,
+    ]
+    .map(String::from)
+    .to_vec();
     if let Some(d) = task_dir.filter(|d| *d != cwd) {
         a.extend(["--add-dir".to_string(), d.to_string()]);
     }
@@ -112,94 +118,103 @@ pub struct Settled {
 /// How a finished child maps to the dispatcher's failure path. `code` is `None` when a signal ended
 /// it (`oc cancel`): that is not a failure.
 pub fn settle(code: Option<i32>, stdout: &str, stderr: &str) -> Settled {
-    let Some(code) = code else { return Settled { failure: None, started: false } };
+    settle_with(
+        code,
+        stdout,
+        stderr,
+        claude_flags::max_turns_from(std::env::var(claude_flags::MAX_TURNS_VAR).ok().as_deref()),
+    )
+}
+
+/// `settle` for a turn that ran with `max_turns` as its limit (the task's own, or the environment's): the message of a
+/// run that hit the limit names that number.
+pub fn settle_with(code: Option<i32>, stdout: &str, stderr: &str, max_turns: u32) -> Settled {
+    let Some(code) = code else {
+        return Settled {
+            failure: None,
+            started: false,
+        };
+    };
     let outcome = parse_result(stdout);
     let started = code == 0 || outcome.as_ref().is_some_and(|o| o.session_id.is_some());
-    let reported = outcome.filter(|o| o.is_error).map(|o| match o.text.is_empty() {
-        true => "claude reported an error".to_string(),
-        false => first_line(&o.text).to_string(),
-    });
-    let failure = reported.or_else(|| {
-        let why = [stderr, stdout].into_iter().map(first_line).find(|l| !l.trim().is_empty()).unwrap_or("no output");
+    let turn_limit = claude_flags::turn_limit_message(stdout, max_turns);
+    let reported = outcome
+        .filter(|o| o.is_error)
+        .map(|o| match o.text.is_empty() {
+            true => "claude reported an error".to_string(),
+            false => first_line(&o.text).to_string(),
+        });
+    let reported = turn_limit.or(reported);
+    let ended = reported.or_else(|| {
+        let why = [stderr, stdout]
+            .into_iter()
+            .map(first_line)
+            .find(|l| !l.trim().is_empty())
+            .unwrap_or("no output");
         (code != 0).then(|| format!("claude exited with code {code}: {why}"))
     });
+    // a refused tool is named, so the requester never hears only "no permission"
+    let denied = super::claude_permissions::denied_tools(stdout);
+    let failure = match (ended, denied.is_empty()) {
+        (ended, true) => ended,
+        (None, false) => Some(super::claude_permissions::denial_message(&denied)),
+        (Some(why), false) => Some(format!(
+            "{why}; {}",
+            super::claude_permissions::denial_message(&denied)
+        )),
+    };
     Settled { failure, started }
 }
 
-/// Claude Code stores a conversation as `<config>/projects/<folder slug>/<session>.jsonl`. A turn that was
-/// cancelled may already have created it, and then only `--resume` can continue it.
-fn transcript_exists(session: &str) -> bool {
-    let Ok(rd) = std::fs::read_dir(paths::claude_dir().join("projects")) else { return false };
-    rd.flatten().any(|e| e.path().join(format!("{session}.jsonl")).is_file())
+/// The project folders of Claude Code, listed once per use: a conversation is stored as
+/// `<config>/projects/<folder slug>/<session>.jsonl`. A turn that was cancelled may already have created it, and then
+/// only `--resume` can continue it. One index serves every lookup of a wake (the conversation choice may ask for
+/// several ids); the finished turn builds a new one, because the transcript may have appeared meanwhile.
+struct Transcripts {
+    project_dirs: Vec<PathBuf>,
 }
 
-/// What the agent's tmux window runs. Through the `oc` symlink the subcommand word is dropped (see
-/// `ensure_status_window`).
-pub fn follow_command(exe: &Path, log: &Path) -> String {
-    let word = if exe.file_name().is_some_and(|n| n == "oc") { "follow" } else { "oc follow" };
-    format!("A2A_STATUS_WINDOW=1 A2A_NO_DISPATCHER=1 {} {word} {}", sys::sh(&exe.display().to_string()), sys::sh(&log.display().to_string()))
-}
-
-/// One stream-json event as readable lines; events that carry nothing to read give none.
-pub fn render_event(line: &str) -> Vec<String> {
-    let Ok(v) = serde_json::from_str::<Value>(line.trim()) else { return Vec::new() };
-    let blocks = v["message"]["content"].as_array().cloned().unwrap_or_default();
-    let block = |b: &Value| match b["type"].as_str() {
-        Some("text") => b["text"].as_str().map(|t| t.trim().to_string()).filter(|t| !t.is_empty()),
-        Some("tool_use") => Some(format!("> {} {}", b["name"].as_str().unwrap_or("tool"), first_line(&b["input"].to_string()).chars().take(100).collect::<String>())),
-        _ => None,
-    };
-    match v["type"].as_str() {
-        Some("assistant") => blocks.iter().filter_map(block).collect(),
-        Some("result") => vec![format!("-- turn {} --", if v["is_error"].as_bool().unwrap_or(false) { "failed" } else { "done" })],
-        Some("system") if v["subtype"] == "init" => vec![format!("-- turn started ({}) --", v["model"].as_str().unwrap_or("claude"))],
-        _ => Vec::new(),
+impl Transcripts {
+    fn scan() -> Self {
+        let project_dirs = std::fs::read_dir(paths::claude_dir().join("projects"))
+            .map(|rd| rd.flatten().map(|e| e.path()).collect())
+            .unwrap_or_default();
+        Transcripts { project_dirs }
     }
-}
 
-/// `oc follow <log>`: print the turn's events as they arrive, across turns (a new turn truncates the
-/// file), until the window is closed.
-pub fn follow(log_file: &Path) -> i32 {
-    use std::io::{Read, Seek, SeekFrom, Write};
-    println!("following {}", log_file.display());
-    let (mut pos, mut pending) = (0_u64, String::new());
-    loop {
-        if let Ok(mut f) = std::fs::File::open(log_file) {
-            let len = f.metadata().map(|m| m.len()).unwrap_or(0);
-            if len < pos {
-                (pos, pending) = (0, String::new());
-            }
-            let _ = f.seek(SeekFrom::Start(pos));
-            let mut chunk = Vec::new();
-            let _ = f.read_to_end(&mut chunk);
-            pos += chunk.len() as u64;
-            pending.push_str(&String::from_utf8_lossy(&chunk));
-            while let Some(i) = pending.find('\n') {
-                let line: String = pending.drain(..=i).collect();
-                render_event(&line).iter().for_each(|l| println!("{l}"));
-            }
-            let _ = std::io::stdout().flush();
-        }
-        std::thread::sleep(std::time::Duration::from_millis(400));
+    fn exists(&self, session: &str) -> bool {
+        let file = format!("{session}.jsonl");
+        self.project_dirs
+            .iter()
+            .any(|dir| dir.join(&file).is_file())
     }
 }
 
 pub struct ClaudeBackend {
-    runs: PathBuf,
+    pub(super) runs: PathBuf,
     bin: String,
     /// session id -> (finished at ms, error) of the last failed turn; the dispatcher process only.
     failures: Arc<Mutex<HashMap<String, (i64, String)>>>,
     /// Which credentials headless turns use; decided on the first turn and logged once.
     auth: std::sync::OnceLock<super::claude_auth::Choice>,
+    /// Agent-file warnings already logged (file + missing entries), so a stale file is reported once.
+    pub(super) warned: Mutex<HashSet<String>>,
+    /// The hub database the per-turn usage is recorded in (`None` in tests, so they never touch a real one).
+    usage_db: Option<PathBuf>,
 }
 
 impl ClaudeBackend {
     pub fn from_env() -> Self {
         ClaudeBackend {
             runs: paths::claude_runs_dir(),
-            bin: std::env::var("CLAUDE_BIN").ok().filter(|b| !b.is_empty()).unwrap_or_else(|| "claude".into()),
+            bin: std::env::var("CLAUDE_BIN")
+                .ok()
+                .filter(|b| !b.is_empty())
+                .unwrap_or_else(|| "claude".into()),
             failures: Arc::default(),
             auth: std::sync::OnceLock::new(),
+            warned: Mutex::default(),
+            usage_db: Some(paths::db_path()),
         }
     }
 
@@ -211,31 +226,20 @@ impl ClaudeBackend {
         self.runs.join(format!("{session}.log"))
     }
 
-    fn read_meta(runs: &Path, session: &str) -> Value {
-        std::fs::read_to_string(runs.join(format!("{session}.json"))).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null)
-    }
-
-    fn write_meta(runs: &Path, session: &str, meta: &Value) {
-        let _ = std::fs::create_dir_all(runs).and_then(|_| std::fs::write(runs.join(format!("{session}.json")), meta.to_string()));
-    }
-
     /// The pid of the run in progress: alive and leading its own process group, as a run is spawned. Any
     /// other pid file (dead, reserved, garbage, a reused pid) is removed.
     fn running_pid(&self, session: &str) -> Option<u32> {
         let file = self.pid_file(session);
-        let pid = std::fs::read_to_string(&file).ok().and_then(|t| t.trim().parse::<u32>().ok());
-        if let Some(pid) = pid.filter(|p| sys::is_signalable_pid(*p) && sys::pid_alive(*p) && sys::leads_own_group(*p)) {
+        let pid = std::fs::read_to_string(&file)
+            .ok()
+            .and_then(|t| t.trim().parse::<u32>().ok());
+        if let Some(pid) = pid.filter(|p| {
+            sys::is_signalable_pid(*p) && sys::pid_alive(*p) && sys::leads_own_group(*p)
+        }) {
             return Some(pid);
         }
         let _ = std::fs::remove_file(&file);
         None
-    }
-
-    /// The agent file Claude Code will use: the project's first, then the user's.
-    fn agent_file(&self, name: &str, dir: Option<&str>) -> Option<PathBuf> {
-        let project = dir.map(|d| Path::new(d).join(".claude").join("agents").join(format!("{name}.md")));
-        let user = paths::claude_dir().join("agents").join(format!("{name}.md"));
-        project.into_iter().chain([user]).find(|p| p.is_file())
     }
 }
 
@@ -267,18 +271,57 @@ impl Backend for ClaudeBackend {
     fn create_session(&self, _agent: &str, dir: &str) -> R<String> {
         let id = uuid::Uuid::new_v4().to_string();
         let root = project_root(dir).unwrap_or_else(|| dir.to_string());
-        std::fs::create_dir_all(&self.runs).map_err(|e| format!("cannot create {}: {e}", self.runs.display()))?;
-        Self::write_meta(&self.runs, &id, &json!({ "cwd": root, "started": false }));
+        std::fs::create_dir_all(&self.runs)
+            .map_err(|e| format!("cannot create {}: {e}", self.runs.display()))?;
+        claude_meta::write(&self.runs, &id, &json!({ "cwd": root, "started": false }))?;
         Ok(id)
     }
 
     fn active_ids(&self) -> R<HashSet<String>> {
-        let Ok(rd) = std::fs::read_dir(&self.runs) else { return Ok(HashSet::new()) };
-        let ids = rd.flatten().filter_map(|e| e.file_name().to_str()?.strip_suffix(".pid").map(String::from));
+        let Ok(rd) = std::fs::read_dir(&self.runs) else {
+            return Ok(HashSet::new());
+        };
+        let ids = rd.flatten().filter_map(|e| {
+            e.file_name()
+                .to_str()?
+                .strip_suffix(".pid")
+                .map(String::from)
+        });
         Ok(ids.filter(|id| self.running_pid(id).is_some()).collect())
     }
 
-    fn send(&self, session: &str, agent: &str, dir: Option<&str>, text: &str) -> R<bool> {
+    fn send(
+        &self,
+        session: &str,
+        agent: &str,
+        dir: Option<&str>,
+        text: &str,
+        registration: super::backend::Registration,
+    ) -> R<bool> {
+        self.send_for_task(
+            session,
+            agent,
+            dir,
+            text,
+            registration,
+            &super::backend::SendOpts::default(),
+        )
+    }
+
+    /// One turn, with the task's own settings: its turn limit replaces the environment's (for the command line and for
+    /// the message of a run that hits it), and its id (when given) is the task the usage is recorded for. The
+    /// conversation is still chosen from the prompt text (`claude_task_session`), not from the id. A session that is
+    /// woken by typing into a tmux pane (the first branch) takes neither option: the interactive session has its own
+    /// limits.
+    fn send_for_task(
+        &self,
+        session: &str,
+        agent: &str,
+        dir: Option<&str>,
+        text: &str,
+        _registration: super::backend::Registration,
+        opts: &super::backend::SendOpts,
+    ) -> R<bool> {
         // An interactive session in a tmux pane is woken by typing into it; a headless run cannot.
         if let Some(pane) = super::wake::pane_for(&self.runs, session) {
             return super::wake::inject(&pane, text);
@@ -286,13 +329,33 @@ impl Backend for ClaudeBackend {
         if self.running_pid(session).is_some() {
             return Ok(false);
         }
-        let meta = Self::read_meta(&self.runs, session);
-        let cwd = meta["cwd"].as_str().or(dir).ok_or("the task has no folder")?.to_string();
-        let tools = allowed_tools(self.agent_file(agent, dir).and_then(|p| std::fs::read_to_string(p).ok()).as_deref());
-        let args = argv(text, agent, session, meta["started"].as_bool().unwrap_or(false), dir, &cwd, &tools);
+        let meta = claude_meta::read(&self.runs, session)?;
+        let cwd = meta["cwd"]
+            .as_str()
+            .or(dir)
+            .ok_or("the task has no folder")?
+            .to_string();
+        claude_flags::check_agent_name(agent)?;
+        let tools = self.allowed_for(agent, dir);
+        let per_task = std::env::var(claude_task_session::PER_TASK_VAR).ok();
+        let transcripts = Transcripts::scan();
+        let conv = claude_task_session::conversation(
+            session,
+            agent,
+            text,
+            &meta,
+            claude_task_session::per_task_enabled_from(per_task.as_deref()),
+            &|id| transcripts.exists(id),
+        );
+        let args = argv(text, agent, &conv.id, conv.resume, dir, &cwd, &tools);
+        let args = claude_flags::insert_before_tools(
+            args,
+            claude_flags::extra_flags(&self.runs, agent, &tools, opts.max_turns),
+        );
         std::fs::create_dir_all(&self.runs).map_err(|e| e.to_string())?;
         let log_file = self.log_file(session);
-        let out_file = std::fs::File::create(&log_file).map_err(|e| format!("cannot create {}: {e}", log_file.display()))?;
+        let out_file = std::fs::File::create(&log_file)
+            .map_err(|e| format!("cannot create {}: {e}", log_file.display()))?;
         let mut command = Command::new(&self.bin);
         let auth = self.auth.get_or_init(|| {
             let choice = super::claude_auth::choose(&self.bin);
@@ -307,31 +370,70 @@ impl Backend for ClaudeBackend {
             .current_dir(&cwd)
             .stdin(Stdio::null())
             .env("A2A_HEADLESS", "1")
-
             .stdout(out_file)
             .stderr(Stdio::piped())
             .process_group(0)
             .spawn()
             .map_err(|e| format!("cannot start {}: {e}", self.bin))?;
         let _ = std::fs::write(self.pid_file(session), child.id().to_string());
-        let (runs, failures, session, agent, pid_file) = (self.runs.clone(), self.failures.clone(), session.to_string(), agent.to_string(), self.pid_file(session));
+        let (runs, failures, session, agent, pid_file) = (
+            self.runs.clone(),
+            self.failures.clone(),
+            session.to_string(),
+            agent.to_string(),
+            self.pid_file(session),
+        );
         let log_file = self.log_file(&session);
+        let turn_limit = claude_flags::effective_max_turns(
+            opts.max_turns,
+            std::env::var(claude_flags::MAX_TURNS_VAR).ok().as_deref(),
+        );
+        let (usage_db, task_id) = (
+            self.usage_db.clone(),
+            claude_task_session::task_for_turn(opts.task_id.as_deref(), text, &agent),
+        );
         std::thread::spawn(move || {
-            let out = child.wait_with_output();
-            let _ = std::fs::remove_file(&pid_file);
-            let Ok(out) = out else { return };
-            let stdout = std::fs::read(&log_file).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
-            let settled = settle(out.status.code(), &stdout, &String::from_utf8_lossy(&out.stderr));
-            let was = ClaudeBackend::read_meta(&runs, &session)["started"].as_bool().unwrap_or(false);
-            let started = was || settled.started || transcript_exists(&session);
-            ClaudeBackend::write_meta(&runs, &session, &json!({ "cwd": cwd, "started": started }));
-            let source = super::claude_auth::reported_source(&stdout).unwrap_or_else(|| "unknown".into());
-            let Some(why) = settled.failure else {
-                log(&format!("claude turn of {agent} (session {session}) ended (credentials: {source})"));
+            let Ok(out) = child.wait_with_output() else {
+                let _ = std::fs::remove_file(&pid_file);
                 return;
             };
-            log(&format!("claude turn of {agent} (session {session}) failed: {why} (credentials: {source})"));
-            failures.lock().unwrap().insert(session, (chrono::Utc::now().timestamp_millis(), why));
+            let stdout = std::fs::read(&log_file)
+                .map(|b| String::from_utf8_lossy(&b).into_owned())
+                .unwrap_or_default();
+            let settled = settle_with(
+                out.status.code(),
+                &stdout,
+                &String::from_utf8_lossy(&out.stderr),
+                turn_limit,
+            );
+            let transcripts = Transcripts::scan();
+            claude_meta::finish_turn(&runs, &session, &pid_file, |meta| {
+                claude_task_session::note_finished(
+                    meta,
+                    &conv,
+                    &session,
+                    &cwd,
+                    settled.started,
+                    &|id| transcripts.exists(id),
+                );
+            });
+            let task = task_id.as_deref();
+            claude_usage_capture::record_run(usage_db.as_deref(), task, &agent, &conv.id, &stdout);
+            let source =
+                super::claude_auth::reported_source(&stdout).unwrap_or_else(|| "unknown".into());
+            let Some(why) = settled.failure else {
+                log(&format!(
+                    "claude turn of {agent} (session {session}) ended (credentials: {source})"
+                ));
+                return;
+            };
+            log(&format!(
+                "claude turn of {agent} (session {session}) failed: {why} (credentials: {source})"
+            ));
+            failures
+                .lock()
+                .unwrap()
+                .insert(session, (chrono::Utc::now().timestamp_millis(), why));
         });
         Ok(true)
     }
@@ -342,7 +444,12 @@ impl Backend for ClaudeBackend {
     }
 
     fn failure_since(&self, session: &str, since_ms: i64) -> Option<String> {
-        self.failures.lock().unwrap().get(session).filter(|(at, _)| *at > since_ms).map(|(_, why)| why.clone())
+        self.failures
+            .lock()
+            .unwrap()
+            .get(session)
+            .filter(|(at, _)| *at > since_ms)
+            .map(|(_, why)| why.clone())
     }
 
     /// An installed agent file, in the project or in the Claude config folder.
@@ -356,15 +463,21 @@ impl Backend for ClaudeBackend {
         if std::env::var("DISPATCH_AUTO_OPEN").as_deref() == Ok("0") {
             return;
         }
-        let Ok(exe) = std::env::current_exe() else { return };
+        let Ok(exe) = std::env::current_exe() else {
+            return;
+        };
         let cmd = follow_command(&exe, &self.log_file(session));
         if let Err(err) = sys::tmux_ensure_window(agent, &cmd) {
-            log(&format!("could not open the tmux window for {agent}: {err}"));
+            log(&format!(
+                "could not open the tmux window for {agent}: {err}"
+            ));
         }
     }
 
     fn interrupt(&self, session: &str) -> R<()> {
-        let pid = self.running_pid(session).ok_or_else(|| format!("session {session} has no running turn"))?;
+        let pid = self
+            .running_pid(session)
+            .ok_or_else(|| format!("session {session} has no running turn"))?;
         sys::kill_group_term(pid);
         let _ = std::fs::remove_file(self.pid_file(session));
         Ok(())
@@ -372,125 +485,9 @@ impl Backend for ClaudeBackend {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
+#[path = "claude_backend_tests.rs"]
+mod tests;
 
-    #[test]
-    fn a_result_object_or_the_last_result_of_an_event_list_is_parsed() {
-        let one = r#"{"type":"result","subtype":"success","is_error":false,"result":"done","session_id":"s-1","total_cost_usd":0.1}"#;
-        assert_eq!(parse_result(one), Some(Outcome { is_error: false, text: "done".into(), session_id: Some("s-1".into()) }));
-        let list = r#"[{"type":"system","session_id":"s-1"},{"type":"result","is_error":true,"result":"Credit balance is too low","session_id":"s-1"}]"#;
-        assert_eq!(parse_result(list), Some(Outcome { is_error: true, text: "Credit balance is too low".into(), session_id: Some("s-1".into()) }));
-        assert_eq!(parse_result("not json"), None);
-        assert_eq!(parse_result(r#"{"type":"system"}"#), None);
-        assert_eq!(parse_result(&format!("noise\n{one}\n")), Some(Outcome { is_error: false, text: "done".into(), session_id: Some("s-1".into()) }));
-    }
-
-    #[test]
-    fn the_agents_tools_line_becomes_the_allow_list_and_always_has_the_hub() {
-        let file = "---\nname: coder\ndescription: d, with a comma\ntools: Read, Bash, Agent(a, b), mcp__engram__*\nmodel: sonnet\n---\nbody\ntools: not this one\n";
-        assert_eq!(allowed_tools(Some(file)), ["Read", "Bash", "Agent(a, b)", "mcp__engram__*", "mcp__a2a__*"]);
-        let hub = "---\ntools: mcp__a2a__*, Read\n---\n";
-        assert_eq!(allowed_tools(Some(hub)), ["mcp__a2a__*", "Read"], "not added twice");
-        let none = allowed_tools(Some("---\nname: x\n---\nbody"));
-        assert!(none.contains(&"Edit".to_string()) && none.contains(&"mcp__a2a__*".to_string()), "no tools line = the usual working set: {none:?}");
-        assert_eq!(allowed_tools(None), none);
-    }
-
-    #[test]
-    fn the_first_wake_names_the_session_and_later_ones_resume_it() {
-        let tools = vec!["Read".to_string(), "mcp__a2a__*".to_string()];
-        let first = argv("hi", "coder", "uuid-1", false, Some("/p"), "/p", &tools);
-        assert_eq!(first, ["-p", "hi", "--output-format", "stream-json", "--verbose", "--agent", "coder", "--session-id", "uuid-1", "--allowedTools", "Read", "mcp__a2a__*"]);
-        let later = argv("hi", "coder", "uuid-1", true, Some("/p/sub"), "/p", &tools);
-        assert_eq!(later, ["-p", "hi", "--output-format", "stream-json", "--verbose", "--agent", "coder", "--resume", "uuid-1", "--add-dir", "/p/sub", "--allowedTools", "Read", "mcp__a2a__*"]);
-        assert_eq!(*first.last().unwrap(), "mcp__a2a__*", "the variadic list comes last so it cannot swallow other flags");
-    }
-
-    #[test]
-    fn stream_events_render_as_readable_lines() {
-        let init = r#"{"type":"system","subtype":"init","model":"sonnet"}"#;
-        assert_eq!(render_event(init), ["-- turn started (sonnet) --"]);
-        let msg = r#"{"type":"assistant","message":{"content":[{"type":"text","text":" hello "},{"type":"tool_use","name":"Read","input":{"file_path":"/a"}},{"type":"thinking"}]}}"#;
-        assert_eq!(render_event(msg), ["hello", "> Read {\"file_path\":\"/a\"}"]);
-        assert_eq!(render_event(r#"{"type":"result","is_error":true}"#), ["-- turn failed --"]);
-        assert_eq!(render_event(r#"{"type":"result","is_error":false}"#), ["-- turn done --"]);
-        assert!(render_event("noise").is_empty() && render_event(r#"{"type":"user"}"#).is_empty());
-    }
-
-    #[test]
-    fn the_window_command_follows_the_log_and_survives_the_oc_name() {
-        let log = Path::new("/r/s 1.log");
-        assert_eq!(follow_command(Path::new("/b/codetypera2a"), log), "A2A_STATUS_WINDOW=1 A2A_NO_DISPATCHER=1 '/b/codetypera2a' oc follow '/r/s 1.log'");
-        assert!(follow_command(Path::new("/b/oc"), log).contains("'/b/oc' follow "));
-    }
-
-    #[test]
-    fn a_stream_log_settles_like_the_old_single_result() {
-        let log = "{\"type\":\"system\",\"subtype\":\"init\"}\n{\"type\":\"result\",\"is_error\":false,\"result\":\"ok\",\"session_id\":\"s\"}\n";
-        assert_eq!(settle(Some(0), log, ""), Settled { failure: None, started: true });
-    }
-
-    #[test]
-    fn exit_codes_and_error_results_map_to_failures() {
-        let ok = r#"{"type":"result","is_error":false,"result":"done","session_id":"s"}"#;
-        assert_eq!(settle(Some(0), ok, ""), Settled { failure: None, started: true });
-        let bad = r#"{"type":"result","is_error":true,"result":"Credit balance is too low","session_id":"s"}"#;
-        assert_eq!(settle(Some(1), bad, "x"), Settled { failure: Some("Credit balance is too low".into()), started: true });
-        assert_eq!(settle(Some(1), "", "boom\nmore"), Settled { failure: Some("claude exited with code 1: boom".into()), started: false });
-        assert_eq!(settle(Some(0), bad, ""), Settled { failure: Some("Credit balance is too low".into()), started: true });
-        assert_eq!(settle(Some(0), "plain text", ""), Settled { failure: None, started: true }, "a clean exit is a success");
-        assert_eq!(settle(None, "", ""), Settled { failure: None, started: false }, "killed by a signal (oc cancel): not a failure");
-    }
-
-    fn backend_in(name: &str) -> ClaudeBackend {
-        let runs = std::env::temp_dir().join(format!("a2a-runs-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&runs);
-        std::fs::create_dir_all(&runs).unwrap();
-        ClaudeBackend { runs, bin: "claude".into(), failures: Arc::default(), auth: std::sync::OnceLock::new() }
-    }
-
-    #[test]
-    fn a_run_file_with_a_reserved_pid_is_not_a_run() {
-        let backend = backend_in("reserved");
-        for (n, content) in ["0", "1", "2147483648", "4294967295", "-5", "abc", ""].iter().enumerate() {
-            let session = format!("s{n}");
-            std::fs::write(backend.pid_file(&session), content).unwrap();
-            assert_eq!(backend.running_pid(&session), None, "{content:?}");
-            assert!(!backend.pid_file(&session).exists(), "{content:?} stays behind");
-        }
-        let _ = std::fs::remove_dir_all(&backend.runs);
-    }
-
-    #[test]
-    fn a_run_file_naming_a_process_outside_its_own_group_never_signals_a_group() {
-        let backend = backend_in("group");
-        let mut bystander = std::process::Command::new("sleep").arg("30").spawn().unwrap();
-        std::fs::write(backend.pid_file("s"), bystander.id().to_string()).unwrap();
-        let interrupted = backend.interrupt("s");
-        let alive = bystander.try_wait().unwrap().is_none();
-        let _ = bystander.kill();
-        let _ = bystander.wait();
-        assert!(interrupted.is_err(), "no run is in progress");
-        assert!(alive, "the bystander was signalled");
-        let _ = std::fs::remove_dir_all(&backend.runs);
-    }
-
-    #[test]
-    fn a_run_that_leads_its_own_group_is_found_and_interrupted() {
-        use std::os::unix::process::CommandExt;
-        let backend = backend_in("leader");
-        let mut run = std::process::Command::new("sleep").arg("30").process_group(0).spawn().unwrap();
-        std::fs::write(backend.pid_file("s"), run.id().to_string()).unwrap();
-        assert_eq!(backend.running_pid("s"), Some(run.id()));
-        assert!(backend.interrupt("s").is_ok());
-        let stopped = (0..250).any(|_| {
-            std::thread::sleep(std::time::Duration::from_millis(20));
-            run.try_wait().unwrap().is_some()
-        });
-        let _ = run.kill();
-        let _ = run.wait();
-        assert!(stopped, "the run's group was not interrupted");
-        let _ = std::fs::remove_dir_all(&backend.runs);
-    }
-}
+#[cfg(test)]
+#[path = "send_opts_claude_tests.rs"]
+mod send_opts_claude_tests;

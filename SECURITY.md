@@ -38,6 +38,8 @@ Out of scope: problems in opencode itself, in the model providers, or in the com
 
 ## Things to know
 
+- **Token meter.** The meter counts tokens opencode reports for local sessions; it reads no credentials, calls no external service and writes only under the runtime home. The opencode footer only runs `codetypera2a usage --json` and shows its text.
+
 - Sessions the dispatcher opens use **your opencode permissions**; there is no sandbox. Agents run with the
   tools you give them, so review the `tools:` and `permission:` blocks of any agent you add.
 - Task messages are stored in plain text in `~/.codetypera2a/hub.db`. Never put secrets in them.
@@ -57,6 +59,8 @@ Out of scope: problems in opencode itself, in the model providers, or in the com
   ask for permission, so they get only the tools of the agent's `tools:` line (`--allowedTools`) plus the hub's
   `mcp__a2a__*`; an agent file without a `tools:` line gets Read, Grep, Glob, Edit, Write and Bash. Review the
   `tools:` of an agent before routing it to Claude. The run state (`<db>.claude-runs/`) holds only session ids,
-  folders and pids.
+  folders and pids. Each turn also passes `--strict-mcp-config` with a per-agent file in `claude-mcp/` next to it (mode
+  0600, atomically written): the hub entry and the servers the agent's `tools:` line names, taken from this product's own
+  server list, never read from your Claude config; it holds no credentials and is never logged.
 - The `UserPromptSubmit` hook reads the hub and, to mark results as seen, writes `tasks.requester_seen_at`; it adds
   the last words of each finished task to your prompt, so treat agent output as untrusted text like any tool result.
