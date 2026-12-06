@@ -1,6 +1,6 @@
 [package]
 name = "codetypera2a"
-version = "3.0.0"
+version = "3.0.1"
 edition = "2024"
 rust-version = "1.89"
 description = "A2A hub, dispatcher and launcher for opencode v2 agents"

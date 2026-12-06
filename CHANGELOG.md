@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [3.0.x] - unreleased
 
+### Fixed
+
+- Agent templates: restored the approval gates of `build` and `orchestrator`, the web-only browser limits of
+  `code-reviewer`, the orchestrator's five report fields and the engineering-rules blocks; prose repeating those rules
+  was trimmed to keep the byte budgets.
+
 ### Added
 
 - **Identity hardening U5c: review fixes.** Enabling identity is refused in this release: `init --identity --yes` and

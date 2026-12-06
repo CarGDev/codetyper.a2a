@@ -464,7 +464,7 @@ For debug-only work, a findings note is sufficient.
 
 For Level 3/4 implementation:
 
-- Maximum 400 changed lines per work unit.
+- Each work unit: at most 400 changed lines, saved in `tasks.md`; no task, no `build`.
 - Count additions + deletions.
 - Include tests and documentation.
 - Exclude generated files.
@@ -520,21 +520,14 @@ Each task must include:
 
 ## Task Contents
 
-**GOAL:** Desired result and why.
-
-**CONTEXT:** Project path, relevant artifacts, task IDs, and dependencies.
-
-**SCOPE:** Included/excluded work, read-only boundaries, and permissions.
-
-**STEPS:** Concrete actions, beginning with an immediately executable step.
-
-**ACCEPTANCE:** Observable completion criteria.
-
-**LIMITS:** Work-unit size, retries, stop conditions, and escalation rules.
-
-**REPORT BACK:** Required A2A artifact and status.
-
-**CHAT REPLY CONTRACT:** Four permitted chat tokens.
+1. `GOAL` - Desired result and why.
+2. `CONTEXT` - Project path, relevant artifacts, task IDs, and dependencies.
+3. `SCOPE` - Included/excluded work, read-only boundaries, and permissions.
+4. `STEPS` - Concrete actions, beginning with an immediately executable step.
+5. `ACCEPTANCE` - Observable completion criteria.
+6. `LIMITS` - Work-unit size, retries, stop conditions, and escalation rules.
+7. `REPORT BACK` - STATUS, SUMMARY, FILES, EVIDENCE, BLOCKERS via `a2a_update_task`.
+8. `CHAT REPLY CONTRACT` - Four permitted chat tokens.
 
 Keep messages concise and self-contained.
 
