@@ -12,6 +12,9 @@ COMMANDS:
                  into the opencode config dir and register the
                  MCP servers a2a, codegraph, context7, engram, playwright in opencode.jsonc
                  (opencode v2: mcp.servers; servers already configured are left alone)
+                 agent-capabilities plugin: its dependencies are installed (npm ci, else bun) and the plugin is
+                 added to the `plugins` array of opencode.jsonc once they are present; when both fail, the
+                 command to run by hand is printed and nothing is registered
                  Claude Code: install the same agents and commands, converted to its format, in
                  ~/.claude and register the same MCP servers in ~/.claude.json
                  VS Code (Copilot Chat): `init --vscode [--workspace <dir>] [--mcp-user | --mcp-workspace] [--force] [--yes]` writes

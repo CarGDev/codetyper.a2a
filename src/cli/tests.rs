@@ -275,3 +275,157 @@ fn init_sets_up_claude_code_in_its_own_dir_and_leaves_opencode_alone() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+mod plugin_install {
+    use super::*;
+    use crate::cli::plugin_deps::{CommandRunner, InstallStep, PLUGIN_DIR};
+    use std::cell::RefCell;
+
+    /// Fake package manager: records each attempt and, on success, creates every required package like a real install.
+    struct FakeInstaller {
+        succeeds: bool,
+        programs: RefCell<Vec<&'static str>>,
+    }
+
+    impl FakeInstaller {
+        fn new(succeeds: bool) -> Self {
+            Self {
+                succeeds,
+                programs: RefCell::new(Vec::new()),
+            }
+        }
+    }
+
+    impl CommandRunner for FakeInstaller {
+        fn run(&self, dir: &Path, step: InstallStep) -> Result<(), String> {
+            self.programs.borrow_mut().push(step.program);
+            if !self.succeeds {
+                return Err(format!("{} unavailable", step.program));
+            }
+            for package in [
+                "@opencode/plugin",
+                "@opentui/core",
+                "@opentui/solid",
+                "solid-js",
+            ] {
+                let package_dir = dir.join("node_modules").join(package);
+                std::fs::create_dir_all(&package_dir).map_err(|e| e.to_string())?;
+                std::fs::write(package_dir.join("package.json"), "{}")
+                    .map_err(|e| e.to_string())?;
+            }
+            Ok(())
+        }
+    }
+
+    fn init_args(root: &Path) -> Vec<String> {
+        vec![
+            "--dir".to_string(),
+            root.display().to_string(),
+            "--no-link".to_string(),
+            "--no-models".to_string(),
+        ]
+    }
+
+    fn read_config(root: &Path) -> serde_json::Value {
+        let text = std::fs::read_to_string(root.join("opencode.jsonc")).unwrap();
+        serde_json::from_str(&text).unwrap()
+    }
+
+    fn expected_plugin_entry(root: &Path) -> String {
+        root.join("plugins").join(PLUGIN_DIR).display().to_string()
+    }
+
+    #[test]
+    fn plugin_files_exclude_installed_dependencies() {
+        let mut files = Vec::new();
+        embedded_files(&PLUGINS, &mut files);
+        crate::cli::plugin_embed::retain_embeddable(&mut files);
+        assert!(files.iter().any(|(rel, _)| rel.ends_with("package.json")));
+        assert!(
+            files
+                .iter()
+                .all(|(rel, _)| !rel.components().any(|c| c.as_os_str() == "node_modules"))
+        );
+    }
+
+    #[test]
+    fn plugin_lock_file_resolves_from_the_public_registry() {
+        let mut files = Vec::new();
+        embedded_files(&PLUGINS, &mut files);
+        let locks: Vec<_> = files
+            .iter()
+            .filter(|(rel, _)| rel.ends_with("package-lock.json"))
+            .collect();
+        assert_eq!(
+            locks.len(),
+            1,
+            "agent-capabilities must ship one package-lock.json"
+        );
+        let text = std::str::from_utf8(locks[0].1).unwrap();
+        assert!(!text.contains("artifact.it.att.com"));
+    }
+
+    #[test]
+    fn plugin_runtime_packages_are_dependencies_not_peers() {
+        let manifest = PLUGINS
+            .get_file("agent-capabilities/package.json")
+            .and_then(|file| file.contents_utf8())
+            .unwrap();
+        let parsed: serde_json::Value = serde_json::from_str(manifest).unwrap();
+        for package in [
+            "@opencode/plugin",
+            "@opentui/core",
+            "@opentui/solid",
+            "solid-js",
+        ] {
+            assert!(
+                parsed["dependencies"].get(package).is_some(),
+                "missing dependency {package}"
+            );
+        }
+        assert!(parsed.get("peerDependencies").is_none());
+    }
+
+    #[test]
+    fn fresh_init_installs_once_and_registers_the_plugin() {
+        let root = tmp("plugin-fresh");
+        let runner = FakeInstaller::new(true);
+        assert_eq!(init_opencode_with(&init_args(&root), &runner), 0);
+        assert_eq!(*runner.programs.borrow(), vec!["npm"]);
+        let plugins = &read_config(&root)["plugins"];
+        assert_eq!(plugins, &serde_json::json!([expected_plugin_entry(&root)]));
+    }
+
+    #[test]
+    fn failed_install_keeps_the_files_and_skips_registration() {
+        let root = tmp("plugin-failed");
+        let runner = FakeInstaller::new(false);
+        assert_eq!(init_opencode_with(&init_args(&root), &runner), 0);
+        assert_eq!(*runner.programs.borrow(), vec!["npm", "bun"]);
+        assert!(
+            root.join("plugins/agent-capabilities/package.json")
+                .is_file()
+        );
+        assert!(read_config(&root).get("plugins").is_none());
+    }
+
+    #[test]
+    fn second_init_performs_no_install_and_keeps_the_backup() {
+        let root = tmp("plugin-second");
+        std::fs::write(root.join("opencode.jsonc"), "{\"mcp\":{\"servers\":{}}}").unwrap();
+        let runner = FakeInstaller::new(true);
+        assert_eq!(init_opencode_with(&init_args(&root), &runner), 0);
+        let backup_after_first = std::fs::read(root.join("opencode.jsonc.bak-a2a")).unwrap();
+
+        assert_eq!(init_opencode_with(&init_args(&root), &runner), 0);
+        assert_eq!(runner.programs.borrow().len(), 1);
+        assert_eq!(
+            std::fs::read(root.join("opencode.jsonc.bak-a2a")).unwrap(),
+            backup_after_first
+        );
+        assert_eq!(
+            read_config(&root)["plugins"].as_array().map(Vec::len),
+            Some(1)
+        );
+    }
+}

@@ -1,4 +1,6 @@
 //! `init`: shell alias, the `oc` link and the opencode / Claude Code install flows.
+use super::plugin_deps::{CommandRunner, SystemRunner, setup_agent_capabilities};
+use super::plugin_embed::retain_embeddable;
 use super::*;
 pub(super) const ALIAS_BEGIN: &str = "# >>> a2a (codetypera2a) >>>";
 
@@ -65,7 +67,10 @@ pub fn init(args: &[String]) -> i32 {
     if args.iter().any(|a| a == "--identity") {
         return crate::identity::init_identity(args);
     }
-    if args.iter().any(|a| a == "--policy-migrate" || a == "--policy-rollback") {
+    if args
+        .iter()
+        .any(|a| a == "--policy-migrate" || a == "--policy-rollback")
+    {
         return super::policy::run(args);
     }
     if args.iter().any(|a| a == "--diff") {
@@ -165,6 +170,11 @@ pub(super) fn init_claude(args: &[String]) -> i32 {
 }
 
 pub(super) fn init_opencode(args: &[String]) -> i32 {
+    init_opencode_with(args, &SystemRunner)
+}
+
+/// `init` with the package-manager runner injected (tests pass a fake).
+pub(super) fn init_opencode_with(args: &[String], runner: &dyn CommandRunner) -> i32 {
     let md_only = args.iter().any(|a| a == "--md-only");
     let force = md_only || args.iter().any(|a| a == "--force");
     let root = match config_dir(args) {
@@ -202,6 +212,7 @@ pub(super) fn init_opencode(args: &[String]) -> i32 {
     let mut plugin_files = Vec::new();
     embedded_files(&PLUGINS, &mut plugin_files);
     plugin_files.retain(|(rel, _)| !rel.starts_with(CLAUDE_MOD_DIR));
+    retain_embeddable(&mut plugin_files);
     items.extend(
         plugin_files
             .into_iter()
@@ -267,6 +278,13 @@ pub(super) fn init_opencode(args: &[String]) -> i32 {
     }
     match register_mcp(&root, &exe, force) {
         Ok(msg) => println!("init: {msg}"),
+        Err(e) => {
+            eprintln!("init: {e}");
+            return 1;
+        }
+    }
+    match setup_agent_capabilities(&root, runner) {
+        Ok(lines) => lines.iter().for_each(|line| println!("init: {line}")),
         Err(e) => {
             eprintln!("init: {e}");
             return 1;

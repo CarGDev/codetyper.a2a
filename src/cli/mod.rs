@@ -7,6 +7,7 @@ pub(crate) static AGENTS: Dir = include_dir!("$CARGO_MANIFEST_DIR/agents");
 pub(crate) static COMMANDS: Dir = include_dir!("$CARGO_MANIFEST_DIR/commands");
 /// Skills installed next to the agents (`<config>/skills/<name>/SKILL.md`), one folder per skill.
 pub(crate) static SKILLS: Dir = include_dir!("$CARGO_MANIFEST_DIR/templates/skills");
+/// Every file under `plugins/` at compile time, including any local `node_modules` (see `plugin_embed`).
 static PLUGINS: Dir = include_dir!("$CARGO_MANIFEST_DIR/plugins");
 /// The Claude Code pane mod (lives under `plugins/` but belongs to Claude Code, never to opencode).
 pub(crate) static CLAUDE_MOD: Dir = include_dir!("$CARGO_MANIFEST_DIR/plugins/claude-a2a");
@@ -16,14 +17,17 @@ static PROTOCOL: &str = include_str!("../../a2a/PROTOCOL.md");
 
 mod diff;
 mod diff_config;
-mod diff_text;
 #[cfg(test)]
 mod diff_tests;
+mod diff_text;
 mod help;
-mod policy;
-mod policy_backups;
 mod init;
 mod mcp;
+mod plugin_deps;
+mod plugin_embed;
+mod plugin_register;
+mod policy;
+mod policy_backups;
 #[cfg(test)]
 mod tests;
 mod vscode;

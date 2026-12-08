@@ -38,20 +38,29 @@ export const OPEN = ["submitted", "working", "input-required", "auth-required"];
 
 export const isOpen = (t: Task): boolean => OPEN.includes(t.state);
 export const waiting = (s: Snapshot): Task[] =>
-  s.tasks.filter((t) => t.state === "input-required" || t.state === "auth-required");
-export const capped = (s: Snapshot): Task[] => s.tasks.filter((t) => t.hop_capped);
+  s.tasks.filter(
+    (t) => t.state === "input-required" || t.state === "auth-required",
+  );
+export const capped = (s: Snapshot): Task[] =>
+  s.tasks.filter((t) => t.hop_capped);
 
 /** Filled part and thin rule of the progress bar: `[full, rest]`, e.g. `["██████", "──────"]`. */
-export const barParts = (done: number, total: number, width = 12): [string, string] => {
+export const barParts = (
+  done: number,
+  total: number,
+  width = 12,
+): [string, string] => {
   if (total <= 0) return ["", "─".repeat(width)];
   const full = Math.min(width, Math.round((done / total) * width));
   return ["█".repeat(full), "─".repeat(width - full)];
 };
 
-export const bar = (done: number, total: number, width = 12): string => barParts(done, total, width).join("");
+export const bar = (done: number, total: number, width = 12): string =>
+  barParts(done, total, width).join("");
 
 /** `6.0 / 12` */
-export const progressLabel = (done: number, total: number): string => `${done.toFixed(1)} / ${total}`;
+export const progressLabel = (done: number, total: number): string =>
+  `${done.toFixed(1)} / ${total}`;
 
 export const glyph = (state: string): string =>
   ({
@@ -66,16 +75,23 @@ export const glyph = (state: string): string =>
   })[state] ?? "·";
 
 export const tokens = (n: number): string =>
-  n >= 1_000_000 ? `${(n / 1e6).toFixed(1)}M` : n >= 1_000 ? `${(n / 1e3).toFixed(1)}k` : String(n);
+  n >= 1_000_000
+    ? `${(n / 1e6).toFixed(1)}M`
+    : n >= 1_000
+      ? `${(n / 1e3).toFixed(1)}k`
+      : String(n);
 
-export const cost = (usd: number): string => `~$${usd.toFixed(usd >= 1 ? 2 : 4)}`;
+export const cost = (usd: number): string =>
+  `~$${usd.toFixed(usd >= 1 ? 2 : 4)}`;
 
 export const statusLine = (s: Snapshot): string => {
   const open = s.tasks.filter(isOpen).length;
   const t = s.today.tokens_in + s.today.tokens_out;
   const base = `a2a ${s.dispatcher ? "●" : "○"} ${open} open · ${cost(s.today.cost_usd)} · ${tokens(t)} tok today`;
   const waitingResults = s.pending?.waiting ?? 0;
-  return waitingResults > 0 ? `${base} · ${waitingResults} results waiting` : base;
+  return waitingResults > 0
+    ? `${base} · ${waitingResults} results waiting`
+    : base;
 };
 
 export type Change = { kind: "input" | "done" | "failed" | "cap"; task: Task };
@@ -91,7 +107,8 @@ export const changes = (seen: Map<string, string>, s: Snapshot): Change[] => {
     if (!seeded || prev === key) continue;
     const [prevState, prevCap] = (prev ?? "|false").split("|");
     if (t.state !== prevState) {
-      if (t.state === "input-required" || t.state === "auth-required") out.push({ kind: "input", task: t });
+      if (t.state === "input-required" || t.state === "auth-required")
+        out.push({ kind: "input", task: t });
       else if (t.state === "completed") out.push({ kind: "done", task: t });
       else if (t.state === "failed") out.push({ kind: "failed", task: t });
     }
@@ -109,7 +126,16 @@ const NAMED: Record<string, string> = {
   error: "#f7768e",
   info: "#7dcfff",
 };
-const PALETTE = ["#7aa2f7", "#bb9af7", "#2ac3de", "#9ece6a", "#e0af68", "#f7768e", "#7dcfff", "#ff9e64"];
+const PALETTE = [
+  "#7aa2f7",
+  "#bb9af7",
+  "#2ac3de",
+  "#9ece6a",
+  "#e0af68",
+  "#f7768e",
+  "#7dcfff",
+  "#ff9e64",
+];
 
 /** The `color:` of an agent file's frontmatter (hex or a theme name), as hex; undefined when absent. */
 export const frontmatterColor = (md: string): string | undefined => {

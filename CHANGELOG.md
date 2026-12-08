@@ -4,6 +4,22 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project aims to follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.0.3] - unreleased
+
+### Fixed
+
+- The `agent-capabilities` opencode plugin works after `init`. Its `@opentui/core`, `@opentui/solid` and `solid-js`
+  are runtime `dependencies` pinned to the versions the TUI was built against (`@opencode/plugin` is pinned to
+  2.4.5, no longer `latest`); the lock files resolve from registry.npmjs.org and `bun.lock` is removed.
+- `init` does not write the plugin's `node_modules` out of the binary; embedded plugin files are the sources and lock
+  files. A `node_modules` present under `plugins/` at build time is still compiled in (`include_dir!`), and release
+  builds warn about it. Plugin registration waits until every runtime package is on disk, and `opencode.jsonc` is
+  replaced atomically.
+- `init` installs the plugin's dependencies with `npm ci --omit=dev` (fallback `bun install --frozen-lockfile
+  --production`), skips the install when they are present, and adds the absolute plugin path to the `plugins` array
+  of `opencode.jsonc` (backup `opencode.jsonc.bak-a2a`). A file with comments is left untouched and the snippet is
+  printed. When both package managers fail, nothing is registered and the manual command is printed.
+
 ## [3.0.2] - unreleased
 
 ### Fixed

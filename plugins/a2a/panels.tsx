@@ -14,19 +14,48 @@ import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import {
-  barParts, capped, changes, EMPTY, frontmatterColor, glyph, hashColor, isOpen, progressLabel, statusLine, STATE_COLOR, waiting,
-  type Snapshot, type Task,
+  barParts,
+  capped,
+  changes,
+  EMPTY,
+  frontmatterColor,
+  glyph,
+  hashColor,
+  isOpen,
+  progressLabel,
+  statusLine,
+  STATE_COLOR,
+  waiting,
+  type Snapshot,
+  type Task,
 } from "./panel-logic.ts";
 import { a2aBin, configDir } from "./runtime-home.ts";
-import { current, initial, onFailure, onSuccess, shouldRun, startRun, viewOf, withFooter, type Schedule } from "./usage-logic.ts";
+import {
+  current,
+  initial,
+  onFailure,
+  onSuccess,
+  shouldRun,
+  startRun,
+  viewOf,
+  withFooter,
+  type Schedule,
+} from "./usage-logic.ts";
 
 const MUTED = "#7f849c";
 const WARN = "#e0af68";
 
 const oc = (args: string[]): Promise<{ ok: boolean; out: string }> =>
   new Promise((resolve) => {
-    execFile(a2aBin(), ["oc", ...args], { timeout: 8000 }, (err, stdout, stderr) =>
-      resolve({ ok: !err, out: String(err ? stderr || err.message : stdout).trim() }),
+    execFile(
+      a2aBin(),
+      ["oc", ...args],
+      { timeout: 8000 },
+      (err, stdout, stderr) =>
+        resolve({
+          ok: !err,
+          out: String(err ? stderr || err.message : stdout).trim(),
+        }),
     );
   });
 
@@ -35,13 +64,22 @@ const USAGE_TIMEOUT_MS = 3000;
 /** `usage --json` through the same runner as `oc`: no arguments from the user, killed after the timeout. */
 const usageJson = (): Promise<unknown> =>
   new Promise((resolve) => {
-    execFile(a2aBin(), ["usage", "--json"], { timeout: USAGE_TIMEOUT_MS, killSignal: "SIGKILL", maxBuffer: 64 * 1024 }, (err, stdout) => {
-      try {
-        resolve(err ? null : JSON.parse(String(stdout)));
-      } catch {
-        resolve(null);
-      }
-    });
+    execFile(
+      a2aBin(),
+      ["usage", "--json"],
+      {
+        timeout: USAGE_TIMEOUT_MS,
+        killSignal: "SIGKILL",
+        maxBuffer: 64 * 1024,
+      },
+      (err, stdout) => {
+        try {
+          resolve(err ? null : JSON.parse(String(stdout)));
+        } catch {
+          resolve(null);
+        }
+      },
+    );
   });
 
 const colors = new Map<string, string>();
@@ -49,7 +87,9 @@ const agentColor = (name: string): string => {
   let c = colors.get(name);
   if (!c) {
     try {
-      c = frontmatterColor(fs.readFileSync(path.join(configDir(), "agents", `${name}.md`), "utf8"));
+      c = frontmatterColor(
+        fs.readFileSync(path.join(configDir(), "agents", `${name}.md`), "utf8"),
+      );
     } catch {
       // no agent file: hash below
     }
@@ -65,11 +105,19 @@ export function install(context: any): () => void {
   const seen = new Map<string, string>();
   let busy = false;
 
-  const notify = (title: string, message: string, sound: "question" | "done" | "error", variant: string) => {
+  const notify = (
+    title: string,
+    message: string,
+    sound: "question" | "done" | "error",
+    variant: string,
+  ) => {
     try {
       context.ui.toast.show({ title, message, variant, duration: 6000 });
       void context.attention.notify({
-        title, message, notification: { when: "blurred" }, sound: { name: sound, when: "blurred" },
+        title,
+        message,
+        notification: { when: "blurred" },
+        sound: { name: sound, when: "blurred" },
       });
     } catch {
       // cosmetic only
@@ -86,10 +134,24 @@ export function install(context: any): () => void {
       setSnap(s);
       for (const c of changes(seen, s)) {
         const who = `${c.task.to} (${c.task.short})`;
-        if (c.kind === "input") notify("a2a: needs you", `${who} is waiting. Run /a2a-answer`, "question", "warning");
-        else if (c.kind === "done") notify("a2a: done", `${who} completed`, "done", "success");
-        else if (c.kind === "failed") notify("a2a: failed", `${who} failed`, "error", "error");
-        else notify("a2a: hop cap", `${c.task.context} hit the hop cap. Run /a2a-continue`, "question", "warning");
+        if (c.kind === "input")
+          notify(
+            "a2a: needs you",
+            `${who} is waiting. Run /a2a-answer`,
+            "question",
+            "warning",
+          );
+        else if (c.kind === "done")
+          notify("a2a: done", `${who} completed`, "done", "success");
+        else if (c.kind === "failed")
+          notify("a2a: failed", `${who} failed`, "error", "error");
+        else
+          notify(
+            "a2a: hop cap",
+            `${c.task.context} hit the hop cap. Run /a2a-continue`,
+            "question",
+            "warning",
+          );
       }
     } catch {
       // bad JSON or a transient failure: try again on the next tick
@@ -109,25 +171,39 @@ export function install(context: any): () => void {
     schedule = startRun(schedule, now);
     const raw = await usageJson();
     const view = viewOf(raw);
-    schedule = raw === null ? onFailure(schedule) : onSuccess(schedule, Date.now(), view);
+    schedule =
+      raw === null
+        ? onFailure(schedule)
+        : onSuccess(schedule, Date.now(), view);
     setMeter(current(schedule, Date.now()));
   };
   void pollUsage();
   const usageTimer = setInterval(() => void pollUsage(), 5000);
 
   // ---- commands ---------------------------------------------------------------------------------
-  const pick = async (title: string, tasks: Task[]): Promise<Task | undefined> => {
+  const pick = async (
+    title: string,
+    tasks: Task[],
+  ): Promise<Task | undefined> => {
     if (tasks.length <= 1) return tasks[0];
     const id = await context.ui.dialog.select({
       title,
-      options: tasks.map((t) => ({ title: `${t.to} ${t.short}`, value: t.id, description: t.question?.text.split("\n")[0] ?? t.state })),
+      options: tasks.map((t) => ({
+        title: `${t.to} ${t.short}`,
+        value: t.id,
+        description: t.question?.text.split("\n")[0] ?? t.state,
+      })),
     });
     return tasks.find((t) => t.id === id);
   };
 
   const answer = async () => {
     const t = await pick("Which task?", waiting(snap()));
-    if (!t) return context.ui.toast.show({ message: "a2a: no task is waiting for you", variant: "info" });
+    if (!t)
+      return context.ui.toast.show({
+        message: "a2a: no task is waiting for you",
+        variant: "info",
+      });
     const opts = t.question?.options ?? [];
     let text: string | undefined;
     if (opts.length) {
@@ -135,37 +211,64 @@ export function install(context: any): () => void {
       const v = await context.ui.dialog.select({
         title: `${t.to}: ${t.question?.text.split("\n")[0] ?? "needs a decision"}`,
         options: [
-          ...opts.map((o, i) => ({ title: `${i + 1}) ${o}`, value: `${i + 1}) ${o}` })),
+          ...opts.map((o, i) => ({
+            title: `${i + 1}) ${o}`,
+            value: `${i + 1}) ${o}`,
+          })),
           { title: "Write my own answer…", value: OTHER },
         ],
       });
       if (v === undefined) return;
       text = v === OTHER ? undefined : v;
     }
-    text = text ?? (await context.ui.dialog.prompt({ title: `Answer ${t.to}`, description: t.question?.text }));
+    text =
+      text ??
+      (await context.ui.dialog.prompt({
+        title: `Answer ${t.to}`,
+        description: t.question?.text,
+      }));
     if (!text) return;
     const r = await oc(["answer", t.id, text]);
-    context.ui.toast.show({ message: r.ok ? `a2a: ${r.out}` : `a2a: ${r.out}`, variant: r.ok ? "success" : "error" });
+    context.ui.toast.show({
+      message: r.ok ? `a2a: ${r.out}` : `a2a: ${r.out}`,
+      variant: r.ok ? "success" : "error",
+    });
     void poll();
   };
 
   const cont = async () => {
     const t = await pick("Which context?", capped(snap()));
-    if (!t) return context.ui.toast.show({ message: "a2a: no context hit the hop cap", variant: "info" });
+    if (!t)
+      return context.ui.toast.show({
+        message: "a2a: no context hit the hop cap",
+        variant: "info",
+      });
     const r = await oc(["continue", t.context]);
-    context.ui.toast.show({ message: `a2a: ${r.out.split("\n")[0]}`, variant: r.ok ? "success" : "error" });
+    context.ui.toast.show({
+      message: `a2a: ${r.out.split("\n")[0]}`,
+      variant: r.ok ? "success" : "error",
+    });
     void poll();
   };
 
   const cancel = async () => {
     const t = await pick("Cancel which task?", snap().tasks.filter(isOpen));
-    if (!t) return context.ui.toast.show({ message: "a2a: no open task", variant: "info" });
+    if (!t)
+      return context.ui.toast.show({
+        message: "a2a: no open task",
+        variant: "info",
+      });
     const ok = await context.ui.dialog.confirm({
-      title: "Cancel task", message: `${t.from} -> ${t.to} (${t.short}, ${t.state})`, label: { confirm: "Cancel task", cancel: "Keep" },
+      title: "Cancel task",
+      message: `${t.from} -> ${t.to} (${t.short}, ${t.state})`,
+      label: { confirm: "Cancel task", cancel: "Keep" },
     });
     if (!ok) return;
     const r = await oc(["cancel", t.id, "--yes"]);
-    context.ui.toast.show({ message: r.ok ? `a2a: canceled ${t.short}` : `a2a: ${r.out}`, variant: r.ok ? "success" : "error" });
+    context.ui.toast.show({
+      message: r.ok ? `a2a: canceled ${t.short}` : `a2a: ${r.out}`,
+      variant: r.ok ? "success" : "error",
+    });
     void poll();
   };
 
@@ -177,14 +280,21 @@ export function install(context: any): () => void {
         <box flexDirection="column">
           <text fg={MUTED}>a2a</text>
           <text>
-            <span fg="#9a9a9a">{barParts(snap().progress.done, snap().progress.total)[0]}</span>
-            <span fg={MUTED}>{barParts(snap().progress.done, snap().progress.total)[1]}</span>{" "}
-            <span fg={MUTED}>{progressLabel(snap().progress.done, snap().progress.total)}</span>
+            <span fg="#9a9a9a">
+              {barParts(snap().progress.done, snap().progress.total)[0]}
+            </span>
+            <span fg={MUTED}>
+              {barParts(snap().progress.done, snap().progress.total)[1]}
+            </span>{" "}
+            <span fg={MUTED}>
+              {progressLabel(snap().progress.done, snap().progress.total)}
+            </span>
           </text>
           <For each={rows()}>
             {(t) => (
               <text fg={STATE_COLOR[t.state] ?? MUTED}>
-                {glyph(t.state)} <span fg={agentColor(t.to)}>{t.to}</span> {t.short}
+                {glyph(t.state)} <span fg={agentColor(t.to)}>{t.to}</span>{" "}
+                {t.short}
                 {t.hop_capped ? " ⚠ hop cap" : ""}
               </text>
             )}
@@ -200,22 +310,45 @@ export function install(context: any): () => void {
     return (
       <Show when={w().length + c().length > 0}>
         <text fg={WARN}>
-          ⚠ a2a:{w().length ? ` ${w().length} task(s) need you (/a2a-answer)` : ""}
-          {c().length ? ` ${c().length} context(s) hit the hop cap (/a2a-continue)` : ""}
+          ⚠ a2a:
+          {w().length ? ` ${w().length} task(s) need you (/a2a-answer)` : ""}
+          {c().length
+            ? ` ${c().length} context(s) hit the hop cap (/a2a-continue)`
+            : ""}
         </text>
       </Show>
     );
   };
 
-  const Footer = () => <text fg={MUTED}>{withFooter(statusLine(snap()), meter())}</text>;
+  const Footer = () => (
+    <text fg={MUTED}>{withFooter(statusLine(snap()), meter())}</text>
+  );
 
   // keymap.layer belongs to the component that calls it, so it lives in one mounted at the app root
   const Commands = () => {
     context.keymap.layer(() => ({
       commands: [
-        { id: "a2a.answer", title: "A2A: answer a task", group: "A2A", palette: true, run: () => void answer() },
-        { id: "a2a.continue", title: "A2A: continue a capped context", group: "A2A", palette: true, run: () => void cont() },
-        { id: "a2a.cancel", title: "A2A: cancel a task", group: "A2A", palette: true, run: () => void cancel() },
+        {
+          id: "a2a.answer",
+          title: "A2A: answer a task",
+          group: "A2A",
+          palette: true,
+          run: () => void answer(),
+        },
+        {
+          id: "a2a.continue",
+          title: "A2A: continue a capped context",
+          group: "A2A",
+          palette: true,
+          run: () => void cont(),
+        },
+        {
+          id: "a2a.cancel",
+          title: "A2A: cancel a task",
+          group: "A2A",
+          palette: true,
+          run: () => void cancel(),
+        },
       ],
     }));
     return <box height={0} />;
@@ -224,8 +357,14 @@ export function install(context: any): () => void {
   const stops = [
     context.ui.slot({ append: "app", render: () => <Commands /> }),
     context.ui.slot({ append: "sidebar.content", render: () => <Sidebar /> }),
-    context.ui.slot({ append: "session.composer.top", render: () => <Banner /> }),
-    context.ui.slot({ append: "prompt.footer.status", render: () => <Footer /> }),
+    context.ui.slot({
+      append: "session.composer.top",
+      render: () => <Banner />,
+    }),
+    context.ui.slot({
+      append: "prompt.footer.status",
+      render: () => <Footer />,
+    }),
     context.ui.slot({ append: "home.footer.status", render: () => <Footer /> }),
   ];
 

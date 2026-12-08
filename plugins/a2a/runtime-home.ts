@@ -19,7 +19,10 @@ const BIN_FALLBACK = "codetypera2a";
 const canonicalFile = (name: string, c: Ctx): string => {
   if (name === "tabs.jsonl" && c.env.A2A_TABS) return c.env.A2A_TABS;
   if (c.env.A2A_DB) return path.join(path.dirname(c.env.A2A_DB), name);
-  return path.join(c.env.CODETYPERA2A_HOME || path.join(c.home, ".codetypera2a"), name);
+  return path.join(
+    c.env.CODETYPERA2A_HOME || path.join(c.home, ".codetypera2a"),
+    name,
+  );
 };
 
 export const runtimeFile = (name: string, c: Ctx): string => {
@@ -40,7 +43,8 @@ export const binPath = (c: Ctx, read: (p: string) => string): string => {
 
 /** The opencode config folder (agent files live in `agents/`). */
 export const configDir = (): string =>
-  process.env.OPENCODE_CONFIG_DIR || path.join(os.homedir(), ".config", "opencode");
+  process.env.OPENCODE_CONFIG_DIR ||
+  path.join(os.homedir(), ".config", "opencode");
 
 export const liveCtx = (): Ctx => ({
   env: process.env,
@@ -51,4 +55,5 @@ export const liveCtx = (): Ctx => ({
 
 export const tabsFile = (): string => runtimeFile("tabs.jsonl", liveCtx());
 
-export const a2aBin = (): string => binPath(liveCtx(), (p) => fs.readFileSync(p, "utf8"));
+export const a2aBin = (): string =>
+  binPath(liveCtx(), (p) => fs.readFileSync(p, "utf8"));

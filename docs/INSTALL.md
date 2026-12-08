@@ -89,7 +89,139 @@ agent models you did not save yet, the `oc` link, `--shell`, `--tools`, `CLAUDE.
 listed as "not previewed". Every printed key or text line is cleaned of control characters, and a key that looks like a
 token is shown as "(redacted key)". A config or agent file that is a symlink (stow, chezmoi) is refused by `--diff` with the
 class of its target ("a symlink to a file inside/outside the config folder", never a name), because plain `init` would write
-through it: replace the link by a real file, or run `init` knowing that.
+through it: replace the link by a real file, or run `init` knowing that. Models you saved with `models` are applied
+before comparing, so they are not shown as edits.
+
+### 4b. opencode plugins
+
+`init --opencode` writes `plugins/agent-capabilities` into the opencode config dir, installs its runtime
+dependencies there (`npm ci --omit=dev`, falling back to `bun install --frozen-lockfile --production`) and adds its
+absolute path to the `plugins` array of `opencode.jsonc` (a backup is kept as `opencode.jsonc.bak-a2a`). The
+dependencies are not part of the binary; `init` installs them with the package manager. The plugin is registered only
+after all its runtime packages (`@opentui/core`, `@opentui/solid`, `solid-js`) are present. When both package managers
+fail, the files stay, nothing is registered and `init` prints the command to run by hand (`cd <plugin dir> && npm ci
+--omit=dev`), then run `init` again. A file with comments is not rewritten; the snippet to add is printed. Re-running
+`init` installs nothing when the dependencies are present.
+
+### 4c. Claude Code
+
+`init` can set up [Claude Code](https://code.claude.com) too. On a terminal it opens a screen that lists
+the tools it knows, marks the ones it found and lets you pick (space toggles, `a` all, enter confirms,
+esc cancels); tools it cannot set up yet are listed as "coming soon":
+
+```text
+Which agents should it set up?
+
+› ■ Claude Code (detected) — global only
+  ■ opencode (detected) — global only
+  □ Codex CLI (coming soon)
+  □ Cursor (coming soon)
+  ...
+```
+
+`codetypera2a init` is the one command: whatever you pick (or it detects with `--yes` or without a terminal; opencode
+when it finds none) is set up completely, with nothing left to run by hand. `--claude` or `--opencode` limit it to
+one tool and give the same result as picking only that tool on the screen; `--all` does both.
+
+| For Claude Code it installs               | Where                                                                 |
+| ----------------------------------------- | --------------------------------------------------------------------- |
+| the agents, converted (`agents/`)         | `~/.claude/agents/<name>.md` (model tier, tool list and color translated; `mode`, `steps` and `permission` have no Claude Code equivalent and are dropped) |
+| a lean `CLAUDE.md` (about 3 kB: authorization, blocking choices, A2A coordination and reports, RDD pointer, Engram, safety, language) | `~/.claude/CLAUDE.md`. Written only when missing or still exactly what `init` wrote; a file of yours (or one you edited, or managed by gentle-ai) is kept, and `--force` replaces it after a backup `CLAUDE.md.bak-<UTC timestamp>`; a symlink is never replaced. `uninstall` removes it only when unchanged |
+| the `rdd-review` skill (about 3 kB, loaded on demand when a gentle-ai review is due; also installed for opencode under `~/.config/opencode/skills/rdd-review/`) | `~/.claude/skills/rdd-review/SKILL.md`, with the same keep-and-backup rules as `CLAUDE.md`; opencode keeps a different file and `init --opencode --force` replaces it after a backup. `uninstall` removes only unchanged copies (and the folder when empty); skills of yours are never touched |
+| slash commands, converted (`commands/`)   | `~/.claude/commands/` (`/plan-new`, `/plan-continue`, `/plan-status`, `/a2a-answer`, `/a2a-continue`, `/a2a-cancel`; opencode's `agent:` becomes "delegate to that subagent") |
+| MCP servers `a2a`, `codegraph`, `context7`, `engram`, `playwright` | `~/.claude.json` (`mcpServers`, the user scope `claude mcp add --scope user` writes; backup `~/.claude.json.bak-a2a`; existing entries are never overwritten, except that a dead `a2a` binary path is repaired) |
+| a footer status line and four hooks (`SubagentStart`, `SubagentStop`, `UserPromptSubmit`, `SessionStart`) | `~/.claude/settings.json` (`statusLine`, `hooks`; backup `settings.json.bak-a2a`; only added when absent, your own status line and hooks are kept) |
+
+The footer reads like `a2a ● · 2 tasks: orchestrator>coder, coder>tester · 1 subagent: Explore`: whether the
+dispatcher is up, the hub tasks in flight (from/to) and the subagents Claude Code is running right now. It is
+`oc statusline`, a single fast line that reads the hub read-only and exits 0 whatever it is given; the two hooks
+run `oc statusline --hook start|stop`, which keep one small file per running subagent in
+`~/.codetypera2a/statusline-subagents/` (entries older than 10 minutes are ignored). To turn it off, remove
+the `statusLine` key and the four `oc statusline` hooks from `settings.json`; `init` re-adds them on its next run
+unless you already have a status line of your own. A hook or status line of ours whose binary path is gone (the
+binary moved) is repaired on the next run; yours are never touched.
+
+**Re-running is safe and also an upgrade.** `init` remembers what it wrote in `<claude dir>/.a2a-manifest.json`. On a
+rerun a file that is missing is written, a file you did not edit is replaced when this release changed it, and a file
+you edited is kept and named in one line (`--force` replaces those too). Files from an install made before the manifest
+existed are replaced once, and the old copy is kept next to them as `<file>.bak-a2a`.
+An up-to-date install writes 0 files.
+
+It is the same source files as for opencode, so there is nothing extra to maintain. `--claude-dir <path>`
+or `$CLAUDE_CONFIG_DIR` target another config dir (its MCP file is then `<dir>/.claude.json`, which
+Claude Code reads when started with `CLAUDE_CONFIG_DIR=<dir>`). `codetypera2a update --claude` refreshes
+the converted markdown by the same rules.
+
+**Default agent.** Claude Code starts on the orchestrator by itself: `init` writes `"agent": "orchestrator"` to
+`<claude dir>/settings.json` (user scope, every project) when the file has no `agent` key and
+`agents/orchestrator.md` is installed. An `agent` you already set is kept (init prints a note); a project's
+`.claude/settings.json` or `claude --agent <name>` still wins. `init --no-default-agent` skips it; to undo it,
+delete the `agent` line (the original file is saved as `settings.json.bak-a2a`).
+
+Check it: `claude mcp list` shows `a2a`, and a new `claude` session opens on the orchestrator (its stream-json
+init event lists only the orchestrator's tools). Every agent also works as a subagent of any Claude Code session.
+
+To run agents headless in Claude Code (`DISPATCH_BACKEND=claude`), and for the known limits of the Claude Code
+integration, see [REFERENCE.md](REFERENCE.md#headless-claude-turns).
+
+### 4d. The A2A pane (Claude Code)
+
+`init --claude` also writes a Claude Code "mod" (a plugin of function hooks, `plugins/claude-a2a/` in this repo,
+plugin name `a2a-pane`) into a local marketplace folder, `~/.claude/a2a-marketplace/` (or `<dir>/a2a-marketplace/`
+for `--claude-dir` / `$CLAUDE_CONFIG_DIR`). Once enabled it polls `oc status --json` and `oc messages --json` every
+4 seconds and shows:
+
+- the dispatcher dot, then one row per task (`? 1a2b3c4d orchestrator -> code-reviewer input-required`, coloured by
+  state) with the last three messages of that task under it;
+- for every task that waits for you, a highlighted "Waiting for you" block with the question, one button per numbered
+  option (press it to run `oc answer <task> <option>`), and an input to type your own answer;
+- `/a2a` opens or closes the pane.
+
+The pane docks beside the chat from about 110 to 144 columns; below that, or while it is closed, a one-line band
+above the prompt (`a2a ● 2 open · 1 waiting: 1a2b3c4d code-reviewer: Which branch?`) takes its place, and the footer
+status line is unchanged. In a terminal that is too narrow `/a2a` still opens it inline.
+
+`init` also runs `claude plugin marketplace add` and `claude plugin install a2a-pane@codetypera2a --scope user
+--config exe=<binary>` itself (against the same config dir: `CLAUDE_CONFIG_DIR` is passed to the child), skipping a
+step that is already done and running `claude plugin update` when the pane version changed. If `claude` is missing or a
+step fails, `init` prints one failure line with the exact commands and carries on. Restart Claude Code to see the pane.
+`exe` is the binary the mod runs (`<exe> oc status --json`); change it later in `/config` (plugin `a2a-pane`).
+
+**tmux.** Inside tmux, Claude Code behaves like opencode with its tabs plugin. A `SessionStart` hook
+(`oc statusline --hook ensure`) starts the dispatcher and opens the detached `a2a-status` window when a session
+starts; it prints nothing, returns at once and does nothing outside tmux. With `DISPATCH_BACKEND=claude`, each agent
+the dispatcher wakes also gets a tmux window named after it that follows the turn live (`oc follow`, fed by
+`<db>.claude-runs/<session>.log`); `DISPATCH_AUTO_OPEN=0` turns the windows off, and closing one never cancels the turn
+(`oc cancel` does).
+
+To remove the pane: `claude plugin uninstall a2a-pane@codetypera2a`, `claude plugin marketplace remove codetypera2a`,
+then delete `~/.claude/a2a-marketplace`. Remove the `SessionStart` hook from `settings.json` to stop the automatic
+dispatcher start.
+
+### 4e. Ollama models (opencode)
+
+`init` looks for Ollama models and adds them to `opencode.jsonc` as providers, so they show in `opencode models` and in
+`codetypera2a models`:
+
+```sh
+codetypera2a init --opencode --ollama-url http://100.99.194.92   # also check this host (repeatable)
+codetypera2a init --no-ollama                                    # skip the discovery
+```
+
+- Checked on every `init`: the local Ollama (`http://127.0.0.1:11434`), `$OLLAMA_HOST`, and every host given with
+  `--ollama-url`. Hosts from the flag are remembered in `<config>/a2a/ollama.json`, so later runs re-check them without
+  the flag. A URL without a port is tried as given, then on `:11434`.
+- Only read-only calls are made: `GET /api/tags` and `POST /api/show` (the model name), with a 2 s connect and 5 s total
+  timeout. An unreachable host is one line in the output; `init` goes on. `curl` must be on `PATH`.
+- Each host becomes one provider: `ollama` for this machine, `ollama-<host>` for the rest (for example
+  `ollama-100-99-194-92`), with `@ai-sdk/openai-compatible`, `options.baseURL = <host>/v1`, zero cost and the context
+  length from `/api/show`. Only models that report the `tools` capability are added (agents need tool calls); embedding
+  models are listed in the output but not added.
+- Safe edits: existing provider entries and models you edited are kept (missing models are added), a changed file is first
+  copied to `opencode.jsonc.bak-a2a-ollama`, a second run changes nothing, and a file with comments is not rewritten (the
+  snippet is printed). `init --md-only` / `update` never touch `opencode.jsonc`.
+- Claude Code cannot take arbitrary providers, so this is opencode only. Check the provider with
+  `opencode models --standalone | grep ollama`.
 
 ## 5. Every MCP server
 
@@ -246,6 +378,23 @@ trust the `a2a` server the first time, and the minimum VS Code version. `init --
   does it, with no backups. `--keep-binary` keeps the binary.
 - **Reinstall:** `codetypera2a reinstall` (dry run) and `codetypera2a reinstall --yes` clean up, keep the binary,
   then run `init --yes`.
+
+### Manual removal
+
+If you do not use `codetypera2a uninstall`, remove the pieces by hand:
+
+```sh
+brew uninstall codetypera2a            # or: cargo uninstall codetypera2a
+brew untap CarGDev/codetypera2a        # optional: remove the tap too
+rm -f ~/.cargo/bin/oc                  # the oc symlink, if init created it
+```
+
+Then remove `mcp.servers.a2a` (and `default_agent` if you want your old one back; the previous file
+is saved as `opencode.jsonc.bak-a2a`) from `~/.config/opencode/opencode.jsonc`, the block between
+`# >>> a2a (codetypera2a) >>>` and `# <<< a2a (codetypera2a) <<<` from your shell rc, and the
+installed `~/.config/opencode/{a2a,plugins/a2a}` folders. For Claude Code, remove the `a2a` entry (and the
+companions if you do not want them) from `mcpServers` in `~/.claude.json` (`claude mcp remove a2a --scope user`),
+the agent and command files `init` wrote to `~/.claude/{agents,commands}`, and the A2A pane (see section 4d).
 
 ## 12. Troubleshooting
 

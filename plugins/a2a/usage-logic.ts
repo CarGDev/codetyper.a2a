@@ -25,18 +25,28 @@ const ANSI = /\u001b\[[0-9;?]*[ -\/]*[@-~]|\u001b[@-_]/g;
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/g;
 const LEVELS: readonly string[] = ["normal", "warn", "alert"];
 
-const clean = (s: string): string => s.replace(ANSI, "").replace(CONTROL, " ").slice(0, MAX_TEXT);
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const clean = (s: string): string =>
+  s.replace(ANSI, "").replace(CONTROL, " ").slice(0, MAX_TEXT);
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** What the footer shows for one `usage --json` answer. Never throws; anything odd hides the meter. */
 export const viewOf = (raw: unknown): UsageView => {
-  if (!isObject(raw) || raw.enabled !== true || raw.hidden === true) return HIDDEN;
-  if (raw.error !== null && raw.error !== undefined) return { text: SETTINGS_INVALID, level: "warn", hidden: false };
+  if (!isObject(raw) || raw.enabled !== true || raw.hidden === true)
+    return HIDDEN;
+  if (raw.error !== null && raw.error !== undefined)
+    return { text: SETTINGS_INVALID, level: "warn", hidden: false };
   if (typeof raw.text !== "string") return HIDDEN;
-  const text = clean(raw.text).replace(/\bcredits\b/gi, "tokens").trim();
+  const text = clean(raw.text)
+    .replace(/\bcredits\b/gi, "tokens")
+    .trim();
   if (!text) return HIDDEN;
-  const level = typeof raw.level === "string" && LEVELS.includes(raw.level) ? (raw.level as Level) : "normal";
-  const marker = raw.warn !== null && raw.warn !== undefined ? LEDGER_WARNING : "";
+  const level =
+    typeof raw.level === "string" && LEVELS.includes(raw.level)
+      ? (raw.level as Level)
+      : "normal";
+  const marker =
+    raw.warn !== null && raw.warn !== undefined ? LEDGER_WARNING : "";
   return { text: text + marker, level, hidden: false };
 };
 
@@ -55,16 +65,32 @@ export interface Schedule {
   good: { view: UsageView; at: number } | null;
 }
 
-export const initial = (): Schedule => ({ pendingSince: null, lastStart: null, good: null });
+export const initial = (): Schedule => ({
+  pendingSince: null,
+  lastStart: null,
+  good: null,
+});
 
 export const shouldRun = (s: Schedule, now: number): boolean => {
-  if (s.pendingSince !== null && now - s.pendingSince < PENDING_MAX_MS) return false;
+  if (s.pendingSince !== null && now - s.pendingSince < PENDING_MAX_MS)
+    return false;
   return s.lastStart === null || now - s.lastStart >= INTERVAL_MS;
 };
 
-export const startRun = (s: Schedule, now: number): Schedule => ({ ...s, pendingSince: now, lastStart: now });
-export const onSuccess = (s: Schedule, now: number, view: UsageView): Schedule => ({ ...s, pendingSince: null, good: { view, at: now } });
-export const onFailure = (s: Schedule): Schedule => ({ ...s, pendingSince: null });
+export const startRun = (s: Schedule, now: number): Schedule => ({
+  ...s,
+  pendingSince: now,
+  lastStart: now,
+});
+export const onSuccess = (
+  s: Schedule,
+  now: number,
+  view: UsageView,
+): Schedule => ({ ...s, pendingSince: null, good: { view, at: now } });
+export const onFailure = (s: Schedule): Schedule => ({
+  ...s,
+  pendingSince: null,
+});
 
 export const current = (s: Schedule, now: number): UsageView =>
   s.good && now - s.good.at <= FRESH_MS ? s.good.view : HIDDEN;
