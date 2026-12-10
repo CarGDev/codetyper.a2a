@@ -92,6 +92,16 @@ fn remove_dead_locks(runs: &Path, keep: &str) {
     }
 }
 
+/// Name the task the starting run works on, for the sidebars; no task removes an earlier run's name.
+pub(super) fn note_task(runs: &Path, session: &str, task: Option<&str>) {
+    let file = runs.join(format!("{session}.{}", crate::paths::RUN_TASK_EXT));
+    // display only: a failure costs the log lines, never the turn
+    let _ = match task {
+        Some(task) => std::fs::write(file, task),
+        None => std::fs::remove_file(file),
+    };
+}
+
 /// A run is over: record what it left in the meta, and only then let go of its pid file (a wake that comes in
 /// between sees the run as still busy instead of reading the old meta).
 pub(super) fn finish_turn(

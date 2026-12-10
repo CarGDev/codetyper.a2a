@@ -91,8 +91,13 @@ fn files_we_wrote_are_refreshed_edited_or_unknown_ones_are_kept() {
         1,
         "no manifest entry and different: replaced"
     );
+    let copy = std::fs::read_dir(&dir)
+        .unwrap()
+        .flatten()
+        .find(|e| e.file_name().to_string_lossy().starts_with("old.md.bak-"))
+        .unwrap();
     assert_eq!(
-        std::fs::read_to_string(dir.join("old.md.bak-a2a")).unwrap(),
+        std::fs::read_to_string(copy.path()).unwrap(),
         "from before the manifest",
         "the old copy is kept"
     );

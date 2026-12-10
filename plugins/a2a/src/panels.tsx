@@ -21,6 +21,7 @@ import {
   glyph,
   hashColor,
   isOpen,
+  logRows,
   progressLabel,
   statusLine,
   STATE_COLOR,
@@ -159,7 +160,7 @@ export function install(context: any): () => void {
     }
   };
   void poll();
-  const timer = setInterval(poll, 2000);
+  const timer = setInterval(poll, 1000);
 
   // the token meter: at most one `usage --json` in flight, one call per 30 s, the last good value kept for 5 minutes
   let schedule: Schedule = initial();
@@ -274,6 +275,11 @@ export function install(context: any): () => void {
   // ---- views ------------------------------------------------------------------------------------
   const Sidebar = () => {
     const rows = () => snap().tasks.slice(-8);
+    const perTask = () =>
+      logRows(
+        process.stdout.rows ?? 24,
+        snap().tasks.filter((t) => t.log?.length).length,
+      );
     return (
       <Show when={snap().tasks.length > 0}>
         <box flexDirection="column">
@@ -291,11 +297,31 @@ export function install(context: any): () => void {
           </text>
           <For each={rows()}>
             {(t) => (
-              <text fg={STATE_COLOR[t.state] ?? MUTED}>
-                {glyph(t.state)} <span fg={agentColor(t.to)}>{t.to}</span>{" "}
-                {t.short}
-                {t.hop_capped ? " ⚠ hop cap" : ""}
-              </text>
+              <box flexDirection="column">
+                <text fg={STATE_COLOR[t.state] ?? MUTED}>
+                  {glyph(t.state)} <span fg={agentColor(t.to)}>{t.to}</span>{" "}
+                  {t.short}
+                  {t.hop_capped ? " ⚠ hop cap" : ""}
+                </text>
+                <For each={(t.log ?? []).slice(-perTask())}>
+                  {(line) => (
+                    <text fg={MUTED} wrapMode="none">
+                      {"  "}
+                      {line}
+                    </text>
+                  )}
+                </For>
+              </box>
+            )}
+          </For>
+          <For each={waiting(snap())}>
+            {(t) => (
+              <box flexDirection="column">
+                <text fg={WARN}>
+                  Waiting for you: {t.to} {t.short}
+                </text>
+                <text wrapMode="word">{t.question?.text ?? t.state}</text>
+              </box>
             )}
           </For>
         </box>

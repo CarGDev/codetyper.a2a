@@ -26,6 +26,26 @@ export const style = (state: string) => STATES[state] ?? FALLBACK;
 export const isWaiting = (t: Task) => WAITING.includes(t.state);
 export const isOpen = (t: Task) => OPEN.includes(t.state);
 
+/** The fewest log lines a running task shows, however small the pane. */
+export const MIN_LOG_ROWS = 10;
+/** Rows the pane spends on its header and one task's title and spacing. */
+const CHROME_ROWS = 4;
+
+/** Log lines per running task: the viewport shared between them, never under the minimum. */
+export function logRows(viewportRows: number, running: number): number {
+  const share = Math.floor(viewportRows / Math.max(1, running)) - CHROME_ROWS;
+
+  return Math.max(MIN_LOG_ROWS, share);
+}
+
+/** What `/a2a <arg>` asks for; anything else is rejected. */
+export function viewArg(args: string): "toggle" | "compact" | "verbose" | null {
+  const arg = args.trim();
+  if (arg === "") return "toggle";
+
+  return arg === "compact" || arg === "verbose" ? arg : null;
+}
+
 /** First line of `text`, cut to `max` cells with an ellipsis. */
 export function clip(text: string, max: number): string {
   const line = (text.split("\n")[0] ?? "").trim();

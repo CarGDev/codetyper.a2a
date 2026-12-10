@@ -24,7 +24,7 @@ const STATUS = {
       to: "code-reviewer",
       state: "input-required",
       question: {
-        text: "Which branch?\n1) main\n2) dev",
+        text: `Which branch?\n1) main\n2) dev (default) ${"long ".repeat(60)}end`,
         options: ["main", "dev"],
       },
     },
@@ -35,6 +35,7 @@ const STATUS = {
       to: "test-runner",
       state: "working",
       question: null,
+      log: ["> Bash cargo test"],
     },
   ],
 };
@@ -102,6 +103,11 @@ test("the pane draws the tasks, their messages and the question that waits", asy
   ).toBeTruthy();
   expect(await ui.find({ type: "Text", text: /run the suite/ })).toBeTruthy();
   expect(await ui.find({ type: "Text", text: /Waiting for you/ })).toBeTruthy();
+  // the whole question, every option and the default, and the running task's log
+  expect(
+    await ui.find({ type: "Text", text: /2\) dev \(default\).*long end/ }),
+  ).toBeTruthy();
+  expect(await ui.find({ type: "Text", text: /cargo test/ })).toBeTruthy();
   await ui.unmount();
 });
 

@@ -7,6 +7,7 @@ export type Task = {
   to: string;
   state: string;
   question: Question | null;
+  log?: string[];
 };
 
 export type Message = {
@@ -27,6 +28,6 @@ export type Snapshot = {
 
 declare module "claude-code" {
   interface PluginState {
-    "a2a-pane": { snapshot: Shaped<Snapshot> };
+    "a2a-pane": { snapshot: Shaped<Snapshot>; compact: boolean };
   }
 }

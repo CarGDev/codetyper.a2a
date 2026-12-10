@@ -135,7 +135,8 @@ pub(super) fn init_claude(args: &[String]) -> i32 {
         }
     };
     let opts = claude::Opts {
-        force: args.iter().any(|a| a == "--force"),
+        // plain `init` brings every shipped file to this release; replaced files are backed up first
+        force: true,
         md_only: args.iter().any(|a| a == "--md-only"),
         default_agent: !args.iter().any(|a| a == "--no-default-agent"),
     };
@@ -164,7 +165,7 @@ pub(super) fn init_claude(args: &[String]) -> i32 {
         "init: claude: restart Claude Code; {start}; commands: /plan-new, /plan-continue, /plan-status, /a2a-answer, /a2a-continue, /a2a-cancel"
     );
     println!(
-        "init: claude: the dispatcher does not wake Claude Code sessions yet, so agents that wait for another agent's result need opencode for now"
+        "init: claude: a finished task wakes your Claude Code session through its tmux pane; otherwise the result arrives with your next prompt"
     );
     0
 }
@@ -176,7 +177,7 @@ pub(super) fn init_opencode(args: &[String]) -> i32 {
 /// `init` with the package-manager runner injected (tests pass a fake).
 pub(super) fn init_opencode_with(args: &[String], runner: &dyn CommandRunner) -> i32 {
     let md_only = args.iter().any(|a| a == "--md-only");
-    let force = md_only || args.iter().any(|a| a == "--force");
+    let force = args.iter().any(|a| a == "--force");
     let root = match config_dir(args) {
         Ok(d) => d,
         Err(e) => {
@@ -194,19 +195,22 @@ pub(super) fn init_opencode_with(args: &[String], runner: &dyn CommandRunner) ->
     }) {
         eprintln!("init: cannot write {}: {e}", path_file.display());
     }
-    let mut items: Vec<(PathBuf, &[u8])> = AGENTS
+    let saved = crate::models::load_config(&root)
+        .map(|(cfg, _)| crate::models::current_models(&cfg))
+        .unwrap_or_default();
+    let mut items: Vec<(PathBuf, Vec<u8>)> = AGENTS
         .files()
         .filter_map(|f| {
-            Some((
-                root.join("agents").join(f.path().file_name()?),
-                f.contents(),
-            ))
+            let name = f.path().file_stem()?.to_str()?;
+            let target = root.join("agents").join(f.path().file_name()?);
+            let contents = super::refresh::agent(f.contents(), &target, saved.get(name));
+            Some((target, contents))
         })
         .collect();
     items.extend(COMMANDS.files().filter_map(|f| {
         Some((
             root.join("commands").join(f.path().file_name()?),
-            f.contents(),
+            f.contents().to_vec(),
         ))
     }));
     let mut plugin_files = Vec::new();
@@ -216,13 +220,13 @@ pub(super) fn init_opencode_with(args: &[String], runner: &dyn CommandRunner) ->
     items.extend(
         plugin_files
             .into_iter()
-            .map(|(rel, bytes)| (root.join("plugins").join(rel), bytes)),
+            .map(|(rel, bytes)| (root.join("plugins").join(rel), bytes.to_vec())),
     );
     items.push((
         root.join("a2a").join("model-policy.json"),
-        POLICY.as_bytes(),
+        POLICY.as_bytes().to_vec(),
     ));
-    items.push((root.join("a2a").join("PROTOCOL.md"), PROTOCOL.as_bytes()));
+    items.push((root.join("a2a").join("PROTOCOL.md"), PROTOCOL.into()));
     if md_only {
         let docs = [root.join("agents"), root.join("commands")];
         items.retain(|(t, _)| {
@@ -230,26 +234,16 @@ pub(super) fn init_opencode_with(args: &[String], runner: &dyn CommandRunner) ->
                 && (docs.iter().any(|d| t.starts_with(d)) || t.ends_with("PROTOCOL.md"))
         });
     }
-    let (mut written, mut skipped) = (0, 0);
-    for (target, contents) in items {
-        // Managed plugin files must refresh on every init so an older installed TUI cannot keep
-        // reading the pre-canonical tabs path. User-authored agents/commands remain opt-in force.
-        let managed_plugin = target.starts_with(root.join("plugins").join("a2a"));
-        match install(&target, contents, force || managed_plugin) {
-            Ok(true) => written += 1,
-            Ok(false) => skipped += 1,
-            Err(e) => {
-                eprintln!("init: {e}");
-                return 1;
-            }
-        }
-    }
-    println!(
-        "init: {written} file(s) installed, {skipped} skipped (exist; use --force) -> {}",
-        root.display()
-    );
-    // an existing policy is kept, never migrated here: say which command applies what the release has and it lacks
+    // the policy holds the user's own limits: only --force replaces it (`--policy-migrate` adds what is new)
     let policy = root.join("a2a").join("model-policy.json");
+    if !force && policy.exists() {
+        items.retain(|(target, _)| *target != policy);
+    }
+    if let Err(e) = super::refresh::files(&root, &items) {
+        eprintln!("init: {e}");
+        return 1;
+    }
+    // an existing policy is kept, never migrated here: say which command applies what the release has and it lacks
     if let crate::policy_migrate::PolicyState::PreRelease(plan)
     | crate::policy_migrate::PolicyState::MissingRestrictions(plan) =
         crate::policy_migrate::read_state(&policy)
@@ -259,24 +253,17 @@ pub(super) fn init_opencode_with(args: &[String], runner: &dyn CommandRunner) ->
             plan.hint()
         );
     }
-    let explicit_force = args.iter().any(|a| a == "--force");
-    for line in crate::targets::guarded::sync_skills_without_manifest(&root, explicit_force) {
+    for line in crate::targets::guarded::sync_skills_without_manifest(&root, true) {
         println!("init: {line}");
     }
     if md_only {
-        // the files carry the template models again: put back the ones saved in opencode.jsonc
-        let kept = crate::models::load_config(&root).map_or(0, |(cfg, _)| {
-            crate::models::sync_agent_files(&root, &crate::models::current_models(&cfg))
-        });
-        println!(
-            "init: --md-only: only markdown refreshed; {kept} agent file(s) set back to the models saved in opencode.jsonc"
-        );
+        println!("init: --md-only: only markdown refreshed; chosen agent models kept");
         return 0;
     }
     if args.iter().any(|a| a == "--tools") {
         run_tool_setups();
     }
-    match register_mcp(&root, &exe, force) {
+    match register_mcp(&root, &exe, true) {
         Ok(msg) => println!("init: {msg}"),
         Err(e) => {
             eprintln!("init: {e}");
@@ -295,13 +282,6 @@ pub(super) fn init_opencode_with(args: &[String], runner: &dyn CommandRunner) ->
         .for_each(|l| println!("init: {l}"));
     if !args.iter().any(|a| a == "--no-link") {
         println!("init: {}", link_oc(&exe));
-    }
-    // --force put the template models back into the agent files: reapply the ones chosen before
-    if let Ok((cfg, _)) = crate::models::load_config(&root) {
-        let n = crate::models::sync_agent_files(&root, &crate::models::current_models(&cfg));
-        if n > 0 {
-            println!("init: {n} agent file(s) set to the models saved in opencode.jsonc");
-        }
     }
     if !args.iter().any(|a| a == "--no-models") {
         match crate::opencode::models() {

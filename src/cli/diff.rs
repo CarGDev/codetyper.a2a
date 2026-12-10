@@ -130,14 +130,6 @@ pub(super) fn converted_item(
     }
 }
 
-/// The text of an agent file with the model saved in `opencode.jsonc` applied, as `init` leaves it (`models` sync).
-fn with_saved_model(raw: &[u8], saved: Option<&String>) -> Vec<u8> {
-    match (saved, std::str::from_utf8(raw)) {
-        (Some(model), Ok(text)) => crate::models::with_saved_model(text, model).into_bytes(),
-        _ => raw.to_vec(),
-    }
-}
-
 fn opencode_preview(root: &Path, exe: &Path, force: bool) -> Preview {
     let no_manifest = Manifest::default();
     let saved = crate::models::load_config(root)
@@ -161,15 +153,15 @@ fn opencode_preview(root: &Path, exe: &Path, force: bool) -> Preview {
         let name = f.0.trim_end_matches(".md");
         add(
             format!("agents/{}", f.0),
-            &with_saved_model(f.1, saved.get(name)),
-            false,
+            &super::refresh::agent(f.1, &root.join("agents").join(f.0), saved.get(name)),
+            true,
         );
     }
     for f in COMMANDS
         .files()
         .filter_map(|f| Some((f.path().file_name()?.to_str()?, f.contents())))
     {
-        add(format!("commands/{}", f.0), f.1, false);
+        add(format!("commands/{}", f.0), f.1, true);
     }
     let mut plugins = Vec::new();
     embedded_files(&PLUGINS, &mut plugins);
@@ -177,11 +169,10 @@ fn opencode_preview(root: &Path, exe: &Path, force: bool) -> Preview {
         .iter()
         .filter(|(rel, _)| !rel.starts_with(CLAUDE_MOD_DIR))
     {
-        let managed = rel.starts_with("a2a");
-        add(format!("plugins/{}", rel.display()), bytes, managed);
+        add(format!("plugins/{}", rel.display()), bytes, true);
     }
     add("a2a/model-policy.json".into(), POLICY.as_bytes(), false);
-    add("a2a/PROTOCOL.md".into(), PROTOCOL.as_bytes(), false);
+    add("a2a/PROTOCOL.md".into(), PROTOCOL.as_bytes(), true);
     // init rewrites the path file on every run
     add(
         "a2a/codetypera2a.path".into(),
@@ -192,7 +183,7 @@ fn opencode_preview(root: &Path, exe: &Path, force: bool) -> Preview {
         &root.join("opencode.jsonc"),
         Host::Opencode,
         exe,
-        force,
+        true,
     ));
     Preview {
         title: format!("opencode ({})", root.display()),
@@ -208,7 +199,8 @@ fn opencode_preview(root: &Path, exe: &Path, force: bool) -> Preview {
     }
 }
 
-fn claude_preview(dirs: &claude::Dirs, exe: &Path, force: bool) -> Preview {
+fn claude_preview(dirs: &claude::Dirs, exe: &Path) -> Preview {
+    let deep = crate::models::deep_effective();
     let manifest = Manifest::load(&dirs.root);
     let mut items = Vec::new();
     for file in AGENTS.files() {
@@ -216,13 +208,17 @@ fn claude_preview(dirs: &claude::Dirs, exe: &Path, force: bool) -> Preview {
             continue;
         };
         let converted = claude::current_agent_file(name)
+            .map(|release| {
+                claude::keeping_model(&dirs.root, name, &release, &manifest, &deep)
+                    .unwrap_or(release)
+            })
             .ok_or_else(|| "the template does not convert".to_string());
         items.push(converted_item(
             &dirs.root,
             &format!("agents/{name}.md"),
             converted,
             &manifest,
-            force,
+            true,
         ));
     }
     for file in COMMANDS.files() {
@@ -238,19 +234,19 @@ fn claude_preview(dirs: &claude::Dirs, exe: &Path, force: bool) -> Preview {
             &format!("commands/{name}"),
             converted,
             &manifest,
-            force,
+            true,
         ));
     }
-    items.push(config_item(&dirs.mcp_file, Host::Claude, exe, force));
+    items.push(config_item(&dirs.mcp_file, Host::Claude, exe, true));
     let mut not_previewed = vec![
         "CLAUDE.md and the rdd-review skill (guarded files)",
         "the pane mod files and the plugin registration (`claude plugin ...` is never run)",
         "settings.json keys (status line, hooks, the default agent)",
         "the install manifest",
-        "a file without a manifest entry that differs is replaced after a copy to <file>.bak-a2a (legacy install): shown as update",
+        "every replaced file is first copied to <file>.bak-<UTC>",
     ];
     if manifest.is_corrupt() {
-        not_previewed.push("the manifest is damaged: edited files would be treated as legacy and replaced after a backup");
+        not_previewed.push("the manifest is damaged: edited files would be treated as legacy ones");
     }
     Preview {
         title: format!("Claude Code ({})", dirs.root.display()),
@@ -363,7 +359,7 @@ pub fn run(args: &[String]) -> i32 {
     }
     if ids.contains(&Id::Claude) {
         match claude::dirs_from(&rest) {
-            Ok(dirs) => previews.push(claude_preview(&dirs, &exe, force)),
+            Ok(dirs) => previews.push(claude_preview(&dirs, &exe)),
             Err(e) => {
                 eprintln!("init --diff: claude: {e}");
                 return 2;

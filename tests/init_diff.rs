@@ -206,7 +206,7 @@ fn after_a_real_init_everything_is_unchanged_and_the_plan_matched_what_was_writt
 }
 
 #[test]
-fn an_edited_file_is_kept_with_a_capped_diff_and_replaced_with_force() {
+fn an_edited_file_is_an_update_with_a_capped_diff() {
     let rig = Rig::new("edited");
     rig.real_init();
     let agent = rig.oc().join("agents/build.md");
@@ -222,7 +222,7 @@ fn an_edited_file_is_kept_with_a_capped_diff_and_replaced_with_force() {
     let (code, text) = rig.diff(&[]);
     assert_eq!(code, 0, "{text}");
     assert!(
-        line_of(&text, "oc/agents/build.md").contains("keep-edited"),
+        line_of(&text, "oc/agents/build.md").contains("update"),
         "{text}"
     );
     let body: Vec<&str> = text
@@ -235,11 +235,6 @@ fn an_edited_file_is_kept_with_a_capped_diff_and_replaced_with_force() {
         body.len() <= 41 && body.last().unwrap().contains("more lines"),
         "{}",
         body.len()
-    );
-    let (_, forced) = rig.diff(&["--force"]);
-    assert!(
-        line_of(&forced, "oc/agents/build.md").contains("update"),
-        "{forced}"
     );
 }
 
@@ -261,7 +256,7 @@ fn a_stale_claude_file_is_an_update_and_a_legacy_one_too() {
         "{text}"
     );
     assert!(
-        line_of(&text, "cl/agents/brain.md").contains("keep-edited"),
+        line_of(&text, "cl/agents/brain.md").contains("update"),
         "{text}"
     );
 }
@@ -434,7 +429,7 @@ fn a_difference_only_in_line_endings_says_so() {
     std::fs::write(&agent, crlf).unwrap();
     let (_, text) = rig.diff(&[]);
     assert!(
-        line_of(&text, "oc/agents/build.md").contains("keep-edited"),
+        line_of(&text, "oc/agents/build.md").contains("update"),
         "{text}"
     );
     assert!(
@@ -480,7 +475,7 @@ fn what_is_not_previewed_is_listed_exactly() {
         "agent models",
         "Ollama providers",
         "skills",
-        "<file>.bak-a2a",
+        "<file>.bak-<UTC>",
         "CLAUDE.md",
         "plugin registration",
         "settings.json keys",

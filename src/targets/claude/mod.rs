@@ -95,15 +95,18 @@ pub fn run(dirs: &Dirs, exe: &Path, opts: &Opts, claude: Runner) -> Result<Vec<S
         opts.force,
     ));
     let mut kept = md.kept;
+    let mut replaced = md.replaced;
     if opts.md_only {
         manifest.save(&dirs.root)?;
         lines.push("--md-only: only markdown refreshed".into());
         lines.extend(kept_line(&kept));
+        lines.extend(replaced.iter().map(|r| format!("replaced {r}")));
         return Ok(lines);
     }
     let pane = install_pane(dirs, &mut manifest, opts.force)?;
     lines.push(sync_line("a2a pane mod", &pane, &marketplace_dir(dirs)));
     kept.extend(pane.kept);
+    replaced.extend(pane.replaced);
     manifest.save(&dirs.root)?;
     lines.extend(kept_line(&kept));
     lines.push(register_mcp(&dirs.mcp_file, exe, opts.force)?);
@@ -114,6 +117,7 @@ pub fn run(dirs: &Dirs, exe: &Path, opts: &Opts, claude: Runner) -> Result<Vec<S
         default_agent,
     )?);
     lines.extend(setup_plugin(dirs, exe, claude));
+    lines.extend(replaced.iter().map(|r| format!("replaced {r}")));
     Ok(lines)
 }
 

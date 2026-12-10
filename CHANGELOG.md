@@ -4,6 +4,35 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project aims to follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.0.15] - unreleased
+
+### Added
+
+- Both sidebars (the Claude Code pane and the opencode sidebar) are verbose by default: a live tail of each running
+  headless Claude turn (as many lines as fit, at least 10, refreshed every second), also in `oc status --json` as `log`
+  (at most 50 lines). `/a2a compact` hides the logs in the pane and `/a2a verbose` brings them back. The text is stripped
+  of escape sequences, width-capped and token-like strings are redacted. opencode-backend runs write no log, so they
+  show their state only. Restart the dispatcher after upgrading.
+
+### Fixed
+
+- A task waiting for you shows its whole question (the `BLOCKERS` text with every option and default), not only the
+  first line of the report.
+
+## [3.0.14] - unreleased
+
+### Changed
+
+- Plain `init` now does what `init --force` did for every shipped file (agents, commands, protocol, plugins, skills,
+  `CLAUDE.md`, the `a2a` MCP entry): a differing one is copied to `<file>.bak-<UTC>`, replaced and named in the output.
+  This includes a `CLAUDE.md` you wrote or edited. `model-policy.json` is still replaced only by `--force`.
+- Chosen models survive `init`, `--force` and `--md-only`: the one saved in `opencode.jsonc`, else the model line of the
+  installed agent file. `init --diff` shows the same result.
+
+### Fixed
+
+- `init --claude` no longer says that the dispatcher cannot wake Claude Code sessions.
+
 ## [3.0.13] - unreleased
 
 ### Changed

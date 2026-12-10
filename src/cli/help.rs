@@ -63,7 +63,7 @@ INIT OPTIONS:
                  NOT available in 3.0.x: --yes refuses until the release can mint the orchestrator's credential (U6).
                  Stands alone (no other init option); `--dir` here is the runtime home. Never prints key bytes
   --claude       Set up Claude Code (agents, commands, MCP servers, a lean CLAUDE.md, the rdd-review skill). An
-                 existing or edited CLAUDE.md or skill is kept; --force replaces it after a timestamped backup
+                 differing CLAUDE.md or skill is replaced after a timestamped backup
                  (<file>.bak-<UTC>). opencode gets the same skill under <config>/skills
   --opencode     Set up opencode
   --all          Set up every tool init supports
@@ -85,7 +85,8 @@ INIT OPTIONS:
                  them to opencode.jsonc as provider ollama-<host>; remembered in <dir>/a2a/ollama.json.
                  The local Ollama (127.0.0.1:11434) and $OLLAMA_HOST are always checked
   --no-ollama    Skip the Ollama discovery
-  --force        Overwrite files that already exist and replace the a2a MCP entry
+  --force        Also replace model-policy.json. Plain init already brings every other shipped file and the a2a
+                 MCP entry to this release (a differing one is copied to <file>.bak-<UTC>; chosen models are kept)
   --policy-migrate  Compare model-policy.json with this release (dry run; --yes writes after a model-policy.json.bak-<UTC>
                  backup). Only keys the guard does not read are added; model entries need --accept-new-models and
                  restrictions (denyPatterns, blocked, readOnlyAgents) need --accept-new-restrictions; your values are never
@@ -97,7 +98,7 @@ INIT OPTIONS:
                  listed as not previewed
   --md-only      Refresh only the agent/command/PROTOCOL markdown (keeps opencode.jsonc, MCP entries,
                  plugin and models; saved models are put back into the agent files). Also: `update`
-                 (default: existing files are skipped)
+                 (like plain init, a differing file is backed up and replaced)
 
 ENV:
   A2A_DB, A2A_AGENT_DIR, A2A_POLICY, A2A_DISPATCHER_PID, OPENCODE_BIN, OC_MODEL, OC_MODEL_FORCE,

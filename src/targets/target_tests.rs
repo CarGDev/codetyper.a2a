@@ -144,7 +144,11 @@ fn the_doctor_hook_is_empty_by_default_and_ids_match_the_table() {
     assert!(OpencodeTarget.doctor(&env).is_empty());
     assert!(ClaudeTarget.doctor(&env).is_empty());
     let vscode = VscodeTarget.doctor(&env);
-    assert_eq!(vscode.len(), 1, "without a workspace VS Code is one skipped check");
+    assert_eq!(
+        vscode.len(),
+        1,
+        "without a workspace VS Code is one skipped check"
+    );
     assert!(vscode[0].detail.contains("--workspace"));
     assert_eq!(OpencodeTarget.id(), Id::Opencode);
     assert_eq!(VscodeTarget.id(), Id::Vscode);

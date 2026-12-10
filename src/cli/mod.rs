@@ -28,6 +28,7 @@ mod plugin_embed;
 mod plugin_register;
 mod policy;
 mod policy_backups;
+mod refresh;
 #[cfg(test)]
 mod tests;
 mod vscode;

@@ -1,6 +1,6 @@
 {
   "name": "a2a-pane",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": { "name": "codetypera2a" },
   "description": "Live A2A pane for Claude Code: dispatcher state, tasks in flight, who talks to whom, the latest messages and the questions waiting for you.",
   "types": "./types/index.d.ts",

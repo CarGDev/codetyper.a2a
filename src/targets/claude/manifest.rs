@@ -105,6 +105,8 @@ pub struct Synced {
     pub current: usize,
     /// Edited by the user (or unknown) and different from the new content: left alone.
     pub kept: Vec<String>,
+    /// `path (backup: name)` of every differing file that was overwritten.
+    pub replaced: Vec<String>,
 }
 
 impl Synced {
@@ -112,11 +114,12 @@ impl Synced {
         self.written += other.written;
         self.current += other.current;
         self.kept.extend(other.kept);
+        self.replaced.extend(other.replaced);
     }
 }
 
 /// Write `contents` to `root/rel` when the file is missing, already equal, still as we wrote it, or
-/// `force`d; otherwise keep it.
+/// `force`d; otherwise keep it. A differing file is copied to `<file>.bak-<UTC>` before it is overwritten.
 pub(super) fn sync_file(
     root: &Path,
     rel: &str,
@@ -149,9 +152,10 @@ pub(super) fn sync_file(
         out.kept.push(rel.to_string());
         return Ok(out);
     }
-    if legacy {
-        std::fs::copy(&target, target.with_extension("md.bak-a2a"))
-            .map_err(|e| format!("{rel}: backup failed: {e}"))?;
+    if existing.is_some() {
+        let backup = crate::targets::atomic::backup(&target)?;
+        let name = backup.file_name().unwrap_or_default().to_string_lossy();
+        out.replaced.push(format!("{rel} (backup: {name})"));
     }
     install(&target, contents, true)?;
     manifest.files.insert(rel.to_string(), new);
@@ -180,6 +184,24 @@ pub(crate) fn current_agent_file(name: &str) -> Option<String> {
     convert::agent(name, template, tier).ok()
 }
 
+/// The agent file to install when it is not simply `release`: the installed file's model stays. The deep list is a
+/// saved choice and wins, and an `opus` we wrote for an agent that has since left that list goes back to the release.
+pub(crate) fn keeping_model(
+    root: &Path,
+    name: &str,
+    release: &str,
+    manifest: &Manifest,
+    deep: &crate::models::DeepList,
+) -> Option<String> {
+    let rel = format!("agents/{name}.md");
+    let installed = std::fs::read_to_string(root.join(&rel)).ok()?;
+    let ours = manifest.recorded(&rel) == Some(hash(installed.as_bytes()).as_str());
+    if deep.contains(name) || (ours && installed.contains("\nmodel: opus\n")) {
+        return None;
+    }
+    Some(crate::models::keep_model(release, &installed)).filter(|text| text != release)
+}
+
 /// Convert and write every embedded agent and command.
 pub(super) fn install_markdown(
     root: &Path,
@@ -188,6 +210,7 @@ pub(super) fn install_markdown(
 ) -> Result<Synced, String> {
     let mut items: Vec<(String, Vec<u8>)> = Vec::new();
     let deep = crate::models::deep_effective();
+    let mut releases = Vec::new();
     for file in AGENTS.files() {
         let name = file
             .path()
@@ -197,16 +220,16 @@ pub(super) fn install_markdown(
         let text = file
             .contents_utf8()
             .ok_or_else(|| format!("{name}: not UTF-8"))?;
-        items.push((
-            format!("agents/{name}.md"),
-            convert::agent(
-                name,
-                text,
-                crate::models::effective_tier(name, &deep).map(crate::models::claude_alias),
-            )
-            .map_err(|e| format!("{name}: {e}"))?
-            .into_bytes(),
-        ));
+        let tier = crate::models::effective_tier(name, &deep).map(crate::models::claude_alias);
+        let release = convert::agent(name, text, tier).map_err(|e| format!("{name}: {e}"))?;
+        let rel = format!("agents/{name}.md");
+        match keeping_model(root, name, &release, manifest, &deep) {
+            Some(kept) => {
+                releases.push((rel.clone(), hash(release.as_bytes())));
+                items.push((rel, kept.into_bytes()));
+            }
+            None => items.push((rel, release.into_bytes())),
+        }
     }
     for file in COMMANDS.files() {
         let name = file
@@ -224,5 +247,10 @@ pub(super) fn install_markdown(
                 .into_bytes(),
         ));
     }
-    sync_all(root, items, manifest, force)
+    let synced = sync_all(root, items, manifest, force)?;
+    // recorded as the release, so a chosen model reads as the user's edit and is kept on the next run too
+    for (rel, release) in releases {
+        manifest.record(&rel, release);
+    }
+    Ok(synced)
 }

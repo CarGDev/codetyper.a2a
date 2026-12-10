@@ -143,7 +143,8 @@ codetypera2a models --show          # print the table, change nothing
 ```
 
 Every agent template ships with a recommended model for its role (cheap, balanced or deep tier), so the agents
-work out of the box. Your choices are saved in `opencode.jsonc` and survive `init --force`.
+work out of the box. Your choices are saved in `opencode.jsonc` and survive `init`
+(shipped files you edited are replaced after a `<file>.bak-<UTC>` backup).
 
 No agent runs on the strongest (deep) model unless you opt it in with `codetypera2a models deep add <agent>` or
 `A2A_DEEP_AGENTS`. When no priced model is installed, the agent file gets no `model:` line and opencode uses its

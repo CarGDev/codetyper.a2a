@@ -14,6 +14,8 @@ export interface Task {
   directory: string | null;
   question: Question | null;
   hop_capped: boolean;
+  /** Last lines of the running headless turn (absent for opencode runs, which write no log). */
+  log?: string[];
 }
 
 export interface Snapshot {

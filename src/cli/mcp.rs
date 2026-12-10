@@ -184,9 +184,7 @@ pub(super) fn register_mcp(root: &Path, exe: &Path, force: bool) -> Result<Strin
     let unchanged = cfg == before;
     if !unchanged {
         if path.exists() {
-            let bak = root.join("opencode.jsonc.bak-a2a");
-            std::fs::copy(&path, &bak)
-                .map_err(|e| format!("cannot back up {}: {e}", path.display()))?;
+            crate::targets::atomic::backup(&path)?;
         }
         let out = serde_json::to_string_pretty(&cfg).map_err(|e| e.to_string())?;
         std::fs::write(&path, out + "\n")
@@ -239,8 +237,12 @@ pub(super) fn merge_registration(
             }
         }
     } else {
+        notes.push(match servers.get("a2a") {
+            Some(old) if *old == entry => "mcp server a2a up to date".to_string(),
+            Some(_) => format!("mcp server a2a replaced in {}", path.display()),
+            None => format!("mcp server a2a registered in {}", path.display()),
+        });
         servers.insert("a2a".into(), entry);
-        notes.push(format!("mcp server a2a registered in {}", path.display()));
     }
     let mut added = Vec::new();
     let mut missing_bins = Vec::new();

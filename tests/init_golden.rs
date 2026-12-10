@@ -140,7 +140,7 @@ fn opencode_registration_for_an_empty_config() {
 }
 
 #[test]
-fn opencode_registration_keeps_another_server_and_a_user_edited_a2a_entry() {
+fn opencode_registration_keeps_another_server_and_replaces_the_a2a_entry() {
     let rig = Rig::new("oc-other");
     std::fs::create_dir_all(rig.root.join("oc")).unwrap();
     let mine = json!({ "type": "local", "command": ["/usr/bin/true", "hub"], "codemode": true, "custom": 1 });
@@ -150,7 +150,7 @@ fn opencode_registration_keeps_another_server_and_a_user_edited_a2a_entry() {
     let want = json!({
         "mcp": { "servers": ordered(json!({
             "mine": { "type": "local", "command": ["/bin/true"] },
-            "a2a": { "type": "local", "command": ["/usr/bin/true", "hub"], "codemode": true, "custom": 1 }
+            "a2a": { "type": "local", "command": [BIN, "hub"], "codemode": false }
         }), oc_companions()) },
         "default_agent": "orchestrator"
     });
@@ -158,13 +158,13 @@ fn opencode_registration_keeps_another_server_and_a_user_edited_a2a_entry() {
 }
 
 #[test]
-fn opencode_registration_repairs_a_dead_a2a_path_and_keeps_its_other_keys() {
+fn opencode_registration_replaces_an_a2a_entry_with_a_dead_path() {
     let rig = Rig::new("oc-dead");
     std::fs::create_dir_all(rig.root.join("oc")).unwrap();
     let dead = json!({ "mcp": { "servers": { "a2a": { "type": "local", "command": ["/nonexistent/x", "hub"], "custom": 2 } } } });
     std::fs::write(rig.root.join("oc/opencode.jsonc"), dead.to_string()).unwrap();
     rig.init("--opencode");
-    let a2a = json!({ "type": "local", "command": [BIN, "hub"], "custom": 2 });
+    let a2a = json!({ "type": "local", "command": [BIN, "hub"], "codemode": false });
     let want = json!({ "mcp": { "servers": ordered(json!({ "a2a": a2a }), oc_companions()) }, "default_agent": "orchestrator" });
     assert_eq!(rig.written("oc/opencode.jsonc"), pretty(&want));
 }
@@ -191,7 +191,7 @@ fn claude_registration_for_an_empty_config() {
 }
 
 #[test]
-fn claude_registration_keeps_another_server_and_a_user_edited_a2a_command() {
+fn claude_registration_keeps_another_server_and_replaces_the_a2a_command() {
     let rig = Rig::new("cl-other");
     std::fs::create_dir_all(rig.root.join("cl")).unwrap();
     let seed = json!({ "theme": "dark", "mcpServers": {
@@ -199,7 +199,7 @@ fn claude_registration_keeps_another_server_and_a_user_edited_a2a_command() {
         "a2a": { "type": "stdio", "command": "/usr/bin/true", "args": ["hub", "--x"], "env": {} } } });
     std::fs::write(rig.root.join("cl/.claude.json"), seed.to_string()).unwrap();
     rig.init("--claude");
-    let a2a = json!({ "type": "stdio", "command": "/usr/bin/true", "args": ["hub", "--x"], "env": { "A2A_RUNTIME": "claude" } });
+    let a2a = cl_a2a();
     let servers = ordered(
         json!({ "mine": { "type": "stdio", "command": "/bin/true", "args": [], "env": {} }, "a2a": a2a }),
         cl_companions(),

@@ -69,16 +69,17 @@ Without a terminal, or with `--yes`, it sets up the tools it detects (opencode w
 | `--no-default-agent` | Do not make the orchestrator the default agent (section 8) |
 | `--no-models` | Skip the model check and the model-choice screen |
 | `--md-only` | Refresh only the agent, command and protocol markdown (same as the `update` command) |
-| `--force` | Replace files you edited too (a backup is kept where noted below) |
+| `--force` | Also replace `a2a/model-policy.json` (everything else shipped is replaced by plain `init` too) |
 
 **opencode** writes to `~/.config/opencode`: `agents/`, `commands/`, the plugin under `plugins/`, `a2a/PROTOCOL.md`,
-`a2a/model-policy.json`, `a2a/codetypera2a.path`, and the MCP entries in `opencode.jsonc`. Existing files are skipped
-unless `--force`; existing MCP entries are never overwritten (a dead `a2a` binary path is repaired and the old file
-is kept as `opencode.jsonc.bak-a2a`).
+`a2a/model-policy.json`, `a2a/codetypera2a.path`, and the MCP entries in `opencode.jsonc`. Every shipped file that
+differs and the `a2a` MCP entry are brought to this release after a `<file>.bak-<UTC>` copy; `model-policy.json` only
+with `--force`. Chosen models stay (saved in `opencode.jsonc`, else the agent file's own `model:` line); other MCP
+entries and files that are not shipped are never touched.
 
 **Claude Code** writes to `~/.claude`: converted `agents/`, `commands/`, a lean `CLAUDE.md`, the `rdd-review` skill,
 `settings.json` (status line and four hooks, only when absent; backup `settings.json.bak-a2a`) and the MCP servers in
-`~/.claude.json` (backup `~/.claude.json.bak-a2a`). `init` remembers what it wrote in `.a2a-manifest.json`.
+`~/.claude.json` (backup `~/.claude.json.bak-<UTC>`). `init` remembers what it wrote in `.a2a-manifest.json`.
 
 `init` itself has no dry run (it writes as soon as you run it); `uninstall` and `reinstall` do (section 11). To see what
 `init` would change first, run `codetypera2a init --diff` with the same target flags: it prints, per file, create / update /
@@ -126,10 +127,10 @@ one tool and give the same result as picking only that tool on the screen; `--al
 | For Claude Code it installs               | Where                                                                 |
 | ----------------------------------------- | --------------------------------------------------------------------- |
 | the agents, converted (`agents/`)         | `~/.claude/agents/<name>.md` (model tier, tool list and color translated; `mode`, `steps` and `permission` have no Claude Code equivalent and are dropped) |
-| a lean `CLAUDE.md` (about 3 kB: authorization, blocking choices, A2A coordination and reports, RDD pointer, Engram, safety, language) | `~/.claude/CLAUDE.md`. Written only when missing or still exactly what `init` wrote; a file of yours (or one you edited, or managed by gentle-ai) is kept, and `--force` replaces it after a backup `CLAUDE.md.bak-<UTC timestamp>`; a symlink is never replaced. `uninstall` removes it only when unchanged |
-| the `rdd-review` skill (about 3 kB, loaded on demand when a gentle-ai review is due; also installed for opencode under `~/.config/opencode/skills/rdd-review/`) | `~/.claude/skills/rdd-review/SKILL.md`, with the same keep-and-backup rules as `CLAUDE.md`; opencode keeps a different file and `init --opencode --force` replaces it after a backup. `uninstall` removes only unchanged copies (and the folder when empty); skills of yours are never touched |
+| a lean `CLAUDE.md` (about 3 kB: authorization, blocking choices, A2A coordination and reports, RDD pointer, Engram, safety, language) | `~/.claude/CLAUDE.md`. A differing file (yours, edited or managed by gentle-ai) is replaced after a backup `CLAUDE.md.bak-<UTC timestamp>`; a symlink is never replaced. `uninstall` removes it only when unchanged |
+| the `rdd-review` skill (about 3 kB, loaded on demand when a gentle-ai review is due; also installed for opencode under `~/.config/opencode/skills/rdd-review/`) | `~/.claude/skills/rdd-review/SKILL.md`, with the same backup rules as `CLAUDE.md`, in opencode too. `uninstall` removes only unchanged copies (and the folder when empty); skills of yours are never touched |
 | slash commands, converted (`commands/`)   | `~/.claude/commands/` (`/plan-new`, `/plan-continue`, `/plan-status`, `/a2a-answer`, `/a2a-continue`, `/a2a-cancel`; opencode's `agent:` becomes "delegate to that subagent") |
-| MCP servers `a2a`, `codegraph`, `context7`, `engram`, `playwright` | `~/.claude.json` (`mcpServers`, the user scope `claude mcp add --scope user` writes; backup `~/.claude.json.bak-a2a`; existing entries are never overwritten, except that a dead `a2a` binary path is repaired) |
+| MCP servers `a2a`, `codegraph`, `context7`, `engram`, `playwright` | `~/.claude.json` (`mcpServers`, the user scope `claude mcp add --scope user` writes; backup `~/.claude.json.bak-<UTC>`; `a2a` is replaced by this release's entry, other existing entries are never overwritten) |
 | a footer status line and four hooks (`SubagentStart`, `SubagentStop`, `UserPromptSubmit`, `SessionStart`) | `~/.claude/settings.json` (`statusLine`, `hooks`; backup `settings.json.bak-a2a`; only added when absent, your own status line and hooks are kept) |
 
 The footer reads like `a2a ● · 2 tasks: orchestrator>coder, coder>tester · 1 subagent: Explore`: whether the
@@ -141,11 +142,9 @@ the `statusLine` key and the four `oc statusline` hooks from `settings.json`; `i
 unless you already have a status line of your own. A hook or status line of ours whose binary path is gone (the
 binary moved) is repaired on the next run; yours are never touched.
 
-**Re-running is safe and also an upgrade.** `init` remembers what it wrote in `<claude dir>/.a2a-manifest.json`. On a
-rerun a file that is missing is written, a file you did not edit is replaced when this release changed it, and a file
-you edited is kept and named in one line (`--force` replaces those too). Files from an install made before the manifest
-existed are replaced once, and the old copy is kept next to them as `<file>.bak-a2a`.
-An up-to-date install writes 0 files.
+**Re-running is safe and also an upgrade.** A missing file is written and a differing shipped one is copied to
+`<file>.bak-<UTC>`, replaced and named in the output; an agent's model line is kept (the `models deep` list wins).
+An up-to-date install writes 0 files. `<claude dir>/.a2a-manifest.json` records what `init` wrote.
 
 It is the same source files as for opencode, so there is nothing extra to maintain. `--claude-dir <path>`
 or `$CLAUDE_CONFIG_DIR` target another config dir (its MCP file is then `<dir>/.claude.json`, which
@@ -169,13 +168,14 @@ integration, see [REFERENCE.md](REFERENCE.md#headless-claude-turns).
 `init --claude` also writes a Claude Code "mod" (a plugin of function hooks, `plugins/claude-a2a/` in this repo,
 plugin name `a2a-pane`) into a local marketplace folder, `~/.claude/a2a-marketplace/` (or `<dir>/a2a-marketplace/`
 for `--claude-dir` / `$CLAUDE_CONFIG_DIR`). Once enabled it polls `oc status --json` and `oc messages --json` every
-4 seconds and shows:
+second and shows:
 
 - the dispatcher dot, then one row per task (`? 1a2b3c4d orchestrator -> code-reviewer input-required`, coloured by
-  state) with the last three messages of that task under it;
+  state) with the last three messages of that task under it, then a live log tail of its running headless Claude turn
+  (as many lines as fit, at least 10; tokens redacted; opencode runs write no log);
 - for every task that waits for you, a highlighted "Waiting for you" block with the question, one button per numbered
   option (press it to run `oc answer <task> <option>`), and an input to type your own answer;
-- `/a2a` opens or closes the pane.
+- `/a2a` opens or closes the pane; `/a2a compact` hides the log lines and `/a2a verbose` (the default) shows them.
 
 The pane docks beside the chat from about 110 to 144 columns; below that, or while it is closed, a one-line band
 above the prompt (`a2a ● 2 open · 1 waiting: 1a2b3c4d code-reviewer: Which branch?`) takes its place, and the footer
@@ -364,10 +364,9 @@ trust the `a2a` server the first time, and the minimum VS Code version. `init --
 ## 11. Upgrade and uninstall
 
 - **Upgrade:** update the binary (`brew upgrade codetypera2a`, or `cargo install --path . --force`), then run
-  `codetypera2a update` (or `init --md-only`). `init` is idempotent: it writes what is missing, replaces a file you did
-  not edit when the release changed it (Claude Code, through the manifest) and keeps files you edited. An
-  up-to-date install writes 0 files. An older `a2a/model-policy.json` is kept as it is: run
-  `codetypera2a init --policy-migrate` (a dry run, it also says whether that file is the one the hub reads) to see what
+  `codetypera2a update` (or `init --md-only`). `init` is idempotent: shipped files that differ are backed up and
+  replaced, chosen models are kept, and an up-to-date install writes 0 files.
+  An older `a2a/model-policy.json` is kept as it is: run `codetypera2a init --policy-migrate` (a dry run, it also says whether that file is the one the hub reads) to see what
   the release has that yours lacks; `--yes` backs the file up and adds only keys the guard does not read. Model entries
   (`allow`, `agentDefaults`, `reviewBy`) and restrictions (`denyPatterns`, `blocked`, `readOnlyAgents`) are listed and added
   only with `--accept-new-models` / `--accept-new-restrictions`; an entry you deleted is never re-added by itself, and a

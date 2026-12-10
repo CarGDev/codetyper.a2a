@@ -398,6 +398,9 @@ pub fn claude_runs_dir() -> PathBuf {
     env_path("A2A_CLAUDE_RUNS_DIR").unwrap_or_else(|| runtime_home().join("claude-runs"))
 }
 
+/// Extension of the file naming the task a headless run works on (`<session>.task`).
+pub const RUN_TASK_EXT: &str = "task";
+
 /// Create a runtime directory without ever adding group/world permissions.
 pub fn ensure_private_dir(path: &std::path::Path) -> std::io::Result<()> {
     std::fs::create_dir_all(path)?;

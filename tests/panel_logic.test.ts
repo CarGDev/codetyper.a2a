@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { bar, barParts, progressLabel, changes, cost, frontmatterColor, hashColor, statusLine, tokens } from "../plugins/a2a/src/panel-logic";
+import { bar, logRows, barParts, progressLabel, changes, cost, frontmatterColor, hashColor, statusLine, tokens } from "../plugins/a2a/src/panel-logic";
 import { EMPTY } from "../plugins/a2a/src/constants/panel";
 import { type Snapshot, type Task } from "../plugins/a2a/src/interfaces/panel.interface";
 
@@ -15,6 +15,11 @@ test("progress bar", () => {
   expect(bar(9, 5)).toBe("████████████");
   expect(barParts(3, 12)).toEqual(["███", "─────────"]);
   expect(progressLabel(6, 12)).toBe("6.0 / 12");
+});
+
+test("running tasks share the rows, never under ten each", () => {
+  expect(logRows(60, 2)).toBe(26);
+  expect(logRows(20, 4)).toBe(10);
 });
 
 test("number formatting", () => {

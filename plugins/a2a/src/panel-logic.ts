@@ -23,6 +23,17 @@ export const barParts = (
 export const bar = (done: number, total: number, width = 12): string =>
   barParts(done, total, width).join("");
 
+/** The fewest log lines a running task shows, however small the terminal. */
+export const MIN_LOG_ROWS = 10;
+const CHROME_ROWS = 4;
+
+/** Log lines per running task: the terminal rows shared between them, never under the minimum. */
+export const logRows = (rows: number, running: number): number =>
+  Math.max(
+    MIN_LOG_ROWS,
+    Math.floor(rows / Math.max(1, running)) - CHROME_ROWS,
+  );
+
 /** `6.0 / 12` */
 export const progressLabel = (done: number, total: number): string =>
   `${done.toFixed(1)} / ${total}`;

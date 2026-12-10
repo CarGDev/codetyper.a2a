@@ -392,6 +392,7 @@ impl Backend for ClaudeBackend {
             self.usage_db.clone(),
             claude_task_session::task_for_turn(opts.task_id.as_deref(), text, &agent),
         );
+        claude_meta::note_task(&runs, &session, task_id.as_deref());
         std::thread::spawn(move || {
             let Ok(out) = child.wait_with_output() else {
                 let _ = std::fs::remove_file(&pid_file);

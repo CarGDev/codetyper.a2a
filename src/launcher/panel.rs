@@ -1,4 +1,5 @@
 //! Data for the opencode panel plugin (`plugins/a2a/panels.tsx`): `oc status --json` and `oc answer`.
+use super::{question, run_log};
 use crate::hub::db::{self, TaskRow};
 use crate::{paths, sys};
 use serde_json::{Map, Value, json};
@@ -30,7 +31,8 @@ pub fn parse_options(text: &str) -> Vec<String> {
 
 fn task_json(d: &rusqlite::Connection, t: &TaskRow, max_hops: i64) -> Value {
     let question = (t.state == "input-required" || t.state == "auth-required").then(|| {
-        let text = message_text(t.status_message.as_deref().unwrap_or(""));
+        let message = message_text(t.status_message.as_deref().unwrap_or(""));
+        let text = question::question_text(&message, &t.artifacts);
         json!({ "text": text, "options": parse_options(&text) })
     });
     json!({
@@ -75,12 +77,20 @@ pub fn status_json(args: &[String]) -> Result<Value, String> {
         )
         .unwrap_or((0, 0, 0.0));
     let done = tasks.iter().filter(|t| t.state == "completed").count();
+    let runs = run_log::live_runs(&paths::claude_runs_dir());
+    let with_log = |t: &TaskRow| {
+        let mut out = task_json(&d, t, max_hops);
+        if let Some(log) = runs.get(&t.id) {
+            out["log"] = json!(run_log::lines_of(log));
+        }
+        out
+    };
     Ok(json!({
         "dispatcher": sys::dispatcher_pid(&paths::runtime_paths(&paths::resolve_runtime_home(
             &paths::runtime_home(),
             &paths::legacy_home(),
         )).pid).is_some(),
-        "tasks": tasks.iter().map(|t| task_json(&d, t, max_hops)).collect::<Vec<_>>(),
+        "tasks": tasks.iter().map(with_log).collect::<Vec<_>>(),
         "progress": { "done": done, "total": tasks.len() },
         "today": { "tokens_in": tin, "tokens_out": tout, "cost_usd": cost },
         "diagnostics": diagnostics(&d, owner.legacy),

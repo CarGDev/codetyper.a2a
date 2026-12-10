@@ -6,22 +6,27 @@ import {
   clip,
   isWaiting,
   lastOf,
+  logRows,
   parse,
   sorted,
   style,
   summary,
+  viewArg,
 } from "./model";
 
 const PANE = "a2a";
-const POLL_MS = 4000;
+const POLL_MS = 1000;
 const LINES_PER_TASK = 3;
 
 let isPolling = false;
 
 // Change the tag when the snapshot fields change: it declines what an earlier version stored.
 const snapshot = atom({ plugin: "a2a-pane", key: "snapshot" } as const, EMPTY, {
-  shape: "snapshot-1",
+  shape: "snapshot-2",
 });
+
+// Verbose (live log lines) is the default.
+const compact = atom({ plugin: "a2a-pane", key: "compact" } as const, false);
 
 type Dollar = EngineInterface;
 
@@ -73,7 +78,9 @@ export const register: Register = (on, options) => {
   on("session.start", async ($, e, next) => {
     await $.command.register({
       name: "a2a",
-      description: "Show or hide the A2A pane (tasks, messages, questions)",
+      description:
+        "Show or hide the A2A pane (tasks, live logs, questions); compact or verbose",
+      argumentHint: "[compact|verbose]",
     });
     $.clock.every(POLL_MS, () => poll($, exe));
     void poll($, exe);
@@ -81,7 +88,15 @@ export const register: Register = (on, options) => {
     return next(e);
   });
 
-  on("command.run", { command: "a2a" }, async ($) => {
+  on("command.run", { command: "a2a" }, async ($, e) => {
+    const view = viewArg(e.args ?? "");
+    if (view === null) return { text: "Usage: /a2a [compact|verbose]" };
+    if (view !== "toggle") {
+      await update($, compact, () => view === "compact");
+      await $.ui.open({ id: PANE, title: "A2A" });
+
+      return { text: `A2A pane is ${view}.` };
+    }
     const isOpen = (await $.ui.panes()).some((p) => p.id === PANE);
     if (isOpen) {
       await $.ui.close({ id: PANE });
@@ -104,7 +119,10 @@ export const register: Register = (on, options) => {
     const Input = "Input" in table ? table.Input : null;
     const s = await read($, snapshot);
     const width = Math.max(20, e.props.bodyColumns);
-    const room = Math.max(1, (e.viewport?.rows ?? 24) - 4);
+    const rows = e.viewport?.rows ?? 24;
+    const room = Math.max(1, rows - 4);
+    const running = s.tasks.filter((t) => t.log?.length).length;
+    const perTask = (await read($, compact)) ? 0 : logRows(rows, running);
 
     return (
       <Box flexDirection="column">
@@ -133,6 +151,12 @@ export const register: Register = (on, options) => {
                     {clip(`${m.from}: ${m.text}`, width - 2)}
                   </Text>
                 ))}
+                {(perTask ? (t.log ?? []).slice(-perTask) : []).map((line) => (
+                  <Text dimColor>
+                    {"  │ "}
+                    {clip(line, width - 4)}
+                  </Text>
+                ))}
                 {isWaiting(t) && t.question && (
                   <Box
                     flexDirection="column"
@@ -143,7 +167,9 @@ export const register: Register = (on, options) => {
                     <Text bold color="error">
                       Waiting for you
                     </Text>
-                    <Text>{clip(t.question.text, width * 3)}</Text>
+                    {t.question.text.split("\n").map((line) => (
+                      <Text wrap="wrap">{line}</Text>
+                    ))}
                     {t.question.options.map((o, i) => (
                       <Button
                         key={`${t.id}-o${i}`}

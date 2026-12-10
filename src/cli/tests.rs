@@ -210,10 +210,11 @@ fn init_installs_agents_and_registers_mcp() {
     }
     assert_eq!(cfg["mcp"]["servers"]["context7"]["type"], "remote");
     assert!(dir.join("opencode.jsonc.bak-a2a").exists());
-    // second run keeps user edits unless forced
+    // a second run and --force both bring an edited file back to the release
     std::fs::write(&f, "mine").unwrap();
     assert_eq!(init(&a), 0);
-    assert_eq!(std::fs::read_to_string(&f).unwrap(), "mine");
+    assert_ne!(std::fs::read_to_string(&f).unwrap(), "mine");
+    std::fs::write(&f, "mine").unwrap();
     let mut forced = a.clone();
     forced.push("--force".into());
     assert_eq!(init(&forced), 0);

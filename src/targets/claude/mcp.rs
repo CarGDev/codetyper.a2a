@@ -67,9 +67,7 @@ pub fn register_mcp(file: &Path, exe: &Path, force: bool) -> Result<String, Stri
         return Ok(notes.join("; "));
     }
     if file.exists() {
-        let mut bak = file.as_os_str().to_owned();
-        bak.push(".bak-a2a");
-        std::fs::copy(file, &bak).map_err(|e| format!("cannot back up {}: {e}", file.display()))?;
+        crate::targets::atomic::backup(file)?;
     }
     let out = serde_json::to_string_pretty(&cfg).map_err(|e| e.to_string())?;
     std::fs::write(file, out + "\n")
@@ -106,9 +104,14 @@ pub(crate) fn merge_servers(
                 notes.push("mcp server a2a runtime marker added".into());
             }
         }
-        _ => {
-            servers.insert("a2a".into(), a2a_server(exe));
-            notes.push(format!("mcp server a2a registered in {}", file.display()));
+        existing => {
+            let release = a2a_server(exe);
+            notes.push(match existing {
+                Some(old) if *old == release => "mcp server a2a up to date".to_string(),
+                Some(_) => format!("mcp server a2a replaced in {}", file.display()),
+                None => format!("mcp server a2a registered in {}", file.display()),
+            });
+            servers.insert("a2a".into(), release);
         }
     }
     let (mut added, mut missing) = (Vec::new(), Vec::new());

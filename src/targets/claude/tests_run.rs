@@ -77,7 +77,12 @@ fn register_adds_servers_keeps_other_keys_and_backs_up() {
         json!({ "type": "stdio", "command": "/x/codetypera2a", "args": ["hub"], "env": { "A2A_RUNTIME": "claude" } })
     );
     assert_eq!(cfg["mcpServers"]["context7"]["type"], "http");
-    assert!(dir.join(".claude.json.bak-a2a").exists());
+    let backed_up = std::fs::read_dir(&dir).unwrap().flatten().any(|e| {
+        e.file_name()
+            .to_string_lossy()
+            .starts_with(".claude.json.bak-")
+    });
+    assert!(backed_up);
     let before = std::fs::read_to_string(&file).unwrap();
     let again = register_mcp(&file, Path::new("/x/codetypera2a"), false).unwrap();
     assert!(
@@ -131,7 +136,7 @@ fn register_creates_the_file_and_repairs_a_dead_path() {
         new.display().to_string()
     );
     let forced = register_mcp(&file, Path::new("/other/codetypera2a"), true).unwrap();
-    assert!(forced.contains("registered in"), "{forced}");
+    assert!(forced.contains("replaced in"), "{forced}");
     assert_eq!(
         read(&file)["mcpServers"]["a2a"]["command"],
         "/other/codetypera2a"

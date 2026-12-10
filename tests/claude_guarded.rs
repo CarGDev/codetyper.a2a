@@ -76,24 +76,6 @@ fn rerun_is_idempotent_and_reports_up_to_date() {
 }
 
 #[test]
-fn edited_file_is_kept_with_a_kept_line() {
-    let sb = Sandbox::new("md-edited", true, false);
-    sb.init("c", &["--claude"]);
-    std::fs::write(claude_md(&sb, "c"), "my edit\n").unwrap();
-    let out = sb.init("c", &["--claude"]);
-    assert!(
-        stdout_of(&out).contains("CLAUDE.md: kept"),
-        "{}",
-        stdout_of(&out)
-    );
-    assert_eq!(
-        std::fs::read_to_string(claude_md(&sb, "c")).unwrap(),
-        "my edit\n"
-    );
-    assert!(backups(&sb, "c").is_empty());
-}
-
-#[test]
 fn force_backs_up_then_replaces() {
     let sb = Sandbox::new("md-force", true, false);
     sb.init("c", &["--claude"]);
@@ -110,37 +92,38 @@ fn force_backs_up_then_replaces() {
 }
 
 #[test]
-fn preexisting_user_file_without_manifest_is_kept() {
+fn plain_init_backs_up_then_replaces_a_preexisting_user_file() {
     let sb = Sandbox::new("md-user", true, false);
     std::fs::create_dir_all(sb.root.join("c/claude")).unwrap();
     std::fs::write(claude_md(&sb, "c"), "my own rules\n").unwrap();
     let out = sb.init("c", &["--claude"]);
     assert!(
-        stdout_of(&out).contains("CLAUDE.md: kept"),
+        stdout_of(&out).contains("CLAUDE.md: replaced (backup: "),
         "{}",
         stdout_of(&out)
     );
     assert_eq!(
         std::fs::read_to_string(claude_md(&sb, "c")).unwrap(),
+        embedded_claude_md()
+    );
+    let found = backups(&sb, "c");
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(
+        std::fs::read_to_string(&found[0]).unwrap(),
         "my own rules\n"
     );
 }
 
 #[test]
-fn gentle_ai_marked_file_is_kept_and_mentions_gentle_ai() {
+fn gentle_ai_marked_file_is_replaced_and_mentions_gentle_ai() {
     let sb = Sandbox::new("md-gentle", true, false);
     std::fs::create_dir_all(sb.root.join("c/claude")).unwrap();
     std::fs::write(claude_md(&sb, "c"), "<!-- gentle-ai:persona -->\nrules\n").unwrap();
     let out = sb.init("c", &["--claude"]);
     assert!(stdout_of(&out).contains("gentle-ai"), "{}", stdout_of(&out));
-    assert!(
-        std::fs::read_to_string(claude_md(&sb, "c"))
-            .unwrap()
-            .contains("gentle-ai:persona")
-    );
+    assert_eq!(backups(&sb, "c").len(), 1);
 }
 
-#[cfg(unix)]
 #[test]
 fn symlink_claude_md_is_kept_even_with_force() {
     let sb = Sandbox::new("md-link", true, false);
@@ -227,27 +210,12 @@ fn claude_fresh_install_writes_skill() {
 }
 
 #[test]
-fn edited_skill_is_kept() {
-    let sb = Sandbox::new("skill-edited", true, false);
-    sb.init("c", &["--claude"]);
-    let installed = sb.root.join("c/claude").join(SKILL);
-    std::fs::write(&installed, "my skill\n").unwrap();
-    let out = sb.init("c", &["--claude"]);
-    assert!(
-        stdout_of(&out).contains("SKILL.md: kept"),
-        "{}",
-        stdout_of(&out)
-    );
-    assert_eq!(std::fs::read_to_string(installed).unwrap(), "my skill\n");
-}
-
-#[test]
-fn force_backs_up_and_replaces_skill() {
+fn an_edited_skill_is_backed_up_and_replaced() {
     let sb = Sandbox::new("skill-force", true, false);
     sb.init("c", &["--claude"]);
     let installed = sb.root.join("c/claude").join(SKILL);
     std::fs::write(&installed, "my skill\n").unwrap();
-    let out = sb.init("c", &["--claude", "--force"]);
+    let out = sb.init("c", &["--claude"]);
     assert!(out.status.success());
     assert_eq!(
         std::fs::read_to_string(&installed).unwrap(),
@@ -298,20 +266,13 @@ fn opencode_install_writes_skill_when_supported() {
 }
 
 #[test]
-fn opencode_existing_different_skill_is_kept_and_force_backs_up() {
+fn opencode_existing_different_skill_is_backed_up_and_replaced() {
     let sb = Sandbox::new("skill-oc-keep", false, true);
     sb.init("c", &["--opencode"]);
     let installed = sb.root.join("c/opencode").join(SKILL);
     std::fs::write(&installed, "my skill\n").unwrap();
-    let kept = sb.init("c", &["--opencode"]);
-    assert!(
-        stdout_of(&kept).contains("SKILL.md: kept"),
-        "{}",
-        stdout_of(&kept)
-    );
-    assert_eq!(std::fs::read_to_string(&installed).unwrap(), "my skill\n");
-    let forced = sb.init("c", &["--opencode", "--force"]);
-    assert!(forced.status.success());
+    let again = sb.init("c", &["--opencode"]);
+    assert!(again.status.success());
     assert_eq!(
         std::fs::read_to_string(&installed).unwrap(),
         embedded_skill()

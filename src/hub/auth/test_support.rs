@@ -62,5 +62,9 @@ pub(crate) fn gate_for(minted: &Minted, revoked: &str, now: i64) -> Result<Gate,
 /// Just the credential text for `payload` signed with `signing` (for keys a test generated itself).
 pub(crate) fn sign_payload_with(signing: &SigningKey, payload: &str) -> String {
     let sig = signing.sign(payload.as_bytes());
-    format!("{PREFIX}.{}.{}", hex(payload.as_bytes()), hex(&sig.to_bytes()))
+    format!(
+        "{PREFIX}.{}.{}",
+        hex(payload.as_bytes()),
+        hex(&sig.to_bytes())
+    )
 }

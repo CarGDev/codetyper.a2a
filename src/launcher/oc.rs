@@ -61,7 +61,8 @@ COMMANDS:
   oc shutdown           cancel open tasks, stop running turns and the dispatcher (automatic when
                         the last opencode started with `oc` exits and no Claude work is live;
                         --force ignores other opencodes and Claude work)
-  oc status --json      the same as JSON (tasks, questions, progress, today's cost, diagnostics, pending results); --dir <folder>
+  oc status --json      the same as JSON (tasks, questions, progress, today's cost, diagnostics, pending results,
+                        running log lines); --dir <folder>
   oc messages --json    the latest task messages, newest first; --since <iso>, --limit N (default 50)
   oc answer <task> <text>
                         reply to a task that waits for you (input-required)

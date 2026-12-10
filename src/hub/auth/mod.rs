@@ -20,22 +20,22 @@ mod keys;
 #[cfg(test)]
 mod lifecycle_tests;
 mod revocation;
-mod trusted_file;
-#[cfg(test)]
-pub(crate) mod test_support;
 #[cfg(test)]
 mod scope_tests;
 #[cfg(test)]
+pub(crate) mod test_support;
+#[cfg(test)]
 mod tests;
+mod trusted_file;
 #[cfg(test)]
 mod trusted_tests;
 
 pub use claims::AuthenticatedCaller;
 pub use gate::Gate;
 pub use keys::TrustedKeys;
-pub(crate) use trusted_file::read_trusted_keys;
 #[cfg(test)]
 pub use keys::{Registry, authenticate_connection};
+pub(crate) use trusted_file::read_trusted_keys;
 
 pub const ISSUER: &str = "codetypera2a-runtime";
 pub const AUDIENCE: &str = "codetyper-hub";

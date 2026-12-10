@@ -28,7 +28,7 @@ needs to know how another one is built. The protocol agents follow is in [`a2a/P
 | `oc stats`             | coloured per-agent table, most tokens first, with a share bar: tasks, average duration (`3m 46s`), tokens in/out (`1.3M/13.1k`) and cost (opencode's figure, or an estimate from the price table when it reports 0); unknown values stay blank |
 | `oc stats --model`     | the same table per model, one titled table per tool (`opencode`, `claude code`), each with its own total (read from the `events.model` / `events.source` columns of the hub database, schema v6): tokens in/out, share bar, cost, turns, tasks and agents that used it; opencode events without a recorded model are grouped as `unknown`. It first reads new Claude Code transcripts (`$CLAUDE_CONFIG_DIR` or `~/.claude`, `projects/**/*.jsonl`) into the hub, once per message id, so reruns add nothing; the `claude code` table shows `in` (non-cached input), `out` and `cache r/w` apart, with `sessions` instead of `tasks` (schema v6), and its cost is an estimate that prices cache reads at 0.1x and cache writes at 1.25x (5 minutes) / 2x (1 hour) of the input price, blank for models the price table does not list. Transcripts omit some calls Claude Code bills (side queries), so totals can sit below `/usage`. A transcript that cannot be read only prints a warning |
 | `oc stats --ingest`    | only the transcript step above: prints how many new `claude code` usage rows were added |
-| `oc status --json`     | the same state as JSON (tasks, questions, progress, today's cost, `pending`); `--dir <folder>` |
+| `oc status --json`     | the same state as JSON (tasks, whole questions, the last 50 `log` lines of each running headless Claude turn, progress, today's cost, `pending`); `--dir <folder>` |
 | `oc messages --json`   | recent task messages as JSON, newest first (`--since <iso>`, `--limit N`); what the Claude Code pane reads |
 | `oc follow <log>`      | render a Claude agent's live turn log (what its tmux window runs) |
 | `oc answer <task> <text>` | reply to a task that waits for you (`input-required`)           |
@@ -70,7 +70,9 @@ The plugin adds a few things to the opencode TUI (they come from `plugins/a2a/pa
 show up, the tabs still work):
 
 - **Sidebar:** a progress bar (`██████──────  6.0 / 12`) and one row per task with a state symbol, the
-  agent in its own colour (the `color:` of its agent file) and a `⚠ hop cap` marker.
+  agent in its own colour (the `color:` of its agent file) and a `⚠ hop cap` marker. Under it, a live log tail of each
+  running headless Claude turn (at least 10 lines; opencode runs write no log) and, for a task that waits for you, its
+  whole question with every option.
 - **Footer:** `a2a ● N open · ~$cost · tokens today`.
 - **Banner** above the prompt when a task waits for you or a context hit the hop cap.
 - **Notifications:** a toast and, with the window in the background, a system notification and sound when
@@ -295,7 +297,7 @@ snippet to add is printed instead. The dispatcher passes the agent's model when 
 so the agents work out of the box on GitHub Copilot. The screen shows each agent's real current model
 (your `opencode.jsonc` override wins over the file's), marks one your opencode does not have in red, and
 `init` prints which template models are missing on your machine. A choice you save overrides the file
-and survives `init --force`.
+and survives `init`.
 
 **The table** (GitHub Copilot, token prices from the GitHub docs, USD per 1M tokens in/out, 2026-10;
 for models you lack, the screen recommends the next best one you have, GitHub Copilot preferred):

@@ -1,6 +1,13 @@
 import { expect, test } from "claude-code/testing";
 
-import { clip, parse, sorted, summary } from "./hooks/model";
+import {
+  clip,
+  logRows,
+  parse,
+  sorted,
+  summary,
+  viewArg,
+} from "./hooks/model";
 
 const task = (short: string, state: string) => ({
   id: short,
@@ -49,4 +56,17 @@ test("clip keeps the first line and an unreadable output keeps the last good dat
   const next = parse("not json", "{}", last);
   expect(next.tasks).toEqual(last.tasks);
   expect(next.error).toMatch(/not readable/);
+});
+
+test("running tasks share the rows, never under ten each, and /a2a takes two views", () => {
+  expect(logRows(60, 1)).toBe(56);
+  expect(logRows(60, 2)).toBe(26);
+  expect(logRows(20, 4)).toBe(10);
+  expect(logRows(60, 0)).toBe(56);
+  expect([viewArg(""), viewArg(" compact "), viewArg("verbose")]).toEqual([
+    "toggle",
+    "compact",
+    "verbose",
+  ]);
+  expect(viewArg("__proto__")).toBeNull();
 });

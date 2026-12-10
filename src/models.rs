@@ -6,12 +6,14 @@
 //! deep (the strongest model) is only for agents the user opts in with `models deep`.
 mod config;
 mod deep;
+mod keep;
 mod tiers;
 mod tui;
 
 use config::repair_unavailable;
 pub use config::{current_models, load_config, sync_agent_files, with_saved_model};
 pub use deep::{DeepList, effective as deep_effective};
+pub use keep::keep_model;
 pub use tiers::{claude_alias, effective_tier, price};
 
 use crate::{opencode, paths};
