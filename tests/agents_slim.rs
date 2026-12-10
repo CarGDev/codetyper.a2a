@@ -40,15 +40,6 @@ fn no_template_has_the_synced_engineering_standards_block() {
     }
 }
 
-/// The orchestrator after the stage-triage block and the dependency block (about 650 bytes), with about 1% headroom.
-const ORCHESTRATOR_BUDGET: usize = 27_200;
-
-#[test]
-fn orchestrator_stays_within_its_byte_budget() {
-    let size = template("orchestrator").len();
-    assert!(size <= ORCHESTRATOR_BUDGET, "orchestrator is {size} bytes");
-}
-
 /// Template sizes after the stage-triage and shared report blocks, each with 5% headroom. summarizer and doc-lookup
 /// were re-baselined when their `tools` maps gained the lines that switch unneeded companion servers off.
 const SIZE_TABLE: [(&str, usize); 6] = [

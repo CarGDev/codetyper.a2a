@@ -53,7 +53,7 @@ src/models.rs          `models` screen, per-agent model overrides (also written 
 src/stats_view.rs      `oc stats` and `oc stats --model` tables (sorted, coloured, blank when unknown)
 src/launcher/panel.rs  `oc status --json` and `oc answer`, the data the opencode panels read
 agents/ commands/ plugins/ a2a/   templates and docs that `init` installs (embedded at build time)
-plugins/a2a/           tabs plugin (tui.ts) and panels (panels.tsx, panel-logic.ts)
+plugins/a2a/           tabs plugin (tui.ts) and panels (src/panels.tsx, src/panel-logic.ts, src/constants, src/interfaces)
 plugins/claude-a2a/    Claude Code pane mod `a2a-pane` (hooks/register.tsx, hooks/model.ts, types/index.d.ts, *.test.ts(x));
                        embedded by `src/cli.rs` (`CLAUDE_MOD`) and written by `src/targets/claude.rs` (`install_pane`), never to opencode
 Formula/               Homebrew formula

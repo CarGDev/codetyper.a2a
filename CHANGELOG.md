@@ -4,6 +4,105 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project aims to follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.0.13] - unreleased
+
+### Changed
+
+- Requester inbox notices now carry `contextId`.
+- Contract note for external clients: since 3.0.x, `list_tasks` returns summaries with `state` at the top level and no
+  `status` or `history`. Pass `full: true` for the previous shape.
+- A Claude Code follow window is named `<agent>-<folder>-<tag>`, so projects that share a tmux session each get theirs.
+- The `orchestrator` report footer states the valid task states, never leaving `working`, no secrets and complete
+  blocking choices; Level 4 approvals and review consent are in its "ask only for" list.
+
+### Fixed
+
+- The dispatcher's own tmux pane is used for a follow window only when it is in the task's project.
+- Finding a project pane no longer fails when tmux runs without a UTF-8 locale.
+- On tmux older than 3.2 the wake notice is pasted and submitted in two calls, instead of never getting its Enter.
+
+## [3.0.12] - unreleased
+
+### Changed
+
+- The `orchestrator` template is about 43% smaller, with the same gates. The per-task report footer is one line, and it
+  now batches related changes, answers small lookups itself, keeps briefs under 1200 characters and does not re-read
+  tasks without a new event. Installed agents are not overwritten: refresh with `codetypera2a init --force`.
+- Every orchestrator reply that reports or dispatches A2A tasks shows a task table and a progress bar, at any
+  workflow level.
+
+## [3.0.11] - unreleased
+
+### Changed
+
+- Hub replies no longer echo stored text. `send_message`, `update_task`, `claim_task`, `cancel_task` and
+  `heartbeat_task` answer with the task's id, state and version (heartbeat also with the new lease).
+- `inbox` as requester returns notices (summary, artifact names and sizes; a blocking question comes whole). The
+  assignee inbox is unchanged.
+- `get_task` no longer repeats `status.message` in `history`, and is capped at about 4 KB with a `truncated` marker.
+  Read everything with `page` or `full: true`. A blocking question and an open task's brief are never cut.
+
+### Fixed
+
+- A dispatcher replaced while it was waking a Claude pane no longer leaves the notice unsent: the paste and the
+  delayed Enter are one tmux command.
+
+## [3.0.10] - unreleased
+
+### Fixed
+
+- The opencode that `oc` starts no longer inherits `A2A_RUNTIME`, `A2A_SESSION_ID`, `CLAUDECODE` or
+  `CLAUDE_CODE_ENTRYPOINT`, so running `oc` from a Claude Code shell no longer makes opencode look like Claude.
+
+## [3.0.9] - unreleased
+
+### Fixed
+
+- opencode tabs open again after the opencode service was started from a Claude Code process: `opencode api` no
+  longer inherits `A2A_RUNTIME`, `A2A_SESSION_ID`, `CLAUDECODE` or `CLAUDE_CODE_ENTRYPOINT`. A service that is
+  already running keeps its old environment until it is restarted.
+- A dispatcher started outside tmux opens the window of a Claude turn in the tmux session of a live registered
+  pane working in the same project, never another project's. Without such a pane the skip is now logged.
+
+## [3.0.8] - unreleased
+
+### Changed
+
+- The global `CLAUDE.md` installed by `init --claude` matches the `orchestrator` template: an `orchestrator`
+  session delegates all implementation through A2A (other sessions still do small work directly), and every
+  session chains reversible in-scope steps and asks only for blocking decisions. An unedited installed copy
+  is updated by `init --claude`; an edited one is kept unless `--force` is given.
+
+## [3.0.7] - unreleased
+
+### Fixed
+
+- `oc status` counts `DELIVERY RETRIES` (and `delivery_retries` in `--json`) only for tasks still `submitted`, so a
+  leftover delivery row of a claimed or finished task is no longer reported as in progress.
+
+## [3.0.6] - unreleased
+
+### Changed
+
+- The `orchestrator` template chains reversible, in-scope steps without asking, asks only for destructive or
+  irreversible actions, publishing, secrets or a blocking product decision, and asks through the host's
+  interactive question tool (`question` is now listed in its tools, so Claude Code gets `AskUserQuestion`).
+
+## [3.0.5] - unreleased
+
+### Changed
+
+- The hub's `list_tasks` returns a summary per task (`id`, `contextId`, `from`, `to`, `state`, `updatedAt`, a
+  `preview` of the status message, artifact names, `blockedBy`, `dependencyState`) instead of whole tasks, so a page
+  fits inline. Pass `full: true` for the previous shape, or read one task with `get_task`.
+
+## [3.0.4] - unreleased
+
+### Fixed
+
+- The `orchestrator` template no longer says it runs inside OpenCode: its description and identity line are
+  host-neutral, since the same text is installed into Claude Code and VS Code.
+
 ## [3.0.3] - unreleased
 
 ### Fixed

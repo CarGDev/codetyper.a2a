@@ -59,7 +59,7 @@ fn the_answer_command_never_chooses_for_the_user() {
 
 #[test]
 fn the_panels_plugin_keeps_palette_entries_but_no_slash_names() {
-    let panels = read("plugins/a2a/panels.tsx");
+    let panels = read("plugins/a2a/src/panels.tsx");
     for id in ["a2a.answer", "a2a.continue", "a2a.cancel"] {
         assert!(
             panels.contains(&format!("id: \"{id}\"")),

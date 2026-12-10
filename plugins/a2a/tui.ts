@@ -10,7 +10,7 @@ import { Plugin } from "@opencode/plugin/tui";
 import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
-import { a2aBin, tabsFile } from "./runtime-home.ts";
+import { a2aBin, tabsFile } from "./src/runtime-home.ts";
 
 const sameProject = (dir: string, cwd: string): boolean => {
   return (
@@ -44,7 +44,7 @@ export default Plugin.define({
     // the panels, never the tabs above or the cleanup below.
     let disposePanels = () => {};
     let closed = false;
-    import("./panels.tsx")
+    import("./src/panels.tsx")
       .then((m) => {
         if (closed) return;
         try {

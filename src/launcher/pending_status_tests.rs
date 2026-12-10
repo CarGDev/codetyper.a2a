@@ -210,6 +210,29 @@ fn nothing_blocked_prints_no_blocked_line() {
     assert_eq!(block(&d)["blocked"]["count"], 0);
 }
 
+fn retrying_delivery(d: &Connection, id: &str, state: &str) {
+    task(d, id, "ctx");
+    d.execute("UPDATE tasks SET state = ? WHERE id = ?", [state, id])
+        .unwrap();
+    d.execute(
+        "INSERT INTO nudges (key, task_id, context_id, target, kind, status, attempts, created_at, updated_at) VALUES (?, ?, 'ctx', 'build', 'assignee', 'pending', 1, 't', 't')",
+        [format!("{id}:m:assignee").as_str(), id],
+    )
+    .unwrap();
+}
+
+#[test]
+fn a_pending_delivery_counts_as_a_retry_only_while_its_task_is_submitted() {
+    let d = fixture();
+    retrying_delivery(&d, "done-0001", "completed");
+    assert_eq!(block(&d)["delivery_retries"], 0);
+    assert!(lines(&d).iter().all(|l| !l.contains("DELIVERY RETRIES")));
+    retrying_delivery(&d, "retry-001", "submitted");
+    assert_eq!(block(&d)["delivery_retries"], 1);
+    let out = lines(&d).join("\n");
+    assert!(out.contains("DELIVERY RETRIES: 1 in progress"), "{out}");
+}
+
 #[test]
 fn dead_letters_waiting_for_a_reply_and_deliveries_being_retried_are_counted() {
     let d = fixture();
@@ -227,8 +250,7 @@ fn dead_letters_waiting_for_a_reply_and_deliveries_being_retried_are_counted() {
     )
     .unwrap();
     d.execute("INSERT INTO events (ts, task_id, context_id, kind, agent, detail) VALUES (?, 'replied-01', 'ctx', 'dead_letter', 'build', 'x')", [db::now()]).unwrap();
-    task(&d, "retry-001", "ctx");
-    d.execute("INSERT INTO nudges (key, task_id, context_id, target, kind, status, attempts, created_at, updated_at) VALUES ('retry-001:m:assignee', 'retry-001', 'ctx', 'build', 'assignee', 'pending', 1, 't', 't')", []).unwrap();
+    retrying_delivery(&d, "retry-001", "submitted");
     let out = lines(&d).join("\n");
     assert!(
         out.contains("DEAD-LETTER: 1 task(s) waiting for your reply"),

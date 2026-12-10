@@ -320,3 +320,18 @@ fn opencode_existing_different_skill_is_kept_and_force_backs_up() {
     assert_eq!(found.len(), 1, "{found:?}");
     assert_eq!(std::fs::read_to_string(&found[0]).unwrap(), "my skill\n");
 }
+
+#[test]
+fn global_rules_agree_with_the_orchestrator_template() {
+    let rules = embedded_claude_md();
+    for required in [
+        "Unless your agent is `orchestrator`, do small, understood work directly.",
+        "delegate all implementation through A2A",
+        "chain reversible, in-scope steps without asking",
+        "interactive question tool",
+        "A2A workers skip this section",
+    ] {
+        assert!(rules.contains(required), "missing: {required}");
+    }
+    assert!(!rules.contains("- Do small, understood work directly."));
+}

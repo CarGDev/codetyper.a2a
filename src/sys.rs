@@ -83,6 +83,22 @@ pub fn tmux_ok(args: &[&str]) -> bool {
         .is_ok_and(|s| s.success())
 }
 
+/// Environment variables that mark a Claude Code host. `opencode api` can auto-start the opencode service, which keeps
+/// the caller's environment, so a hub inside it would take opencode for Claude and open no opencode tab.
+const HOST_MARKERS: [&str; 4] = [
+    "A2A_RUNTIME",
+    "A2A_SESSION_ID",
+    "CLAUDECODE",
+    "CLAUDE_CODE_ENTRYPOINT",
+];
+
+pub(crate) fn without_host_markers(command: &mut Command) -> &mut Command {
+    for marker in HOST_MARKERS {
+        command.env_remove(marker);
+    }
+    command
+}
+
 /// Like `run_timeout`, but stdout goes through a temp file. `opencode api` cuts large responses
 /// short when stdout is a pipe (the agent list is ~330 KB), so a pipe is not safe for it.
 fn run_via_file(cmd: &str, args: &[&str], timeout: Duration) -> Result<String, String> {
@@ -95,7 +111,7 @@ fn run_via_file(cmd: &str, args: &[&str], timeout: Duration) -> Result<String, S
     ));
     let file = std::fs::File::create(&path).map_err(|e| format!("{}: {e}", path.display()))?;
     let result = (|| {
-        let mut child = Command::new(cmd)
+        let mut child = without_host_markers(&mut Command::new(cmd))
             .args(args)
             .stdin(Stdio::null())
             .stdout(Stdio::from(file))
@@ -292,13 +308,28 @@ pub enum Tab {
     NotInTmux,
 }
 
+/// The tmux pane this process runs in, if any.
+pub fn current_pane() -> Option<String> {
+    std::env::var("TMUX_PANE").ok().filter(|p| !p.is_empty())
+}
+
 /// Make sure the tmux session of the current pane has a window (tab) called `name` running `cmd`;
 /// a closed one is opened again. The window is created detached, so focus stays where it is.
 pub fn tmux_ensure_window(name: &str, cmd: &str) -> Result<Tab, String> {
-    let Some(pane) = std::env::var("TMUX_PANE").ok().filter(|p| !p.is_empty()) else {
-        return Ok(Tab::NotInTmux);
-    };
-    let sess = tmux(&["display-message", "-p", "-t", &pane, "#{session_name}"])?;
+    match current_pane() {
+        Some(pane) => ensure_window_beside(&tmux, &pane, name, cmd),
+        None => Ok(Tab::NotInTmux),
+    }
+}
+
+/// `tmux_ensure_window` for the session that holds `pane`. `tmux` is injected so tests never reach a real server.
+pub fn ensure_window_beside(
+    tmux: &dyn Fn(&[&str]) -> Result<String, String>,
+    pane: &str,
+    name: &str,
+    cmd: &str,
+) -> Result<Tab, String> {
+    let sess = tmux(&["display-message", "-p", "-t", pane, "#{session_name}"])?;
     let windows = tmux(&["list-windows", "-t", &sess, "-F", "#{window_name}"])?;
     if windows.lines().any(|w| w == name) {
         return Ok(Tab::AlreadyOpen);

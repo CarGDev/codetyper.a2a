@@ -108,7 +108,7 @@ pub fn run() -> i32 {
 
     let t = a.call("send_message", json!({ "from": "brain", "to": "debugger", "text": "find the bug in X", "contextId": "ctx1" })).1;
     ok(
-        t["status"]["state"] == "submitted" && t["contextId"] == "ctx1",
+        t["state"] == "submitted" && t["contextId"] == "ctx1",
         "A creates task (submitted)",
     );
     let id = t["id"].as_str().unwrap_or("").to_string();
@@ -132,21 +132,15 @@ pub fn run() -> i32 {
             json!({ "id": id, "agent": "debugger", "state": "working", "text": "on it" }),
         )
         .1;
-    ok(
-        w["status"]["state"] == "working",
-        "assignee claims -> working",
-    );
+    ok(w["state"] == "working", "assignee claims -> working");
     let q = b.call("update_task", json!({ "id": id, "agent": "debugger", "state": "input-required", "text": "which env?" })).1;
-    ok(
-        q["status"]["state"] == "input-required",
-        "assignee asks question",
-    );
+    ok(q["state"] == "input-required", "assignee asks question");
 
     let rq = a
         .call("inbox", json!({ "agent": "brain", "as": "requester" }))
         .1;
     ok(
-        rq["count"] == 1 && rq["tasks"][0]["status"]["state"] == "input-required",
+        rq["count"] == 1 && rq["tasks"][0]["state"] == "input-required",
         "requester inbox shows question",
     );
     ok(
@@ -162,10 +156,7 @@ pub fn run() -> i32 {
             json!({ "from": "brain", "taskId": id, "text": "prod" }),
         )
         .1;
-    ok(
-        re["status"]["state"] == "submitted" && re["history"].as_array().map(Vec::len) == Some(4),
-        "requester reply re-opens task",
-    );
+    ok(re["state"] == "submitted", "requester reply re-opens task");
 
     let fin = b
         .call(
@@ -177,16 +168,16 @@ pub fn run() -> i32 {
         )
         .1;
     ok(
-        fin["status"]["state"] == "completed"
-            && fin["artifacts"].as_array().map(Vec::len) == Some(1),
+        fin["state"] == "completed",
         "assignee completes with artifact",
     );
     let rf = a
         .call("inbox", json!({ "agent": "brain", "as": "requester" }))
         .1;
+    let read = a.call("get_task", json!({ "id": id })).1;
     ok(
         rf["count"] == 1
-            && rf["tasks"][0]["artifacts"][0]["parts"][0]["text"]
+            && read["artifacts"][0]["parts"][0]["text"]
                 .as_str()
                 .is_some_and(|t| t.contains("null deref")),
         "requester receives artifact",
@@ -238,7 +229,7 @@ pub fn run() -> i32 {
             "cancel_task",
             json!({ "id": t2id, "agent": "brain", "reason": "nvm" }),
         )
-        .1["status"]["state"]
+        .1["state"]
             == "canceled",
         "cancel works",
     );

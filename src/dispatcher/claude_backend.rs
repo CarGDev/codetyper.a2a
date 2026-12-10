@@ -11,7 +11,7 @@
 //!  - a turn is a child process in its own process group, tracked in `<db>.claude-runs/<session>.pid`
 //!    (busy = the pid is alive; `oc cancel` signals the group from another process); its stream-json
 //!    output goes to `<session>.log`, which the agent's tmux window follows (`oc follow`, opened by
-//!    `request_tab`, off with `DISPATCH_AUTO_OPEN=0`); closing the window never touches the turn
+//!    `request_tab` through `claude_tab`, off with `DISPATCH_AUTO_OPEN=0`); closing the window never touches the turn
 //!  - a non-zero exit or an `is_error` result is kept in memory and reported by `failure_since`, which
 //!    feeds the dispatcher's existing `agent_error:` path; a spawn error goes through `delivery_failed`
 //!  - `usage` stays `None`: the transcript ingester (`launcher/claude_usage.rs`) already counts every turn in
@@ -27,7 +27,7 @@
 use super::backend::{Backend, R, SessionState, Style};
 pub use super::claude_stream::{follow, follow_command, parse_result};
 use super::dispatcher::{first_line, log};
-use super::{claude_flags, claude_meta, claude_task_session, claude_usage_capture};
+use super::{claude_flags, claude_meta, claude_tab, claude_task_session, claude_usage_capture};
 use crate::hub::project::project_root;
 use crate::opencode::Usage;
 use crate::{paths, sys};
@@ -459,19 +459,21 @@ impl Backend for ClaudeBackend {
 
     /// A tmux window named after the agent that follows the turn's log. The turn writes to a file, so the
     /// window can be closed at any time without cancelling it.
-    fn request_tab(&self, session: &str, agent: &str, _dir: &str) {
+    fn request_tab(&self, session: &str, agent: &str, dir: &str) {
         if std::env::var("DISPATCH_AUTO_OPEN").as_deref() == Ok("0") {
             return;
         }
         let Ok(exe) = std::env::current_exe() else {
             return;
         };
-        let cmd = follow_command(&exe, &self.log_file(session));
-        if let Err(err) = sys::tmux_ensure_window(agent, &cmd) {
-            log(&format!(
-                "could not open the tmux window for {agent}: {err}"
-            ));
-        }
+        let window = claude_tab::FollowWindow {
+            runs: &self.runs,
+            own_pane: sys::current_pane(),
+            dir,
+            name: agent,
+            cmd: &follow_command(&exe, &self.log_file(session)),
+        };
+        claude_tab::report(agent, window.open(&sys::tmux));
     }
 
     fn interrupt(&self, session: &str) -> R<()> {

@@ -67,7 +67,7 @@ impl Hub {
                 if is_requester {
                     db::record_event(&self.conn, Some(task_id), Some(&row.context_id), "state_change", Some(from), Some(state));
                 }
-                return Ok(row_to_task(&self.row(task_id)?, 10));
+                return self.ack(task_id);
             }
             let to = need(a, "to")?;
             gate.may_create(
@@ -162,9 +162,7 @@ impl Hub {
             ))?;
             server_deps::insert(&self.conn, &id, &blocked, &ts)?;
             db::record_event(&self.conn, Some(&id), Some(&ctx), "task_created", Some(from), Some(to));
-            let mut task = row_to_task(&self.row(&id)?, 10);
-            server_deps::annotate(&self.conn, &mut task);
-            Ok(task)
+            self.ack(&id)
         })
     }
 }

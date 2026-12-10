@@ -432,33 +432,41 @@ mod routing_tests {
 }
 
 #[cfg(test)]
-#[path = "server_deps_tests.rs"]
-mod server_deps_tests;
-#[cfg(test)]
 #[path = "server_bind_tests.rs"]
 mod server_bind_tests;
 #[path = "server_catalog.rs"]
 mod server_catalog;
-#[path = "server_lease.rs"]
-mod server_lease;
 #[cfg(test)]
-#[path = "server_lease_tests.rs"]
-mod server_lease_tests;
-#[cfg(test)]
-#[path = "server_register_tests.rs"]
-mod server_register_tests;
+#[path = "server_deps_tests.rs"]
+mod server_deps_tests;
 #[cfg(test)]
 #[path = "server_golden_tests.rs"]
 mod server_golden_tests;
 #[cfg(test)]
 #[path = "server_identity_tests.rs"]
 mod server_identity_tests;
+#[path = "server_lease.rs"]
+mod server_lease;
 #[cfg(test)]
-#[path = "server_revocation_tests.rs"]
-mod server_revocation_tests;
+#[path = "server_lease_tests.rs"]
+mod server_lease_tests;
+#[cfg(test)]
+#[path = "server_list_tests.rs"]
+mod server_list_tests;
 #[cfg(test)]
 #[path = "server_project_tests.rs"]
 mod server_project_tests;
+#[cfg(test)]
+#[path = "server_register_tests.rs"]
+mod server_register_tests;
+#[path = "server_reply.rs"]
+mod server_reply;
+#[cfg(test)]
+#[path = "server_reply_tests.rs"]
+mod server_reply_tests;
+#[cfg(test)]
+#[path = "server_revocation_tests.rs"]
+mod server_revocation_tests;
 #[cfg(test)]
 #[path = "server_scope_tests.rs"]
 mod server_scope_tests;
@@ -469,7 +477,7 @@ mod server_sessions;
 #[path = "server_tasks.rs"]
 mod server_tasks;
 
-use server_catalog::{str_prop, tools};
-use server_sessions::seed_agent_cards;
 #[cfg(test)]
 pub(crate) use server_catalog::tool_names;
+use server_catalog::{str_prop, tools};
+use server_sessions::seed_agent_cards;

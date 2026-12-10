@@ -525,7 +525,7 @@ fn run_opencode(args: &[String]) -> i32 {
     }
     let me = std::process::id();
     a2a.then(|| register_client(me));
-    let code = Command::new(opencode::bin())
+    let code = sys::without_host_markers(&mut Command::new(opencode::bin()))
         .args(args)
         .stdin(Stdio::inherit())
         .status()

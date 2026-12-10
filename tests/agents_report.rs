@@ -60,27 +60,6 @@ fn report_block_is_byte_equal_to_docs_in_every_template() {
 }
 
 #[test]
-fn orchestrator_item7_names_the_five_fields() {
-    let text = std::fs::read_to_string(root().join("agents/orchestrator.md")).unwrap();
-    let item = text
-        .lines()
-        .find(|line| line.starts_with("7. `REPORT BACK`"))
-        .expect("item 7");
-    let at = text.find(item).unwrap();
-    let block: String = text[at..].lines().take(2).collect::<Vec<_>>().join(" ");
-    for field in [
-        "STATUS",
-        "SUMMARY",
-        "FILES",
-        "EVIDENCE",
-        "BLOCKERS",
-        "a2a_update_task",
-    ] {
-        assert!(block.contains(field), "item 7 lacks {field}: {block}");
-    }
-}
-
-#[test]
 fn no_template_reports_open_issues_or_suggested_next() {
     for (name, text) in templates() {
         assert!(

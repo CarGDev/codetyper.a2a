@@ -185,7 +185,7 @@ fn an_orchestrator_connection_may_act_as_orchestrator() {
         json!({"id": id, "agent": "orchestrator"}),
     )
     .unwrap();
-    assert_eq!(claimed["status"]["state"], "working");
+    assert_eq!(claimed["state"], "working");
     assert!(
         run(
             &f.hub,
@@ -202,7 +202,7 @@ fn an_orchestrator_connection_may_act_as_orchestrator() {
         json!({"id": id, "agent": "orchestrator", "state": "completed"}),
     )
     .unwrap();
-    assert_eq!(done["status"]["state"], "completed");
+    assert_eq!(done["state"], "completed");
 }
 
 #[test]
@@ -216,7 +216,7 @@ fn a_missing_agent_acts_as_the_caller_under_a_credential_and_errors_as_before_wi
         json!({"id": id}),
     )
     .unwrap();
-    assert_eq!(claimed["status"]["state"], "working");
+    assert_eq!(claimed["state"], "working");
     for gate in [Gate::Open, Gate::Enforced(None)] {
         assert_eq!(
             run(&f.hub, &gate, "claim_task", json!({"id": id})),
@@ -255,7 +255,7 @@ fn without_a_credential_assignees_keep_working() {
             json!({"id": id, "agent": "build", "state": "completed"}),
         )
         .unwrap();
-        assert_eq!(done["status"]["state"], "completed");
+        assert_eq!(done["state"], "completed");
     }
 }
 

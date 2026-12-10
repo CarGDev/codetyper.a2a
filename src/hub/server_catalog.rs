@@ -41,7 +41,7 @@ pub(super) fn tools() -> Value {
         },
         {
             "name": "send_message",
-            "description": "Send work or a reply. Without taskId: creates a new Task (state submitted) for agent 'to' ('any' = first agent to claim it). With taskId: appends a message; a requester reply re-opens the task for the assignee. Use contextId to group related tasks, referenceTaskIds to link earlier ones.",
+            "description": "Send work or a reply. Without taskId: creates a new Task (state submitted) for agent 'to' ('any' = first agent to claim it). With taskId: appends a message; a requester reply re-opens the task for the assignee. Use contextId to group related tasks, referenceTaskIds to link earlier ones. Replies with the task id, state and version, not its text.",
             "inputSchema": { "type": "object", "required": ["from"], "properties": {
                 "from": str_prop("your agent name"),
                 "to": str_prop("target agent name, or 'any'"),
@@ -59,7 +59,7 @@ pub(super) fn tools() -> Value {
         },
         {
             "name": "inbox",
-            "description": "Check for messages. as='assignee' (default): tasks waiting for you (submitted/working). as='requester': updates on tasks you sent (input-required, completed, failed...); marks them seen unless peek=true. Call this at the start of work and after delegating.",
+            "description": "Check for messages. as='assignee' (default): tasks waiting for you (submitted/working). as='requester': updates on tasks you sent (input-required, completed, failed...); marks them seen unless peek=true. Requester entries are notices (summary, artifact names and sizes; a blocking question comes whole): read the rest with get_task. Call this at the start of work and after delegating.",
             "inputSchema": { "type": "object", "required": ["agent"], "properties": {
                 "agent": str_prop("your agent name"),
                 "as": { "type": "string", "enum": ["assignee", "requester"] },
@@ -69,23 +69,26 @@ pub(super) fn tools() -> Value {
         },
         {
             "name": "get_task",
-            "description": "Get a task with status, history and artifacts.",
+            "description": "Get a task with status, history and artifacts. The reply is capped at about 4 KB and says so under 'truncated' (blocking questions and an open task's brief are never cut): pass page=1..pages to read everything in chunks, or full=true.",
             "inputSchema": { "type": "object", "required": ["id"], "properties": {
                 "id": str_prop("task id"),
                 "historyLength": { "type": "number", "description": "last N messages (default 10, 0 = none)" },
+                "full": { "type": "boolean", "description": "the whole task, uncapped; default false" },
+                "page": { "type": "number", "description": "page N (from 1) of the whole task's JSON" },
             }},
         },
         {
             "name": "list_tasks",
-            "description": "List tasks with optional filters (contextId, state, from, to).",
+            "description": "List tasks with optional filters (contextId, state, from, to). Returns a summary per task (state, short text preview, artifact names); read one task with get_task, or pass full=true.",
             "inputSchema": { "type": "object", "properties": {
                 "contextId": str_prop(""), "state": { "type": "string", "enum": states },
                 "from": str_prop(""), "to": str_prop(""), "limit": { "type": "number" },
+                "full": { "type": "boolean", "description": "whole tasks (last message, artifact bodies) instead of summaries; default false" },
             }},
         },
         {
             "name": "update_task",
-            "description": "Assignee only: claim (state working), ask a question (input-required), or finish (completed/failed/rejected). Attach a status message and/or an artifact (the deliverable: name + text/data/url).",
+            "description": "Assignee only: claim (state working), ask a question (input-required), or finish (completed/failed/rejected). Attach a status message and/or an artifact (the deliverable: name + text/data/url). Replies with the task id, state and version, not its text.",
             "inputSchema": { "type": "object", "required": ["id", "agent"], "properties": {
                 "id": str_prop("task id"), "agent": str_prop("your agent name"),
                 "state": { "type": "string", "enum": states }, "text": str_prop("status message"),
@@ -99,7 +102,7 @@ pub(super) fn tools() -> Value {
         },
         {
             "name": "claim_task",
-            "description": "Take a task for yourself before working on it. Required for tasks addressed to 'any'; atomic, so when several agents ask, exactly one succeeds and the others get an error and must stop. A task sent to you by name is yours without claiming.",
+            "description": "Take a task for yourself before working on it. Required for tasks addressed to 'any'; atomic, so when several agents ask, exactly one succeeds and the others get an error and must stop. A task sent to you by name is yours without claiming. Replies with the task id, state and version, not its text.",
             "inputSchema": { "type": "object", "required": ["id", "agent"], "properties": {
                 "id": str_prop("task id"), "agent": str_prop("your agent name"),
             }},
@@ -107,7 +110,7 @@ pub(super) fn tools() -> Value {
         server_lease::heartbeat_tool(),
         {
             "name": "cancel_task",
-            "description": "Cancel a non-terminal task (requester or assignee).",
+            "description": "Cancel a non-terminal task (requester or assignee). Replies with the task id, state and version, not its text.",
             "inputSchema": { "type": "object", "required": ["id", "agent"], "properties": {
                 "id": str_prop("task id"), "agent": str_prop("your agent name"), "reason": str_prop("why"),
             }},

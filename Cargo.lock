@@ -171,7 +171,7 @@ dependencies = [
 
 [[package]]
 name = "codetypera2a"
-version = "3.0.3"
+version = "3.0.13"
 dependencies = [
  "chrono",
  "ctrlc",

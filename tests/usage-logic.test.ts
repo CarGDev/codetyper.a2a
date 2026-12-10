@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   FRESH_MS, INTERVAL_MS, MAX_TEXT, current, initial, onFailure, onSuccess, shouldRun, startRun, viewOf, withFooter,
-} from "../plugins/a2a/usage-logic";
+} from "../plugins/a2a/src/usage-logic";
 
 const ok = (o: Record<string, unknown> = {}) => ({ enabled: true, hidden: false, level: "normal", text: "tokens 1.2k / 30k (4%)", warn: null, error: null, ...o });
 

@@ -7,7 +7,7 @@
 use crate::sys;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 const MAX_ID_LEN: usize = 128;
@@ -137,6 +137,67 @@ fn screen_of(pane: &str) -> Result<String, String> {
     sys::tmux(&["capture-pane", "-p", "-t", pane, "-S", TAIL_LINES])
 }
 
+/// The first tmux release with `run-shell -C`, which lets the server press Enter later.
+const CHAINED_SUBMIT_VERSION: (u32, u32) = (3, 2);
+
+/// How the pasted nudge is submitted.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Submit {
+    /// Paste and delayed Enter in one invocation, so a dispatcher replaced during the delay cannot lose the Enter.
+    Chained,
+    /// Paste, wait, then Enter: works on any tmux.
+    TwoStep,
+}
+
+impl Submit {
+    /// From the output of `tmux -V`; a version that cannot be read takes the path that works everywhere.
+    fn for_version(output: &str) -> Self {
+        let version = output.trim().trim_start_matches("tmux ");
+        let version = version.trim_start_matches("next-");
+        let is_chainable = version.split_once('.').is_some_and(|(major, minor)| {
+            let digits: String = minor.chars().take_while(char::is_ascii_digit).collect();
+            match (major.parse(), digits.parse()) {
+                (Ok(major), Ok(minor)) => (major, minor) >= CHAINED_SUBMIT_VERSION,
+                _ => false,
+            }
+        });
+        if is_chainable {
+            Self::Chained
+        } else {
+            Self::TwoStep
+        }
+    }
+
+    /// The installed tmux, probed once.
+    fn installed() -> Self {
+        static PROBED: OnceLock<Submit> = OnceLock::new();
+        *PROBED.get_or_init(|| Self::for_version(&sys::tmux(&["-V"]).unwrap_or_default()))
+    }
+}
+
+/// Paste the buffer and press Enter. `pane` must have passed `safe_pane`: it is part of a tmux command string.
+fn paste_and_submit(
+    tmux: &dyn Fn(&[&str]) -> Result<String, String>,
+    pane: &str,
+    submit: Submit,
+) -> Result<(), String> {
+    let paste = ["paste-buffer", "-p", "-d", "-b", BUFFER, "-t", pane];
+    match submit {
+        Submit::Chained => {
+            let delay_secs = SUBMIT_DELAY.as_secs_f64().to_string();
+            let enter = format!("send-keys -t {pane} Enter");
+            let delayed_enter = [";", "run-shell", "-b", "-d", &delay_secs, "-C", &enter];
+            tmux(&[&paste[..], &delayed_enter[..]].concat())?;
+        }
+        Submit::TwoStep => {
+            tmux(&paste)?;
+            std::thread::sleep(SUBMIT_DELAY);
+            tmux(&["send-keys", "-t", pane, "Enter"])?;
+        }
+    }
+    Ok(())
+}
+
 /// Put the nudge into the input box in one piece (a bracketed paste, not a stream of keys) and submit it.
 /// `Ok(false)` = not now (mid-turn, input box in use, or another nudge just went in): retry later.
 pub fn inject(pane: &str, text: &str) -> Result<bool, String> {
@@ -157,10 +218,8 @@ pub fn inject(pane: &str, text: &str) -> Result<bool, String> {
     }
     last.insert(pane.to_string(), Instant::now());
     sys::tmux(&["set-buffer", "-b", BUFFER, "--", &one_line(text)])?;
-    sys::tmux(&["paste-buffer", "-p", "-d", "-b", BUFFER, "-t", pane])?;
-    std::thread::sleep(SUBMIT_DELAY);
-    sys::tmux(&["send-keys", "-t", pane, "Enter"])?;
-    std::thread::sleep(SETTLE);
+    paste_and_submit(&sys::tmux, pane, Submit::installed())?;
+    std::thread::sleep(SUBMIT_DELAY + SETTLE);
     let after = screen_of(pane)?;
     let probe: String = one_line(text).chars().take(NUDGE_PROBE_CHARS).collect();
     if prompt_has_text(&after) && after.contains(&probe) && !busy(&after) {
@@ -238,6 +297,111 @@ mod tests {
         assert!(cooling_down("%1", now + Duration::from_secs(1), &last));
         assert!(!cooling_down("%1", now + COOLDOWN, &last));
         assert!(!cooling_down("%2", now, &last));
+    }
+
+    #[test]
+    fn only_tmux_3_2_or_later_chains_the_enter() {
+        for version in [
+            "tmux 3.2",
+            "tmux 3.2a",
+            "tmux 3.8a",
+            "tmux next-3.4",
+            "tmux 4.0",
+        ] {
+            assert_eq!(Submit::for_version(version), Submit::Chained, "{version}");
+        }
+        for version in ["tmux 3.1c", "tmux 2.9a", "tmux master", ""] {
+            assert_eq!(Submit::for_version(version), Submit::TwoStep, "{version}");
+        }
+    }
+
+    #[test]
+    fn an_old_tmux_pastes_and_presses_enter_in_two_calls() {
+        let calls = std::cell::RefCell::new(Vec::new());
+        let tmux = |args: &[&str]| {
+            calls.borrow_mut().push(args.join(" "));
+            Ok(String::new())
+        };
+        paste_and_submit(&tmux, "%1", Submit::TwoStep).unwrap();
+        assert_eq!(
+            calls.into_inner(),
+            [
+                "paste-buffer -p -d -b a2a-wake -t %1",
+                "send-keys -t %1 Enter"
+            ]
+        );
+    }
+
+    /// A private tmux server that is shut down with the test.
+    struct Server(PathBuf);
+
+    impl Server {
+        fn tmux(&self, args: &[&str]) -> Result<String, String> {
+            let out = Command::new("tmux")
+                .env_remove("TMUX")
+                .arg("-S")
+                .arg(&self.0)
+                .arg("-f")
+                .arg("/dev/null")
+                .args(args)
+                .output()
+                .map_err(|e| e.to_string())?;
+            if !out.status.success() {
+                return Err(String::from_utf8_lossy(&out.stderr).into_owned());
+            }
+            Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+        }
+    }
+
+    impl Drop for Server {
+        fn drop(&mut self) {
+            let _ = self.tmux(&["kill-server"]);
+            let _ = std::fs::remove_file(&self.0);
+        }
+    }
+
+    /// The tmux client is gone before the Enter is due, as when the dispatcher is replaced right
+    /// after the paste: the line must still be submitted, by one invocation.
+    #[test]
+    fn the_enter_survives_the_caller_that_pasted() {
+        if Command::new("tmux").arg("-V").output().is_err() {
+            return; // tmux is not installed here
+        }
+        let server = Server(PathBuf::from(format!(
+            "/tmp/a2a-wake-{}.sock",
+            std::process::id()
+        )));
+        if server
+            .tmux(&["new-session", "-d", "-s", "t", "cat"])
+            .is_err()
+        {
+            return;
+        }
+        let pane = server
+            .tmux(&["display-message", "-p", "-t", "t", "#{pane_id}"])
+            .unwrap();
+        server
+            .tmux(&["set-buffer", "-b", BUFFER, "--", "nudge"])
+            .unwrap();
+        let calls = std::cell::Cell::new(0);
+        let run = |args: &[&str]| {
+            calls.set(calls.get() + 1);
+            server.tmux(args)
+        };
+        let submit = Submit::for_version(&server.tmux(&["-V"]).unwrap());
+        paste_and_submit(&run, &pane, submit).unwrap();
+        let expected_calls = if submit == Submit::Chained { 1 } else { 2 };
+        assert_eq!(calls.get(), expected_calls);
+        // The terminal echoes the paste once; `cat` prints it again only after the Enter.
+        let mut screen = String::new();
+        for _ in 0..60 {
+            screen = server.tmux(&["capture-pane", "-p", "-t", &pane]).unwrap();
+            if screen.matches("nudge").count() == 2 {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        assert_eq!(screen.matches("nudge").count(), 2, "{screen}");
     }
 
     /// The fake screen is drawn by a child process; wait for it (at most 3 s) instead of racing it.

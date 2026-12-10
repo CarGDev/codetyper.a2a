@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { binPath, runtimeFile, type Env } from "../plugins/a2a/runtime-home";
+import { binPath, runtimeFile, type Env } from "../plugins/a2a/src/runtime-home";
 
 const HOME = "/home/u";
 const CFG = "/home/u/.config/opencode";

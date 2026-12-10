@@ -62,6 +62,10 @@ Whenever opencode starts, the tabs plugin runs `oc ensure`, which starts the dis
 opencode opens on the `orchestrator`. Ask it for something; it plans, routes, sends tasks and ends its turn. Each
 assignee gets its own tab, and the orchestrator's tab is woken with the result. Switch tabs with `Ctrl+Tab`.
 
+A dispatcher started outside tmux opens the window of a Claude Code turn next to a live Claude Code pane of the same
+project (its own pane counts only when it is in that project); without one it logs the reason (`oc watch`). If opencode tasks run as Claude Code after the opencode service
+was started from inside Claude Code, quit opencode, run `oc stop`, stop that service and run `oc` from a clean pane.
+
 Common commands (every command and flag is in [docs/REFERENCE.md](docs/REFERENCE.md#commands)):
 
 | Command                   | What it does                                                    |

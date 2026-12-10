@@ -91,9 +91,10 @@ fn exactly_one_of_many_concurrent_claims_wins() {
     let t = env.hub("get_task", json!({"id": id})).unwrap();
     assert_eq!(t["to"], owner);
     assert_eq!(t["status"]["state"], "working");
-    let lease = winners[0].as_ref().unwrap()["leaseExpiresAt"].clone();
-    assert!(lease.is_string(), "the winner gets the lease: {lease}");
-    assert_eq!(t["leaseExpiresAt"], lease, "and it is the stored one");
+    assert!(
+        t["leaseExpiresAt"].is_string(),
+        "the winner gets the lease: {t}"
+    );
     let _ = std::fs::remove_dir_all(&env.0);
 }
 
@@ -114,7 +115,7 @@ fn only_the_claiming_owner_can_renew_the_lease_over_the_wire() {
     let renewed = env
         .hub("heartbeat_task", json!({"id": id, "agent": "a"}))
         .unwrap();
-    assert_eq!(renewed["status"]["state"], "working");
+    assert_eq!(renewed["state"], "working");
     assert!(renewed["leaseExpiresAt"].is_string(), "{renewed}");
     let _ = std::fs::remove_dir_all(&env.0);
 }

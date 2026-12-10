@@ -1,5 +1,42 @@
 //! Task reads and lifecycle tools: inbox, get, list, update, claim and cancel.
+use super::server_reply;
 use super::*;
+
+/// Longest preview or artifact name in a `list_tasks` summary, in characters.
+const SUMMARY_TEXT_MAX_CHARS: usize = 120;
+
+/// One line of at most `SUMMARY_TEXT_MAX_CHARS` characters; `…` marks a cut.
+pub(super) fn clip(text: &str) -> String {
+    let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    match line.char_indices().nth(SUMMARY_TEXT_MAX_CHARS) {
+        Some((end, _)) => format!("{}…", &line[..end]),
+        None => line,
+    }
+}
+
+/// What `list_tasks` shows unless the full task is asked for: no history and no artifact bodies,
+/// so a page of tasks stays small enough to read inline.
+fn row_to_summary(r: &TaskRow) -> Value {
+    let message = r.status_message.as_deref().map(parse).unwrap_or_default();
+    let preview = server_reply::first_text(&message);
+    let artifacts = parse(&r.artifacts);
+    let names: Vec<String> = artifacts
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|a| a["name"].as_str().map(clip))
+        .collect();
+    json!({
+        "id": r.id,
+        "contextId": r.context_id,
+        "from": r.from_agent,
+        "to": r.to_agent,
+        "state": r.state,
+        "updatedAt": r.updated_at,
+        "preview": clip(preview),
+        "artifacts": names,
+    })
+}
 
 /// The agent a claim/update/heartbeat acts as. Under an authenticated caller the `agent` argument
 /// is only checked against it (see `Gate::bind_agent`); without one it is the legacy argument,
@@ -55,7 +92,7 @@ impl Hub {
             }
             return Ok(json!({
                 "as": "requester", "count": rows.len(),
-                "tasks": rows.iter().map(|r| row_to_task(r, 3)).collect::<Vec<_>>(),
+                "tasks": rows.iter().map(server_reply::row_to_notice).collect::<Vec<_>>(),
             }));
         }
         let rows: Vec<TaskRow> = db::tasks(
@@ -82,7 +119,21 @@ impl Hub {
         let n = num(a, "historyLength").unwrap_or(10.0).max(0.0) as usize;
         let mut task = row_to_task(&row, n);
         server_deps::annotate(&self.conn, &mut task);
-        Ok(task)
+        server_reply::drop_status_echo(&mut task);
+        if let Some(number) = num(a, "page") {
+            return server_reply::page(&task, number);
+        }
+        if a.get("full") == Some(&Value::Bool(true)) {
+            return Ok(task);
+        }
+        Ok(server_reply::cap(task))
+    }
+
+    /// The acknowledgement of a change to task `id`.
+    pub(super) fn ack(&self, id: &str) -> Result<Value, String> {
+        let mut reply = server_reply::row_to_ack(&self.row(id)?);
+        server_deps::annotate(&self.conn, &mut reply);
+        Ok(reply)
     }
 
     pub(super) fn list_tasks(&self, a: &Args) -> Result<Value, String> {
@@ -109,8 +160,9 @@ impl Hub {
             &format!("{wh}ORDER BY updated_at DESC LIMIT {}", limit(a)),
             &args,
         )?;
+        let full = a.get("full") == Some(&Value::Bool(true));
         Ok(json!({ "count": rows.len(), "tasks": rows.iter().map(|r| {
-                let mut task = row_to_task(r, 1);
+                let mut task = if full { row_to_task(r, 1) } else { row_to_summary(r) };
                 server_deps::annotate(&self.conn, &mut task);
                 task
             }).collect::<Vec<_>>() }))
@@ -185,7 +237,7 @@ impl Hub {
                         TERMINAL.contains(&new_state), ts, server_lease::lease_after_update(new_state), id, row.version],
             ))?;
             db::record_event(&self.conn, Some(id), Some(&row.context_id), "state_change", Some(agent), Some(new_state));
-            Ok(row_to_task(&self.row(id)?, 10))
+            self.ack(id)
         })
     }
 
@@ -217,7 +269,7 @@ impl Hub {
                 });
             }
             db::record_event(&self.conn, Some(id), Some(&row.context_id), "task_claimed", Some(agent), Some(&row.to_agent));
-            Ok(row_to_task(&self.row(id)?, 10))
+            self.ack(id)
         })
     }
 
@@ -249,7 +301,7 @@ impl Hub {
                 params![msg.to_string(), history.to_string(), now(), now(), id],
             ))?;
             db::record_event(&self.conn, Some(id), Some(&row.context_id), "state_change", Some(agent), Some("canceled"));
-            Ok(row_to_task(&self.row(id)?, 10))
+            self.ack(id)
         })
     }
 }

@@ -7,6 +7,7 @@ mod claude_mcp;
 mod claude_meta;
 pub mod claude_permissions;
 pub mod claude_stream;
+mod claude_tab;
 mod claude_task_session;
 mod claude_usage_capture;
 pub mod dispatcher;

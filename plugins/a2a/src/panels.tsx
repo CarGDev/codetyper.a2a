@@ -17,7 +17,6 @@ import {
   barParts,
   capped,
   changes,
-  EMPTY,
   frontmatterColor,
   glyph,
   hashColor,
@@ -26,9 +25,9 @@ import {
   statusLine,
   STATE_COLOR,
   waiting,
-  type Snapshot,
-  type Task,
 } from "./panel-logic.ts";
+import { EMPTY } from "./constants/panel.ts";
+import { type Snapshot, type Task } from "./interfaces/panel.interface.ts";
 import { a2aBin, configDir } from "./runtime-home.ts";
 import {
   current,

@@ -1,40 +1,5 @@
-// Pure helpers behind panels.tsx (no opencode imports, so they can be tested with `bun test`).
-
-export interface Question {
-  text: string;
-  options: string[];
-}
-
-export interface Task {
-  id: string;
-  short: string;
-  context: string;
-  from: string;
-  to: string;
-  state: string;
-  updated_at: string;
-  directory: string | null;
-  question: Question | null;
-  hop_capped: boolean;
-}
-
-export interface Snapshot {
-  dispatcher: boolean;
-  tasks: Task[];
-  progress: { done: number; total: number };
-  today: { tokens_in: number; tokens_out: number; cost_usd: number };
-  /** Results waiting for an orchestrator session (absent in an older `oc status --json`). */
-  pending?: { waiting: number };
-}
-
-export const EMPTY: Snapshot = {
-  dispatcher: false,
-  tasks: [],
-  progress: { done: 0, total: 0 },
-  today: { tokens_in: 0, tokens_out: 0, cost_usd: 0 },
-};
-
-export const OPEN = ["submitted", "working", "input-required", "auth-required"];
+import { Snapshot, Task } from "./interfaces/panel.interface";
+import { OPEN } from "./constants/panel";
 
 export const isOpen = (t: Task): boolean => OPEN.includes(t.state);
 export const waiting = (s: Snapshot): Task[] =>

@@ -163,10 +163,12 @@ fn dead_letters(d: &Connection) -> i64 {
     .unwrap_or(0)
 }
 
-/// Assignee deliveries that failed and are waiting for their next attempt.
+/// Assignee deliveries that failed and are waiting for their next attempt. A row can stay `pending` after its task
+/// moved on (claimed, finished or canceled); nothing is left to deliver then, so only `submitted` tasks count.
 fn delivery_retries(d: &Connection) -> i64 {
     d.query_row(
-        "SELECT COUNT(*) FROM nudges WHERE kind = 'assignee' AND status = 'pending'",
+        "SELECT COUNT(*) FROM nudges n JOIN tasks t ON t.id = n.task_id
+         WHERE n.kind = 'assignee' AND n.status = 'pending' AND t.state = 'submitted'",
         [],
         |r| r.get(0),
     )

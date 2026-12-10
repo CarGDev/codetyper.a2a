@@ -64,7 +64,7 @@ fn a_task_with_an_unfinished_dependency_waits_unreleased_and_stays_submitted() {
     let a = plain(&hub);
     let b = send(&hub, "orchestrator", "ctx", Some(vec![a.clone()])).unwrap();
     let b_id = id_of(&b);
-    assert_eq!(b["status"]["state"], "submitted", "no new public state");
+    assert_eq!(b["state"], "submitted", "no new public state");
     assert_eq!(b["blockedBy"], json!([a]));
     assert_eq!(b["dependencyState"], "waiting");
     assert_eq!(released_at(&hub, &b_id).0, None);
@@ -314,7 +314,7 @@ fn the_requester_may_still_cancel_a_blocked_task_and_it_is_never_released() {
         json!({"id": task, "agent": "orchestrator"}),
     )
     .unwrap();
-    assert_eq!(t["status"]["state"], "canceled");
+    assert_eq!(t["state"], "canceled");
 }
 
 #[test]

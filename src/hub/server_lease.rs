@@ -21,7 +21,8 @@ pub(super) fn lease_after_update(new_state: &str) -> Option<String> {
 }
 
 impl Hub {
-    /// Owner-only renewal of a claimed task's lease. Returns the task with its new `leaseExpiresAt`.
+    /// Owner-only renewal of a claimed task's lease. Returns the acknowledgement with the new
+    /// `leaseExpiresAt`.
     pub(super) fn heartbeat_task(&self, a: &Args, gate: &Gate) -> Result<Value, String> {
         let id = need(a, "id")?;
         let agent = super::server_tasks::acting_agent(gate, a, unix_now(), &|s, p| {
@@ -58,7 +59,9 @@ impl Hub {
             if renewed != 1 {
                 return Err(format!("task {id} changed while renewing; try again"));
             }
-            Ok(row_to_task(&self.row(id)?, 10))
+            let mut reply = self.ack(id)?;
+            reply["leaseExpiresAt"] = json!(deadline);
+            Ok(reply)
         })
     }
 }

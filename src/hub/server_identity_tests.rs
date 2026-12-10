@@ -62,7 +62,7 @@ fn requester_paths_still_work_for_the_authenticated_orchestrator() {
         json!({"from": "orchestrator", "taskId": t1, "text": "again"}),
     )
     .unwrap();
-    assert_eq!(reply["status"]["state"], "submitted");
+    assert_eq!(reply["state"], "submitted");
     let cancelled = run(
         &f.hub,
         &gate,
@@ -70,7 +70,7 @@ fn requester_paths_still_work_for_the_authenticated_orchestrator() {
         json!({"id": t2, "agent": "orchestrator"}),
     )
     .unwrap();
-    assert_eq!(cancelled["status"]["state"], "canceled");
+    assert_eq!(cancelled["state"], "canceled");
     let created = run(
         &f.hub,
         &gate,

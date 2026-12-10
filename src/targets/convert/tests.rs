@@ -406,3 +406,42 @@ fn the_opencode_templates_switch_off_exactly_the_companions_the_plan_leaves_out(
         }
     }
 }
+
+#[test]
+fn the_claude_orchestrator_does_not_claim_to_run_in_opencode() {
+    let source = crate::cli::AGENTS
+        .get_file("orchestrator.md")
+        .and_then(|file| file.contents_utf8())
+        .expect("embedded orchestrator template");
+    let out = agent("orchestrator", source, None).unwrap();
+    let front = front(&out);
+    let description = line(&front, "description").expect("description line");
+    let identity = out
+        .lines()
+        .find(|l| l.starts_with("You are `orchestrator`"))
+        .expect("identity line");
+    for claim in [description, identity] {
+        assert!(!claim.to_lowercase().contains("opencode"), "{claim}");
+    }
+}
+
+#[test]
+fn the_orchestrator_proceeds_on_its_own_and_asks_through_the_question_tool() {
+    let source = crate::cli::AGENTS
+        .get_file("orchestrator.md")
+        .and_then(|file| file.contents_utf8())
+        .expect("embedded orchestrator template");
+    assert!(source.contains("\n  question: true\n"), "opencode tool");
+    let out = agent("orchestrator", source, None).unwrap();
+    let front = front(&out);
+    let tools = line(&front, "tools").expect("tools line");
+    assert!(tools.contains("AskUserQuestion"), "{tools}");
+    for rule in [
+        "# Autonomy and Questions",
+        "without asking",
+        "interactive question tool",
+        "Destructive or irreversible",
+    ] {
+        assert!(out.contains(rule), "{rule}");
+    }
+}

@@ -188,8 +188,8 @@ fn init_installs_agents_and_registers_mcp() {
     }
     assert!(dir.join("plugins/a2a/tui.ts").exists());
     assert!(
-        dir.join("plugins/a2a/panels.tsx").exists()
-            && dir.join("plugins/a2a/panel-logic.ts").exists()
+        dir.join("plugins/a2a/src/panels.tsx").exists()
+            && dir.join("plugins/a2a/src/panel-logic.ts").exists()
     );
     assert!(dir.join("a2a/codetypera2a.path").exists());
     let tui = dir.join("plugins/a2a/tui.ts");
@@ -354,7 +354,9 @@ mod plugin_install {
         embedded_files(&PLUGINS, &mut files);
         let locks: Vec<_> = files
             .iter()
-            .filter(|(rel, _)| rel.ends_with("package-lock.json"))
+            .filter(|(rel, _)| {
+                rel.starts_with("agent-capabilities") && rel.ends_with("package-lock.json")
+            })
             .collect();
         assert_eq!(
             locks.len(),

@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
-import { bar, barParts, progressLabel, changes, cost, EMPTY, frontmatterColor, hashColor, statusLine, tokens, type Snapshot, type Task } from "../plugins/a2a/panel-logic";
+import { bar, barParts, progressLabel, changes, cost, frontmatterColor, hashColor, statusLine, tokens } from "../plugins/a2a/src/panel-logic";
+import { EMPTY } from "../plugins/a2a/src/constants/panel";
+import { type Snapshot, type Task } from "../plugins/a2a/src/interfaces/panel.interface";
 
 const task = (o: Partial<Task>): Task => ({
   id: "t1", short: "t1", context: "c", from: "orchestrator", to: "mentor", state: "working",

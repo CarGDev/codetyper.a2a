@@ -87,7 +87,7 @@ fn claiming_a_task_starts_a_lease_of_one_period() {
     let (id, task) = claimed(&hub, "build");
     let stamp = lease(&hub, &id).expect("the claim sets a lease");
     assert!(is_fresh_lease(&stamp, since_ms), "{stamp}");
-    assert_eq!(task["leaseExpiresAt"], json!(stamp));
+    assert!(task.get("leaseExpiresAt").is_none());
     let got = call(&hub, "get_task", json!({"id": id})).unwrap();
     assert_eq!(got["leaseExpiresAt"], json!(stamp));
     let _ = std::fs::remove_dir_all(&dir);

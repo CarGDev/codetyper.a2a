@@ -154,17 +154,17 @@ fn requester_paths_under_open_are_unchanged() {
     assert_eq!(requester_scenario("req").join("\n"), GOLDEN_REQUESTER);
 }
 
-const GOLDEN_UNGATED: &str = r#"ok {"artifacts":[],"directory":"/p","from":"orchestrator","fromSession":null,"history":[{"from":"orchestrator","parts":[{"text":"t"}],"role":"user"},{"from":"build","parts":[{"text":"r1"}],"role":"agent"}],"historyTotal":2,"status":{"message":{"from":"build","parts":[{"text":"r1"}],"role":"agent"},"state":"submitted"},"to":"build"}
+const GOLDEN_UNGATED: &str = r#"ok {"blockedBy":[],"dependencyState":"none","from":"orchestrator","state":"submitted","to":"build","version":1}
 err task not found: nope
 err 'from' is required
-ok {"artifacts":[],"directory":"/p","from":"orchestrator","fromSession":null,"history":[{"from":"orchestrator","parts":[{"text":"t"}],"role":"user"},{"from":"build","parts":[{"text":"no"}],"role":"agent"}],"historyTotal":2,"status":{"message":{"from":"build","parts":[{"text":"no"}],"role":"agent"},"state":"canceled"},"to":"build"}
+ok {"blockedBy":[],"dependencyState":"none","from":"orchestrator","state":"canceled","to":"build","version":1}
 err task <ID> is already canceled
 err only the requester or assignee may cancel
 err 'agent' is required
-ok {"artifacts":[],"blockedBy":[],"dependencyState":"none","directory":"/p","from":"orchestrator","fromSession":null,"history":[{"from":"orchestrator","parts":[{"text":"t"}],"role":"user"},{"from":"build","parts":[{"text":"r1"}],"role":"agent"}],"historyTotal":2,"status":{"message":{"from":"build","parts":[{"text":"r1"}],"role":"agent"},"state":"submitted"},"to":"build"}
-ok {"count":1,"tasks":[{"artifacts":[],"blockedBy":[],"dependencyState":"none","directory":"/p","from":"orchestrator","fromSession":null,"history":[{"from":"build","parts":[{"text":"no"}],"role":"agent"}],"historyTotal":2,"status":{"message":{"from":"build","parts":[{"text":"no"}],"role":"agent"},"state":"canceled"},"to":"build"}]}
+ok {"artifacts":[],"blockedBy":[],"dependencyState":"none","directory":"/p","from":"orchestrator","fromSession":null,"history":[{"from":"orchestrator","parts":[{"text":"t"}],"role":"user"}],"historyTotal":2,"status":{"message":{"from":"build","parts":[{"text":"r1"}],"role":"agent"},"state":"submitted"},"to":"build"}
+ok {"count":1,"tasks":[{"artifacts":[],"blockedBy":[],"dependencyState":"none","from":"orchestrator","preview":"no","state":"canceled","to":"build"}]}
 ok {"as":"assignee","count":1,"tasks":[{"artifacts":[],"directory":"/p","from":"orchestrator","fromSession":null,"history":[{"from":"orchestrator","parts":[{"text":"t"}],"role":"user"},{"from":"build","parts":[{"text":"r1"}],"role":"agent"}],"historyTotal":2,"status":{"message":{"from":"build","parts":[{"text":"r1"}],"role":"agent"},"state":"submitted"},"to":"build"}]}
 ok {"description":"d","name":"build","skills":[],"source":"registered","tags":[]}"#;
-const GOLDEN_REQUESTER: &str = r#"ok {"artifacts":[],"directory":"/p","from":"orchestrator","fromSession":null,"history":[{"from":"orchestrator","parts":[{"text":"t"}],"role":"user"},{"from":"orchestrator","parts":[{"text":"again"}],"role":"user"}],"historyTotal":2,"status":{"message":{"from":"orchestrator","parts":[{"text":"again"}],"role":"user"},"state":"submitted"},"to":"build"}
-ok {"artifacts":[],"directory":"/p","from":"orchestrator","fromSession":null,"history":[{"from":"orchestrator","parts":[{"text":"t"}],"role":"user"},{"from":"orchestrator","parts":[{"text":"stop"}],"role":"agent"}],"historyTotal":2,"status":{"message":{"from":"orchestrator","parts":[{"text":"stop"}],"role":"agent"},"state":"canceled"},"to":"build"}
-ok {"artifacts":[],"blockedBy":[],"dependencyState":"none","directory":"/p","from":"orchestrator","fromSession":null,"history":[{"from":"orchestrator","parts":[{"text":"new"}],"role":"user"}],"historyTotal":1,"status":{"message":{"from":"orchestrator","parts":[{"text":"new"}],"role":"user"},"state":"submitted"},"to":"build"}"#;
+const GOLDEN_REQUESTER: &str = r#"ok {"blockedBy":[],"dependencyState":"none","from":"orchestrator","state":"submitted","to":"build","version":1}
+ok {"blockedBy":[],"dependencyState":"none","from":"orchestrator","state":"canceled","to":"build","version":1}
+ok {"blockedBy":[],"dependencyState":"none","from":"orchestrator","state":"submitted","to":"build","version":0}"#;

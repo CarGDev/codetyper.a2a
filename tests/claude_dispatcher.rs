@@ -525,7 +525,11 @@ fn a_claude_turn_gets_its_own_tmux_window_and_closing_it_does_not_cancel_the_tur
     let env = Env::new("tmux");
     std::fs::write(env.dir.join("mode"), "slow").unwrap();
     let server = Server(format!("a2atest-{}", std::process::id()));
-    tmux(&server.0, &["new-session", "-d", "-s", "t", "sleep 600"]);
+    let project = env.project.display().to_string();
+    tmux(
+        &server.0,
+        &["new-session", "-d", "-s", "t", "-c", &project, "sleep 600"],
+    );
     let socket = tmux(
         &server.0,
         &["display-message", "-p", "#{socket_path},#{pid},0"],
@@ -536,11 +540,14 @@ fn a_claude_turn_gets_its_own_tmux_window_and_closing_it_does_not_cancel_the_tur
     let _d = Proc(cmd.spawn().unwrap());
     env.send();
     wait_for("the turn is running", || env.dir.join("slow.pid").exists());
-    wait_for("the agent window opens", || {
+    let agent_window = || {
         tmux(&server.0, &["list-windows", "-F", "#{window_name}"])
             .lines()
-            .any(|w| w == "mentor")
-    });
+            .find(|w| w.starts_with("mentor-"))
+            .map(String::from)
+    };
+    wait_for("the agent window opens", || agent_window().is_some());
+    let window = agent_window().unwrap();
     let pid: u32 = std::fs::read_to_string(env.dir.join("slow.pid"))
         .unwrap()
         .trim()
@@ -554,14 +561,9 @@ fn a_claude_turn_gets_its_own_tmux_window_and_closing_it_does_not_cancel_the_tur
             .unwrap()
             .success()
     };
-    tmux(&server.0, &["kill-window", "-t", "t:mentor"]);
+    tmux(&server.0, &["kill-window", "-t", &format!("t:{window}")]);
     std::thread::sleep(Duration::from_millis(500));
-    assert!(
-        !tmux(&server.0, &["list-windows", "-F", "#{window_name}"])
-            .lines()
-            .any(|w| w == "mentor"),
-        "window closed"
-    );
+    assert!(agent_window().is_none(), "window closed");
     assert!(alive(pid), "the turn survives its window");
     let _ = Command::new("kill").arg(pid.to_string()).status();
     let _ = std::fs::remove_dir_all(&env.dir);

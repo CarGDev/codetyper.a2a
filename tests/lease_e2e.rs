@@ -123,7 +123,7 @@ impl Env {
 
     fn claim(&self, id: &str) {
         let claimed = self.hub("claim_task", json!({"id": id, "agent": "mentor"}));
-        assert_eq!(claimed["status"]["state"], "working", "{claimed}");
+        assert_eq!(claimed["state"], "working", "{claimed}");
     }
 
     fn state(&self, id: &str) -> String {
@@ -235,7 +235,7 @@ fn an_agent_that_heartbeats_keeps_its_task_across_several_lease_lengths() {
     for _ in 0..12 {
         std::thread::sleep(Duration::from_millis(500)); // three lease lengths in all, a heartbeat every quarter lease (slack for a loaded machine)
         let beat = env.hub("heartbeat_task", json!({"id": id, "agent": "mentor"}));
-        assert_eq!(beat["status"]["state"], "working", "{beat}");
+        assert_eq!(beat["state"], "working", "{beat}");
     }
     assert_eq!(
         env.sql(&format!(
@@ -248,7 +248,7 @@ fn an_agent_that_heartbeats_keeps_its_task_across_several_lease_lengths() {
         "update_task",
         json!({"id": id, "agent": "mentor", "state": "completed", "text": "done"}),
     );
-    assert_eq!(done["status"]["state"], "completed", "{done}");
+    assert_eq!(done["state"], "completed", "{done}");
     assert_eq!(
         env.sql(&format!(
             "SELECT COUNT(*) FROM events WHERE task_id = '{id}' AND kind LIKE 'lease_%'"
@@ -290,7 +290,7 @@ fn a_question_waiting_on_the_requester_is_never_swept() {
         "update_task",
         json!({"id": id, "agent": "mentor", "state": "input-required", "text": "which one?"}),
     );
-    assert_eq!(asked["status"]["state"], "input-required", "{asked}");
+    assert_eq!(asked["state"], "input-required", "{asked}");
     std::thread::sleep(Duration::from_secs(5)); // two and a half lease lengths
     assert_eq!(env.state(&id), "input-required");
     assert_eq!(
