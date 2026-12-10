@@ -11,7 +11,7 @@ pub const BACKOFF_BASE_MS: u64 = 15_000;
 pub const BACKOFF_CAP_MS: u64 = 300_000;
 
 /// Reopens allowed per folder per hour: the `reopen` events of the folder (its canonical path) in the last hour.
-pub const FOLDER_REOPEN_CAP_PER_HOUR: u32 = 3;
+pub const FOLDER_REOPEN_CAP_PER_HOUR: u32 = 9;
 
 /// Reopens a single pending row may trigger; a second miss after it gives up.
 pub const ROW_REOPEN_CAP: u32 = 1;

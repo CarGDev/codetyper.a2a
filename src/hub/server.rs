@@ -253,7 +253,7 @@ impl Hub {
     ) -> Option<Result<Value, String>> {
         self.touch_session(identity);
         Some(match name {
-            "register_agent" => self.register_agent(a, gate),
+            "register_agent" => self.register_agent(a, identity, gate),
             "list_agents" => self.list_agents(a, identity),
             "send_message" => self.send_message(a, identity, gate),
             "inbox" => self.inbox(a),

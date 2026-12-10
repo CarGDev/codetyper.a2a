@@ -2,7 +2,7 @@
 //! appears, ended with an explicit event when a newer result replaced them or nobody took them for too long, and the
 //! session count agrees with the backend the result is delivered through.
 use super::super::lease_sweep::tests::{add_task, events, row};
-use super::super::requester_tests::{dispatcher, register};
+use super::super::requester_tests::{dispatcher, dispatcher_with_claude, register};
 use super::super::*;
 use super::PENDING_SCAN_LIMIT;
 
@@ -73,22 +73,38 @@ fn a_session_of_another_backend_is_not_counted_and_does_not_make_two() {
 }
 
 #[test]
-fn a_session_of_only_another_backend_means_none_so_the_rules_see_no_session() {
-    let mut d = dispatcher(vec![]);
+fn a_session_of_the_task_backend_is_sent_through_the_frozen_backend() {
+    let (mut d, sent) = dispatcher_with_claude();
+    register(&d, "orchestrator", "tab-open");
+    claude_session(&d, "tab-claude");
+    finished_with_message(&d, MESSAGE);
+    d.tick().unwrap();
+    assert_eq!(row_state(&d).0, "delivered");
+    assert_eq!(*sent.opencode.lock().unwrap(), ["opencode:tab-open"]);
+    assert!(sent.claude.lock().unwrap().is_empty());
+}
+
+#[test]
+fn a_lone_session_of_another_backend_is_sent_through_its_own_backend() {
+    let (mut d, sent) = dispatcher_with_claude();
     claude_session(&d, "tab-claude");
     finished_with_message(&d, MESSAGE);
     assert_eq!(
         d.requester_session_count(&row(&d, "task-001"), Some("/tmp"))
             .unwrap(),
-        0
+        0,
+        "the task's own backend has no session; the cross-backend fallback delivers"
     );
     d.tick().unwrap();
-    let (status, reason) = row_state(&d);
-    assert_eq!(status, "pending");
+    assert_eq!(row_state(&d).0, "delivered");
     assert_eq!(
-        reason.as_deref(),
-        Some("reopen disabled"),
-        "not 'no open session' after a Deliver step that cannot deliver"
+        *sent.claude.lock().unwrap(),
+        ["claude:tab-claude"],
+        "the chosen Claude session is prompted through the Claude backend"
+    );
+    assert!(
+        sent.opencode.lock().unwrap().is_empty(),
+        "the task's frozen opencode backend must not send to a Claude session"
     );
 }
 

@@ -42,29 +42,20 @@ pub(super) fn outcome_for(step: Step) -> Outcome {
 }
 
 impl Dispatcher {
-    /// Live sessions of the backend the result goes through that run the requester agent in the task's project,
-    /// never one the assignee runs in. The single count every call site uses, so "none" and "two" mean the same
-    /// thing to `requester_session` and to the pending rules (`requester_session` reports both as no session).
+    /// Live sessions of the requester agent in the task's project that run on the task's own backend, never one the
+    /// assignee runs in. The single count every call site uses, so "none" and "two" mean the same thing to
+    /// `requester_session` and to the pending rules. Other backends' sessions are not counted here: a cross-backend
+    /// session is only a fallback target (`usable_cross_backend_requester`), so it never makes a result ambiguous.
     pub(super) fn requester_session_count(&self, t: &TaskRow, directory: Option<&str>) -> R<usize> {
         let Some(dir) = directory else {
             return Ok(0);
         };
-        let live = db::sessions(
-            &self.conn,
-            "WHERE agent = ? AND status = 'live'",
-            &[&t.from_agent],
-        )?;
         let backend = self.backend_for_task(t, &t.from_agent);
-        let mut count = 0;
-        for session in live
-            .into_iter()
-            .filter(|s| s.backend.as_deref() == backend.stored_name())
-        {
-            let in_project = session.directory == dir || same_project(dir, &session.directory);
-            if in_project && !self.is_assignee_session(t, &session.session_id)? {
-                count += 1;
-            }
-        }
+        let count = self
+            .live_requester_rows(t, dir)?
+            .iter()
+            .filter(|row| row.backend.as_deref() == backend.stored_name())
+            .count();
         Ok(count)
     }
 

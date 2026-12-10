@@ -14,7 +14,6 @@ export interface Task {
   directory: string | null;
   question: Question | null;
   hop_capped: boolean;
-  /** Last lines of the running headless turn (absent for opencode runs, which write no log). */
   log?: string[];
 }
 
@@ -23,6 +22,16 @@ export interface Snapshot {
   tasks: Task[];
   progress: { done: number; total: number };
   today: { tokens_in: number; tokens_out: number; cost_usd: number };
-  /** Results waiting for an orchestrator session (absent in an older `oc status --json`). */
   pending?: { waiting: number };
+}
+
+export interface InitialState {
+  submitted: string;
+  working: string;
+  "input-required": string;
+  "auth-required": string;
+  completed: string;
+  failed: string;
+  canceled: string;
+  rejected: string;
 }

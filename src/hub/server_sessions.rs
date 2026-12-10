@@ -71,16 +71,20 @@ impl Hub {
         );
     }
 
-    pub(super) fn register_agent(&self, a: &Args, gate: &Gate) -> Result<Value, String> {
+    pub(super) fn register_agent(
+        &self,
+        a: &Args,
+        identity: &CallerIdentity,
+        gate: &Gate,
+    ) -> Result<Value, String> {
         let name = need(a, "name")?;
-        gate.may_register(
-            name,
-            s(a, "sessionId"),
-            s(a, "directory"),
-            unix_now(),
-            &|session, project| self.session_retired(session, project),
-        )?;
-        self.tx(|| {
+        let session = registered_session(a, identity);
+        let directory = s(a, "directory");
+        gate.may_register(name, session, directory, unix_now(), &|session, project| {
+            self.session_retired(session, project)
+        })?;
+        let registration = session_registration(session, directory);
+        let card = self.tx(|| {
             let card = json!({
                 "name": name,
                 "description": a.get("description").and_then(Value::as_str).unwrap_or(""),
@@ -93,20 +97,30 @@ impl Hub {
                 "INSERT INTO agents (name, card, status, created_at, updated_at) VALUES (?, ?, 'active', ?, ?) ON CONFLICT(name) DO UPDATE SET card = excluded.card, status = 'active', updated_at = excluded.updated_at",
                 params![name, card.to_string(), ts, ts],
             ))?;
-            // A registration comes from an opencode session (backend NULL); the dispatcher's headless Claude
-            // sessions (`backend = 'claude'`) are its own and are never retired here.
-            if let (Some(sid), Some(dir)) = (s(a, "sessionId"), s(a, "directory")) {
-                Self::db_err(self.conn.execute(
-                    "UPDATE sessions SET status='stale' WHERE agent=? AND directory=? AND session_id != ? AND backend IS NULL",
-                    params![name, dir, sid],
-                ))?;
-                Self::db_err(self.conn.execute(
-                    "INSERT INTO sessions (agent, directory, session_id, created_at, last_seen_at) VALUES (?,?,?,?,?) ON CONFLICT(agent, directory, session_id) DO UPDATE SET status='live', last_seen_at = excluded.last_seen_at",
-                    params![name, dir, sid, ts, ts],
-                ))?;
+            if let Some((sid, dir)) = registration {
+                self.record_session(name, sid, dir, &ts)?;
             }
             Ok(card)
+        })?;
+        Ok(match registration {
+            Some(_) => card,
+            None => with_session_note(card),
         })
+    }
+
+    /// Makes `sid` the live session of `name` in `dir`. A registration comes from an opencode session
+    /// (backend NULL); the dispatcher's headless Claude sessions (`backend = 'claude'`) are its own and
+    /// are never retired here.
+    fn record_session(&self, name: &str, sid: &str, dir: &str, ts: &str) -> Result<(), String> {
+        Self::db_err(self.conn.execute(
+            "UPDATE sessions SET status='stale' WHERE agent=? AND directory=? AND session_id != ? AND backend IS NULL",
+            params![name, dir, sid],
+        ))?;
+        Self::db_err(self.conn.execute(
+            "INSERT INTO sessions (agent, directory, session_id, created_at, last_seen_at) VALUES (?,?,?,?,?) ON CONFLICT(agent, directory, session_id) DO UPDATE SET status='live', last_seen_at = excluded.last_seen_at",
+            params![name, dir, sid, ts, ts],
+        ))?;
+        Ok(())
     }
 
     /// Agent names with a live session in `dir`'s project. Scoped to a given directory and never
@@ -208,4 +222,29 @@ pub(super) fn seed_agent_cards(conn: &Connection, dir: &Path) {
             params![name, card.to_string(), now(), now()],
         );
     }
+}
+
+/// Returned (never stored) when a registration wrote no session row, so the caller can tell that its
+/// card is listed but it is not reachable as a live session.
+pub(super) const NO_SESSION_NOTE: &str =
+    "no session row was recorded: pass sessionId and directory to register a live session";
+
+/// The session a registration records: the `sessionId` argument when given, else the transport's own
+/// authenticated session. Without either, the registration still succeeds as a card-only one.
+fn registered_session<'a>(a: &'a Args, identity: &'a CallerIdentity) -> Option<&'a str> {
+    s(a, "sessionId").or_else(|| identity.session())
+}
+
+/// The `(session, directory)` pair to write to `sessions`. A session row needs both: a session id is
+/// only unique within a project, so without a directory nothing is written.
+fn session_registration<'a>(
+    session: Option<&'a str>,
+    directory: Option<&'a str>,
+) -> Option<(&'a str, &'a str)> {
+    session.zip(directory)
+}
+
+fn with_session_note(mut card: Value) -> Value {
+    card["note"] = json!(NO_SESSION_NOTE);
+    card
 }

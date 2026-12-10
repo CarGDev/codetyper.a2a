@@ -199,6 +199,19 @@ fn live_sleeper() -> std::process::Child {
 fn shutdown_waits_for_the_last_opencode_then_ends_everything() {
     let dir = sandbox("shutdown");
     let c = seed(&dir);
+    // `oc` runs from the test's own folder, so the running session must belong to that folder; a session of
+    // another project must survive the shutdown
+    let folder = std::env::current_dir().unwrap().display().to_string();
+    c.execute(
+        "UPDATE sessions SET directory = ? WHERE session_id = 'ses_m1'",
+        [&folder],
+    )
+    .unwrap();
+    c.execute(
+        "INSERT INTO sessions (agent, directory, session_id, created_at) VALUES ('mentor','/tmp/projy','ses_other','t')",
+        [],
+    )
+    .unwrap();
     // two opencodes are running (their pids are registered as clients)
     let (mut a, mut b) = (live_sleeper(), live_sleeper());
     let clients = dir.join("d.pid.clients");
@@ -238,6 +251,14 @@ fn shutdown_waits_for_the_last_opencode_then_ends_everything() {
         )
         .unwrap();
     assert_eq!(st, "ended");
+    let other: String = c
+        .query_row(
+            "SELECT status FROM sessions WHERE session_id='ses_other'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(other, "live", "another project's session is not retired");
     let _ = (a.kill(), b.kill(), a.wait(), b.wait());
     let _ = std::fs::remove_dir_all(&dir);
 }

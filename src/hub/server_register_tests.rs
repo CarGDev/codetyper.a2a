@@ -2,6 +2,7 @@
 //! primary may write it, for its own credential's session and project; `Gate::Open` is unchanged.
 use super::*;
 use crate::hub::auth::AuthenticatedCaller;
+use crate::hub::server::server_sessions::NO_SESSION_NOTE;
 
 const DENIED: &str = "denied: the primary agent session is registered by the runtime";
 
@@ -332,4 +333,148 @@ fn names_with_invisible_format_characters_are_refused_under_an_enforced_gate() {
         );
     }
     assert_ne!(dump(&h), before);
+}
+
+fn register_as(
+    hub: &Hub,
+    gate: &Gate,
+    identity: &CallerIdentity,
+    v: Value,
+) -> Result<Value, String> {
+    hub.call_with_identity("register_agent", v.as_object().unwrap(), identity, gate)
+        .expect("tool exists")
+}
+
+fn register_with_identity(hub: &Hub, identity: &CallerIdentity, v: Value) -> Result<Value, String> {
+    register_as(hub, &Gate::Open, identity, v)
+}
+
+#[test]
+fn a_registration_without_a_session_argument_records_the_transport_session() {
+    let h = hub("identity-session");
+    let identity = CallerIdentity::from_transport(Some("opencode"), Some("transport-s".into()));
+    assert!(
+        register_with_identity(&h, &identity, json!({"name": "build", "directory": "/p"})).is_ok()
+    );
+    assert_eq!(
+        sessions_of(&h, "build"),
+        vec![("/p".into(), "transport-s".into(), "live".into())]
+    );
+}
+
+#[test]
+fn the_session_argument_wins_over_the_transport_session() {
+    let h = hub("argument-wins");
+    let identity = CallerIdentity::from_transport(Some("opencode"), Some("transport-s".into()));
+    assert!(
+        register_with_identity(
+            &h,
+            &identity,
+            json!({"name": "build", "sessionId": "arg-s", "directory": "/p"})
+        )
+        .is_ok()
+    );
+    assert_eq!(
+        sessions_of(&h, "build"),
+        vec![("/p".into(), "arg-s".into(), "live".into())]
+    );
+}
+
+#[test]
+fn a_registration_with_no_session_anywhere_succeeds_card_only_with_a_visible_note() {
+    let h = hub("no-session");
+    let result = register_with_identity(
+        &h,
+        &CallerIdentity::Unknown,
+        json!({"name": "build", "directory": "/p"}),
+    )
+    .unwrap();
+    assert_eq!(result["note"], json!(NO_SESSION_NOTE));
+    assert!(sessions_of(&h, "build").is_empty());
+    let stored: String = h
+        .conn
+        .query_row("SELECT card FROM agents WHERE name = 'build'", [], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    assert!(!stored.contains("note"), "the note is returned, not stored");
+}
+
+#[test]
+fn a_recorded_session_carries_no_note() {
+    let h = hub("recorded-no-note");
+    let result = register_with_identity(
+        &h,
+        &CallerIdentity::Unknown,
+        json!({"name": "build", "sessionId": "s1", "directory": "/p"}),
+    )
+    .unwrap();
+    assert!(result.get("note").is_none());
+}
+
+#[test]
+fn a_registration_without_a_directory_keeps_its_card_and_writes_no_session() {
+    let h = hub("no-dir-card");
+    let identity = CallerIdentity::from_transport(Some("opencode"), Some("transport-s".into()));
+    assert!(register_with_identity(&h, &identity, json!({"name": "build"})).is_ok());
+    assert!(sessions_of(&h, "build").is_empty());
+}
+
+#[test]
+fn an_enforced_primary_registers_the_identity_session_its_credential_holds() {
+    let h = hub("enforced-identity");
+    let now = chrono::Utc::now().timestamp();
+    let gate = credential(now);
+    let identity = CallerIdentity::from_transport(Some("opencode"), Some("s1".into()));
+    assert!(
+        register_as(
+            &h,
+            &gate,
+            &identity,
+            json!({"name": "orchestrator", "directory": "/p"})
+        )
+        .is_ok()
+    );
+    assert_eq!(
+        sessions_of(&h, "orchestrator"),
+        vec![("/p".into(), "s1".into(), "live".into())]
+    );
+}
+
+#[test]
+fn an_enforced_primary_with_a_foreign_identity_session_is_denied_and_changes_nothing() {
+    let h = hub("enforced-foreign");
+    let now = chrono::Utc::now().timestamp();
+    let gate = credential(now);
+    let before = dump(&h);
+    let identity = CallerIdentity::from_transport(Some("opencode"), Some("other".into()));
+    assert_eq!(
+        register_as(
+            &h,
+            &gate,
+            &identity,
+            json!({"name": "orchestrator", "directory": "/p"})
+        ),
+        Err(DENIED.to_string())
+    );
+    assert_eq!(dump(&h), before);
+    assert_eq!(dump(&h), before);
+}
+
+#[test]
+fn an_enforced_primary_with_no_identity_session_is_denied_and_changes_nothing() {
+    let h = hub("enforced-unknown");
+    let now = chrono::Utc::now().timestamp();
+    let gate = credential(now);
+    let before = dump(&h);
+    assert_eq!(
+        register_as(
+            &h,
+            &gate,
+            &CallerIdentity::Unknown,
+            json!({"name": "orchestrator", "directory": "/p"})
+        ),
+        Err(DENIED.to_string())
+    );
+    assert_eq!(dump(&h), before);
 }

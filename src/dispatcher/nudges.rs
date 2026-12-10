@@ -186,10 +186,16 @@ impl Dispatcher {
                 return Ok(());
             }
         };
+        // a requester session picked by the cross-backend fallback is sent through its own runtime
+        let send_backend = if kind == "assignee" {
+            backend_name.to_owned()
+        } else {
+            self.requester_send_backend(t, &session, backend_name)?
+        };
         let style = self
             .backends
             .iter()
-            .find(|b| b.name() == backend_name)
+            .find(|b| b.name() == send_backend)
             .map(|b| b.as_ref())
             .unwrap_or_else(|| self.backend_for(target))
             .style();
@@ -203,7 +209,7 @@ impl Dispatcher {
             self.finish_nudge(&key, "delivered", 0, None);
             return Ok(());
         }
-        match self.deliver_named(backend_name, &session, target, directory, &text) {
+        match self.deliver_named(&send_backend, &session, target, directory, &text) {
             Ok(true) => {
                 self.finish_nudge(&key, "delivered", 0, None);
                 if kind == "assignee" {
@@ -217,7 +223,7 @@ impl Dispatcher {
                     t.state
                 ));
                 if let (true, Some(d)) = (kind == "assignee", directory) {
-                    if let Some(backend) = self.backends.iter().find(|b| b.name() == backend_name) {
+                    if let Some(backend) = self.backends.iter().find(|b| b.name() == send_backend) {
                         backend.request_tab(&session, target, d);
                     }
                 }

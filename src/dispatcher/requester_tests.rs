@@ -1,20 +1,26 @@
 //! A result may only wake a session that really runs the requester agent, never another agent's tab.
 use super::*;
 use crate::opencode::SessionInfo;
+use std::sync::{Arc, Mutex};
 
 const DIR: &str = "/tmp";
 
-/// Stands in for opencode: knows which agent each session id is running.
+/// What each fake backend sent, as `backend:session`, in order.
+pub(super) type SentLog = Arc<Mutex<Vec<String>>>;
+
+/// Stands in for a runtime backend: knows which agent each session id is running and records every send.
 struct Fake {
+    name: &'static str,
     sessions: Vec<(&'static str, &'static str)>,
     created: &'static str,
     /// Makes every send fail with this error, as a refusal or a transport error would.
     refuse_with: Option<&'static str>,
+    sent: SentLog,
 }
 
 impl Backend for Fake {
     fn name(&self) -> &'static str {
-        "opencode"
+        self.name
     }
     fn style(&self) -> backend::Style {
         backend::Style {
@@ -33,12 +39,16 @@ impl Backend for Fake {
     }
     fn send(
         &self,
-        _s: &str,
+        session: &str,
         _a: &str,
         _d: Option<&str>,
         _t: &str,
         _registration: backend::Registration,
     ) -> backend::R<bool> {
+        self.sent
+            .lock()
+            .unwrap()
+            .push(format!("{}:{session}", self.name));
         match self.refuse_with {
             Some(why) => Err(why.to_owned()),
             None => Ok(true),
@@ -64,13 +74,19 @@ impl Backend for Fake {
     }
 }
 
-pub(super) fn dispatcher(sessions: Vec<(&'static str, &'static str)>) -> Dispatcher {
+/// A fresh, empty folder for one test's hub database.
+pub(super) fn fresh_dir() -> std::path::PathBuf {
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let dir = std::env::temp_dir().join(format!("a2a-requester-{}-{n}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    dispatcher_in(&dir, sessions)
+    dir
+}
+
+pub(super) fn dispatcher(sessions: Vec<(&'static str, &'static str)>) -> Dispatcher {
+    let sent = SentLog::default();
+    dispatcher_with_backends(&fresh_dir(), vec![fake("opencode", sessions, &sent)])
 }
 
 /// A dispatcher over the hub database in `dir` (created if missing); several can share one folder.
@@ -78,6 +94,44 @@ pub(super) fn dispatcher_in(
     dir: &std::path::Path,
     sessions: Vec<(&'static str, &'static str)>,
 ) -> Dispatcher {
+    let sent = SentLog::default();
+    dispatcher_with_backends(dir, vec![fake("opencode", sessions, &sent)])
+}
+
+/// One fake backend named `name` that knows `sessions` and records its sends into `sent`.
+pub(super) fn fake(
+    name: &'static str,
+    sessions: Vec<(&'static str, &'static str)>,
+    sent: &SentLog,
+) -> Box<dyn Backend> {
+    Box::new(Fake {
+        name,
+        sessions,
+        created: "new-build",
+        refuse_with: None,
+        sent: Arc::clone(sent),
+    })
+}
+
+/// The task's default backend (opencode) and a Claude Code backend, each recording its own sends.
+pub(super) struct TwoBackends {
+    pub(super) opencode: SentLog,
+    pub(super) claude: SentLog,
+}
+
+pub(super) fn dispatcher_with_claude() -> (Dispatcher, TwoBackends) {
+    let logs = TwoBackends {
+        opencode: SentLog::default(),
+        claude: SentLog::default(),
+    };
+    let backends = vec![
+        fake("opencode", vec![], &logs.opencode),
+        fake("claude", vec![], &logs.claude),
+    ];
+    (dispatcher_with_backends(&fresh_dir(), backends), logs)
+}
+
+fn dispatcher_with_backends(dir: &std::path::Path, backends: Vec<Box<dyn Backend>>) -> Dispatcher {
     let conn = db::open(&dir.join("hub.db")).unwrap();
     for agent in ["orchestrator", "build"] {
         db::ensure_agent(&conn, agent).unwrap();
@@ -91,11 +145,7 @@ pub(super) fn dispatcher_in(
         reopener: Box::new(reopen::NoReopener),
         feed: Default::default(),
         active: (None, HashSet::new()),
-        backends: vec![Box::new(Fake {
-            sessions,
-            created: "new-build",
-            refuse_with: None,
-        })],
+        backends,
     }
 }
 
@@ -104,6 +154,16 @@ pub(super) fn register(d: &Dispatcher, agent: &str, session: &str) {
         .execute(
             "INSERT INTO sessions (agent, directory, session_id, backend, created_at) VALUES (?,?,?,NULL,'t')",
             rusqlite::params![agent, DIR, session],
+        )
+        .unwrap();
+}
+
+/// Like `register`, but the row is tagged with `backend` (`claude`) instead of the opencode default.
+pub(super) fn register_backend(d: &Dispatcher, agent: &str, session: &str, backend: &str) {
+    d.conn
+        .execute(
+            "INSERT INTO sessions (agent, directory, session_id, backend, created_at) VALUES (?,?,?,?,'t')",
+            rusqlite::params![agent, DIR, session, backend],
         )
         .unwrap();
 }
@@ -207,6 +267,44 @@ fn without_a_valid_requester_the_result_stays_in_the_hub() {
     let d = dispatcher(vec![]);
     assert_eq!(d.requester_session(&task(None), Some(DIR)).unwrap(), None);
     assert_eq!(d.requester_session(&task(None), None).unwrap(), None);
+}
+
+#[test]
+fn a_live_session_under_a_different_backend_still_receives_a_completed_result() {
+    let d = dispatcher(vec![]);
+    register_backend(&d, "orchestrator", "ses-claude", "claude");
+    let got = d.requester_session(&task(None), Some(DIR)).unwrap();
+    assert_eq!(got.as_deref(), Some("ses-claude"));
+}
+
+#[test]
+fn a_session_of_another_backend_does_not_make_the_result_ambiguous() {
+    let d = dispatcher(vec![]);
+    register(&d, "orchestrator", "ses-opencode");
+    register_backend(&d, "orchestrator", "ses-claude", "claude");
+    assert_eq!(
+        d.requester_session_count(&task(None), Some(DIR)).unwrap(),
+        1
+    );
+    assert_eq!(
+        d.requester_session(&task(None), Some(DIR))
+            .unwrap()
+            .as_deref(),
+        Some("ses-opencode")
+    );
+}
+
+#[test]
+fn two_sessions_of_the_task_backend_stay_ambiguous_beside_another_backend() {
+    let d = dispatcher(vec![]);
+    register(&d, "orchestrator", "ses-opencode-a");
+    register(&d, "orchestrator", "ses-opencode-b");
+    register_backend(&d, "orchestrator", "ses-claude", "claude");
+    assert_eq!(
+        d.requester_session_count(&task(None), Some(DIR)).unwrap(),
+        2
+    );
+    assert_eq!(d.requester_session(&task(None), Some(DIR)).unwrap(), None);
 }
 
 #[test]

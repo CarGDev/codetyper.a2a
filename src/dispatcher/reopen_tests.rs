@@ -150,12 +150,13 @@ fn the_fourth_reopen_in_a_folder_within_an_hour_is_held() {
     let dir = scratch("cap");
     let mut d = dispatcher_in(&dir, vec![]);
     let calls = arm(&mut d, &dir, None);
-    for id in ["task-001", "task-002", "task-003", "task-004"] {
+    let ids: Vec<String> = (1..=10).map(|n| format!("task-{n:03}")).collect();
+    for id in &ids {
         finished(&d, id);
     }
     d.tick().unwrap();
-    assert_eq!(calls.lock().unwrap().len(), 3);
-    let held = ["task-001", "task-002", "task-003", "task-004"]
+    assert_eq!(calls.lock().unwrap().len(), 9);
+    let held = ids
         .iter()
         .filter(|id| state(&d, id).1.as_deref() == Some("reopen cap"))
         .count();
@@ -228,6 +229,34 @@ fn a_session_that_appears_just_before_the_spawn_stops_the_reopen() {
     .unwrap();
     assert_eq!(calls.lock().unwrap().len(), 0);
     assert_eq!(state(&d, "task-001").2, 0, "nothing was recorded either");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// An input-required task is a requester wake too (dispatcher.rs's `BLOCKING_STATES`), through the same
+/// `requester_session` lookup `reopen_row` uses: a live session already registered must be delivered to
+/// directly, never via the reopener, for this state exactly as for a completed task.
+#[test]
+fn an_input_required_task_delivers_to_the_live_session_without_reopening() {
+    let dir = scratch("blocked");
+    let mut d = dispatcher_in(&dir, vec![("tab-orch", "orchestrator")]);
+    let calls = arm(&mut d, &dir, None);
+    register(&d, "orchestrator", "tab-orch");
+    add_task(&d, "task-001", "input-required", None, 0);
+    d.conn
+        .execute(
+            "UPDATE tasks SET updated_at = ?, status_message = ? WHERE id = ?",
+            rusqlite::params![db::now(), MESSAGE, "task-001"],
+        )
+        .unwrap();
+    d.tick().unwrap();
+    assert_eq!(
+        calls.lock().unwrap().len(),
+        0,
+        "a live session exists: the reopener must never be called"
+    );
+    let (status, _, _) = state(&d, "task-001");
+    assert_eq!(status, "delivered");
+    assert_eq!(events(&d, "task-001", "reopen"), 0);
     let _ = std::fs::remove_dir_all(&dir);
 }
 

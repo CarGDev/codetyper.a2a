@@ -236,7 +236,7 @@ checks the hub every 3 s and talks to the OpenCode server API:
   `no_session` message (state `input-required`) and the requester is woken. A wake-up for a requester with no valid
   session (or two) is not dropped: it stays `pending` (15 s, 30 s ... capped at 300 s between tries, one dispatcher note in
   the task history) and is delivered once, when exactly one requester session of the result's backend exists. When there is none the dispatcher
-  reopens an orchestrator session for the folder once (event `reopen`, argv array, no shell, fixed prompt; at most 3 per
+  reopens an orchestrator session for the folder once (event `reopen`, argv array, no shell, fixed prompt; at most 9 per
   folder per hour; `reopen_failed` on a failed start), then delivers; if still none the row ends (`pending_gave_up`, note
   "run oc status or reopen an orchestrator tab"). A pending row ends with an event
   (`pending_superseded` when the task got a newer result, `pending_expired` after `DISPATCH_PENDING_MAX_AGE_SECS`, 7 days

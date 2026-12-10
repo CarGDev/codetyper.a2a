@@ -1,5 +1,5 @@
 import { Snapshot, Task } from "./interfaces/panel.interface";
-import { OPEN } from "./constants/panel";
+import { OPEN, PALETTE, NAMED, INITIAL_STATE, cost } from "./constants/panel";
 
 export const isOpen = (t: Task): boolean => OPEN.includes(t.state);
 export const waiting = (s: Snapshot): Task[] =>
@@ -27,47 +27,39 @@ export const bar = (done: number, total: number, width = 12): string =>
 export const MIN_LOG_ROWS = 10;
 const CHROME_ROWS = 4;
 
-/** Log lines per running task: the terminal rows shared between them, never under the minimum. */
 export const logRows = (rows: number, running: number): number =>
-  Math.max(
-    MIN_LOG_ROWS,
-    Math.floor(rows / Math.max(1, running)) - CHROME_ROWS,
-  );
+  Math.max(MIN_LOG_ROWS, Math.floor(rows / Math.max(1, running)) - CHROME_ROWS);
 
-/** `6.0 / 12` */
 export const progressLabel = (done: number, total: number): string =>
   `${done.toFixed(1)} / ${total}`;
 
-export const glyph = (state: string): string =>
-  ({
-    submitted: "…",
-    working: "▶",
-    "input-required": "?",
-    "auth-required": "?",
-    completed: "✓",
-    failed: "✗",
-    canceled: "–",
-    rejected: "–",
-  })[state] ?? "·";
+export const glyph = (state: string): string => {
+  const hasState = Object.prototype.hasOwnProperty.call(INITIAL_STATE, state);
+  if (!hasState) {
+    return ".";
+  }
+  return INITIAL_STATE[state as keyof typeof INITIAL_STATE];
+};
 
-export const tokens = (n: number): string =>
-  n >= 1_000_000
-    ? `${(n / 1e6).toFixed(1)}M`
-    : n >= 1_000
-      ? `${(n / 1e3).toFixed(1)}k`
-      : String(n);
+export const tokens = (n: number): string => {
+  if (n >= 1_000_000) {
+    return `${(n / 1e6).toFixed(1)}M`;
+  }
+  if (n >= 1_000) {
+    return `${(n / 1e3).toFixed(1)}k`;
+  }
+  return String(n);
+};
 
-export const cost = (usd: number): string =>
-  `~$${usd.toFixed(usd >= 1 ? 2 : 4)}`;
-
-export const statusLine = (s: Snapshot): string => {
-  const open = s.tasks.filter(isOpen).length;
-  const t = s.today.tokens_in + s.today.tokens_out;
-  const base = `a2a ${s.dispatcher ? "●" : "○"} ${open} open · ${cost(s.today.cost_usd)} · ${tokens(t)} tok today`;
-  const waitingResults = s.pending?.waiting ?? 0;
-  return waitingResults > 0
-    ? `${base} · ${waitingResults} results waiting`
-    : base;
+export const statusLine = (snap: Snapshot): string => {
+  const open = snap.tasks.filter(isOpen).length;
+  const token = snap.today.tokens_in + snap.today.tokens_out;
+  const base = `a2a ${snap.dispatcher ? "●" : "○"} ${open} open · ${cost(snap.today.cost_usd)} · ${tokens(token)} tok today`;
+  const waitingResults = snap.pending?.waiting ?? 0;
+  if (waitingResults > 0) {
+    return `${base} · ${waitingResults} results waiting`;
+  }
+  return base;
 };
 
 export type Change = { kind: "input" | "done" | "failed" | "cap"; task: Task };
@@ -92,26 +84,6 @@ export const changes = (seen: Map<string, string>, s: Snapshot): Change[] => {
   }
   return out;
 };
-
-const NAMED: Record<string, string> = {
-  primary: "#7aa2f7",
-  secondary: "#bb9af7",
-  accent: "#2ac3de",
-  success: "#9ece6a",
-  warning: "#e0af68",
-  error: "#f7768e",
-  info: "#7dcfff",
-};
-const PALETTE = [
-  "#7aa2f7",
-  "#bb9af7",
-  "#2ac3de",
-  "#9ece6a",
-  "#e0af68",
-  "#f7768e",
-  "#7dcfff",
-  "#ff9e64",
-];
 
 /** The `color:` of an agent file's frontmatter (hex or a theme name), as hex; undefined when absent. */
 export const frontmatterColor = (md: string): string | undefined => {

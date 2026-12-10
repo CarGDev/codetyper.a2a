@@ -23,7 +23,7 @@ needs to know how another one is built. The protocol agents follow is in [`a2a/P
 | `oc stop`              | stop this home's registered dispatchers and the pid-file owner (after an upgrade `oc` then starts the current one) |
 | `oc continue <ctx>`    | allow more hops for a context that hit the hop cap                  |
 | `oc trace <task>`      | timeline of one task (id or 8-character prefix): sender, claim, delivery, state changes, duration |
-| `oc shutdown`          | end everything: cancel open tasks, interrupt running turns, retire sessions, stop the dispatcher (runs automatically when the last opencode exits, unless a Claude Code turn or an open task on a Claude agent is still live, in which case the dispatcher and the `a2a-status` window stay up; `A2A_KEEP_RUNNING=1` disables, `--force` ends everything) |
+| `oc shutdown`          | end everything: cancel open tasks, interrupt running turns, retire this folder's project sessions, stop the dispatcher (runs automatically when the last opencode exits, unless a Claude Code turn or an open task on a Claude agent is still live, in which case the dispatcher and the `a2a-status` window stay up; `A2A_KEEP_RUNNING=1` disables, `--force` ends everything) |
 | `oc cancel`            | cancel open tasks (`--all`, task ids, `--context`, `--dir`) and interrupt the turns working on them |
 | `oc stats`             | coloured per-agent table, most tokens first, with a share bar: tasks, average duration (`3m 46s`), tokens in/out (`1.3M/13.1k`) and cost (opencode's figure, or an estimate from the price table when it reports 0); unknown values stay blank |
 | `oc stats --model`     | the same table per model, one titled table per tool (`opencode`, `claude code`), each with its own total (read from the `events.model` / `events.source` columns of the hub database, schema v6): tokens in/out, share bar, cost, turns, tasks and agents that used it; opencode events without a recorded model are grouped as `unknown`. It first reads new Claude Code transcripts (`$CLAUDE_CONFIG_DIR` or `~/.claude`, `projects/**/*.jsonl`) into the hub, once per message id, so reruns add nothing; the `claude code` table shows `in` (non-cached input), `out` and `cache r/w` apart, with `sessions` instead of `tasks` (schema v6), and its cost is an estimate that prices cache reads at 0.1x and cache writes at 1.25x (5 minutes) / 2x (1 hour) of the input price, blank for models the price table does not list. Transcripts omit some calls Claude Code bills (side queries), so totals can sit below `/usage`. A transcript that cannot be read only prints a warning |
@@ -113,9 +113,16 @@ session"), and it is delivered exactly once as soon as a single valid requester 
 cap stays held until `oc continue`. A pending result is looked at whatever the age of its task. It ends (never silently:
 an event `pending_superseded` or `pending_expired` and a reason in the row) when the task got a newer result, or when
 no session appeared for `DISPATCH_PENDING_MAX_AGE_SECS` (default 7 days). If no session exists, the dispatcher reopens an orchestrator tab for that folder once per result
-(`oc open-project`, tmux only, a fixed prompt, never task text), at most 3 times per folder per hour, never when the hop
+(`oc open-project`, tmux only, a fixed prompt, never task text), at most 9 times per folder per hour, never when the hop
 cap holds the result or two sessions make it ambiguous, and never for Claude results (`DISPATCH_REOPEN=0` turns it
 off). If that produces no session the result stays in the hub and the task history says so.
+
+**Session liveness.** Each hub call that carries a session id revives only that session's own `sessions` row to `live`
+(`Hub::touch_session`), so a session that is still running is not held as gone. The hub can revive a row only if the
+session has one. The orchestrator calls `a2a_register_agent` at every startup and resume, which creates or refreshes that
+row; without it the hub has nothing to revive and pending results wait. `a2a_list_agents` with a `directory` argument
+shows `live` per agent. `oc` shutdown retires, and interrupts the running turns of, only the folder's project sessions. Task
+cancellation and the dispatcher stop stay hub-wide by design (deferred, not fixed).
 
 ## Harness engineering
 

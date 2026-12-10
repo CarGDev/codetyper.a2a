@@ -1,6 +1,11 @@
 //! Which session a task goes to: the assignee's own, the requester's, and delivery into it.
 use super::*;
 
+/// The runtime a `sessions` row belongs to; a NULL backend is opencode.
+fn row_backend_name(row: &db::SessionRow) -> &str {
+    row.backend.as_deref().unwrap_or("opencode")
+}
+
 impl Dispatcher {
     /// The registered, still existing session of `agent` for the project of `dir`.
     pub(super) fn agent_session(&self, agent: &str, dir: &str) -> R<Option<String>> {
@@ -113,7 +118,82 @@ impl Dispatcher {
         if self.requester_session_count(t, Some(dir))? > 1 {
             return Ok(None);
         }
-        self.agent_session_with(t, &t.from_agent, dir)
+        if let Some(id) = self.agent_session_with(t, &t.from_agent, dir)? {
+            return Ok(Some(id));
+        }
+        self.usable_cross_backend_requester(t, dir)
+    }
+
+    /// The single usable requester session in `dir` under any backend. The session found here is sent through its own
+    /// row's backend, not the task's frozen one (`requester_send_backend`); each row is judged by its own backend.
+    /// Read-only: an unusable row is left for `agent_session_backend` to retire.
+    fn usable_cross_backend_requester(&self, t: &TaskRow, dir: &str) -> R<Option<String>> {
+        let usable: Vec<db::SessionRow> = self
+            .live_requester_rows(t, dir)?
+            .into_iter()
+            .filter(|r| self.row_is_usable(r))
+            .collect();
+        let [only] = usable.as_slice() else {
+            return Ok(None);
+        };
+        log(&format!(
+            "cross-backend requester session for {} in {dir}: the task's backend found none, using the live {} session instead",
+            t.from_agent,
+            only.backend.as_deref().unwrap_or("opencode")
+        ));
+        Ok(Some(only.session_id.clone()))
+    }
+
+    /// Live sessions of the requester agent in `dir`'s project under any backend, never the assignee's own.
+    pub(super) fn live_requester_rows(&self, t: &TaskRow, dir: &str) -> R<Vec<db::SessionRow>> {
+        let live = db::sessions(
+            &self.conn,
+            "WHERE agent = ? AND status = 'live' ORDER BY created_at DESC",
+            &[&t.from_agent],
+        )?;
+        let mut rows = Vec::new();
+        for row in live {
+            let in_project = row.directory == dir || same_project(dir, &row.directory);
+            if in_project && !self.is_assignee_session(t, &row.session_id)? {
+                rows.push(row);
+            }
+        }
+        Ok(rows)
+    }
+
+    /// The backend that sends a requester delivery. A session that the cross-backend fallback chose is sent through its
+    /// own row's backend, because only that runtime can take a prompt for that session. Any other session keeps the
+    /// task's frozen backend. The frozen backend in `contexts.metadata` is never changed here.
+    pub(super) fn requester_send_backend(
+        &self,
+        t: &TaskRow,
+        session: &str,
+        frozen: &str,
+    ) -> R<String> {
+        let rows = db::sessions(
+            &self.conn,
+            "WHERE agent = ? AND session_id = ? AND status = 'live'",
+            &[&t.from_agent, session],
+        )?;
+        let Some(own) = rows.first() else {
+            return Ok(frozen.to_owned());
+        };
+        if rows.iter().any(|r| row_backend_name(r) == frozen) {
+            return Ok(frozen.to_owned());
+        }
+        Ok(row_backend_name(own).to_owned())
+    }
+
+    /// Whether the row's own backend (its stored name; NULL = opencode) still finds its session usable.
+    fn row_is_usable(&self, row: &db::SessionRow) -> bool {
+        let name = row.backend.as_deref().unwrap_or("opencode");
+        if let Some(configured) = self.backends.iter().find(|b| b.name() == name) {
+            return configured.session_state(&row.session_id, &row.directory)
+                == SessionState::Usable;
+        }
+        backend::for_stored(row.backend.as_deref()).is_some_and(|b| {
+            b.session_state(&row.session_id, &row.directory) == SessionState::Usable
+        })
     }
 
     /// Is `session` one the task's assignee runs in? A result must never wake it.

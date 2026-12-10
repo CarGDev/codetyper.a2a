@@ -164,7 +164,7 @@ err 'agent' is required
 ok {"artifacts":[],"blockedBy":[],"dependencyState":"none","directory":"/p","from":"orchestrator","fromSession":null,"history":[{"from":"orchestrator","parts":[{"text":"t"}],"role":"user"}],"historyTotal":2,"status":{"message":{"from":"build","parts":[{"text":"r1"}],"role":"agent"},"state":"submitted"},"to":"build"}
 ok {"count":1,"tasks":[{"artifacts":[],"blockedBy":[],"dependencyState":"none","from":"orchestrator","preview":"no","state":"canceled","to":"build"}]}
 ok {"as":"assignee","count":1,"tasks":[{"artifacts":[],"directory":"/p","from":"orchestrator","fromSession":null,"history":[{"from":"orchestrator","parts":[{"text":"t"}],"role":"user"},{"from":"build","parts":[{"text":"r1"}],"role":"agent"}],"historyTotal":2,"status":{"message":{"from":"build","parts":[{"text":"r1"}],"role":"agent"},"state":"submitted"},"to":"build"}]}
-ok {"description":"d","name":"build","skills":[],"source":"registered","tags":[]}"#;
+ok {"description":"d","name":"build","note":"no session row was recorded: pass sessionId and directory to register a live session","skills":[],"source":"registered","tags":[]}"#;
 const GOLDEN_REQUESTER: &str = r#"ok {"blockedBy":[],"dependencyState":"none","from":"orchestrator","state":"submitted","to":"build","version":1}
 ok {"blockedBy":[],"dependencyState":"none","from":"orchestrator","state":"canceled","to":"build","version":1}
 ok {"blockedBy":[],"dependencyState":"none","from":"orchestrator","state":"submitted","to":"build","version":0}"#;

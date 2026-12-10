@@ -92,14 +92,14 @@ fn the_folder_cap_holds_across_spellings_of_one_folder() {
         base.join("link").display().to_string(),
         format!("{}/./", proj.display()),
     ];
-    for (n, folder) in spellings.iter().enumerate() {
-        finished_in(&d, &format!("task-00{n}"), folder);
+    for n in 0..10 {
+        finished_in(&d, &format!("task-{n:03}"), &spellings[n % spellings.len()]);
     }
     d.tick().unwrap();
     assert_eq!(
         calls.lock().unwrap().len(),
-        3,
-        "three openers in an hour, not four"
+        9,
+        "nine openers in an hour, not ten"
     );
     let held: i64 = d
         .conn

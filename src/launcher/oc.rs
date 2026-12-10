@@ -14,8 +14,8 @@
 //!   oc cancel <--all | task... | --context <ctx> | --dir <folder>> [--no-interrupt] [--yes]
 //!                       cancel open tasks and stop the turns that are working on them
 //!   oc shutdown [--force]
-//!                       end this setup: cancel open tasks, interrupt running turns, retire the
-//!                       sessions, stop the dispatcher and close the status tab. Runs by itself when
+//!                       end this setup: cancel open tasks, interrupt running turns, retire this
+//!                       folder's project sessions, stop the dispatcher and close the status tab. Runs by itself when
 //!                       the last opencode started through `oc` exits, unless Claude Code work is still
 //!                       live; A2A_KEEP_RUNNING=1 disables, --force ends it regardless)
 //!   oc status --json [--dir <folder>]
@@ -33,6 +33,7 @@
 //! Env: A2A_DB, OPENCODE_BIN, DISPATCH_MAX_HOPS
 use crate::dispatcher::backend;
 use crate::hub::db;
+use crate::hub::project::same_project;
 use crate::{opencode, paths, sys};
 use std::process::{Command, Stdio};
 
@@ -412,8 +413,8 @@ fn live_clients() -> Vec<u32> {
 }
 
 /// An opencode that was registered (pid `me`) is done: when no other one is left, end everything
-/// this setup started. `force` ends it regardless of other opencodes.
-fn shutdown_if_last(me: u32, force: bool) -> i32 {
+/// this setup started in the project of `dir`. `force` ends it regardless of other opencodes.
+fn shutdown_if_last(me: u32, force: bool, dir: &str) -> i32 {
     if me != 0 {
         let _ = std::fs::remove_file(clients_dir().join(me.to_string()));
     }
@@ -425,35 +426,21 @@ fn shutdown_if_last(me: u32, force: bool) -> i32 {
     if !force && (!others.is_empty() || super::live_work::claude_work_live()) {
         return 0;
     }
-    shutdown()
+    shutdown(dir)
 }
 
 /// tmux target for the live-status window: `=` makes the name match exactly, never as a prefix.
 const STATUS_WINDOW_EXACT: &str = "=a2a-status";
 
-/// Cancel open tasks, interrupt every running turn, retire the sessions, stop the dispatcher and
-/// close the live-status tab.
-fn shutdown() -> i32 {
+/// Cancel open tasks, interrupt the running turns of the sessions in the project of `dir`, retire those sessions,
+/// stop the dispatcher and close the live-status tab. Sessions of other projects stay live.
+fn shutdown(dir: &str) -> i32 {
     // open tasks and the turns working on them
     let (_, interrupted) = cancel_inner(&["--all".to_string(), "--yes".to_string()]);
     if let Ok(d) = db::open(&paths::db_path()) {
-        // any other turn of a session this setup opened is still spending tokens
-        let running = backend::running_everywhere();
-        for r in db::sessions(&d, "WHERE status = 'live'", &[]).unwrap_or_default() {
-            let Some(runtime) = backend::for_stored(r.backend.as_deref()) else {
-                continue;
-            };
-            if running.contains(&r.session_id) && !interrupted.contains(&r.session_id) {
-                match runtime.interrupt(&r.session_id) {
-                    Ok(()) => println!("interrupted {} (session {})", r.agent, r.session_id),
-                    Err(e) => eprintln!("could not interrupt session {}: {e}", r.session_id),
-                }
-            }
-        }
-        let _ = d.execute(
-            "UPDATE sessions SET status='ended', ended_at=? WHERE status='live'",
-            [db::now()],
-        );
+        let mine = project_live_sessions(&d, dir);
+        interrupt_running(&mine, &interrupted);
+        retire_sessions(&d, &mine);
     }
     crate::dispatcher::dispatcher::stop_all();
     let _ = sys::tmux(&["kill-window", "-t", STATUS_WINDOW_EXACT]);
@@ -461,6 +448,49 @@ fn shutdown() -> i32 {
         "a2a stopped: tasks canceled, turns interrupted, sessions retired, dispatcher stopped"
     );
     0
+}
+
+/// Live session rows of the project `dir` belongs to: the only ones `shutdown` may interrupt or retire.
+fn project_live_sessions(d: &rusqlite::Connection, dir: &str) -> Vec<db::SessionRow> {
+    db::sessions(d, "WHERE status = 'live'", &[])
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|r| r.directory == dir || same_project(dir, &r.directory))
+        .collect()
+}
+
+/// Interrupts the turns still running in `sessions`, except those `cancel_inner` already stopped.
+fn interrupt_running(
+    sessions: &[db::SessionRow],
+    interrupted: &std::collections::BTreeSet<String>,
+) {
+    // any other turn of a session this setup opened is still spending tokens
+    let running = backend::running_everywhere();
+    for r in sessions {
+        let Some(runtime) = backend::for_stored(r.backend.as_deref()) else {
+            continue;
+        };
+        if running.contains(&r.session_id) && !interrupted.contains(&r.session_id) {
+            match runtime.interrupt(&r.session_id) {
+                Ok(()) => println!("interrupted {} (session {})", r.agent, r.session_id),
+                Err(e) => eprintln!("could not interrupt session {}: {e}", r.session_id),
+            }
+        }
+    }
+}
+
+/// Marks the given live rows ended. The whole key is matched, so another agent's row that shares a session id stays
+/// live.
+fn retire_sessions(d: &rusqlite::Connection, sessions: &[db::SessionRow]) {
+    for r in sessions {
+        let retired = d.execute(
+            "UPDATE sessions SET status='ended', ended_at=? WHERE status='live' AND agent=? AND directory=? AND session_id=?",
+            rusqlite::params![db::now(), r.agent, r.directory, r.session_id],
+        );
+        if let Err(err) = retired {
+            eprintln!("could not retire session {}: {err}", r.session_id);
+        }
+    }
 }
 
 /// Subcommands that never open the TUI: they run as plain opencode, with or without tmux.
@@ -525,6 +555,8 @@ fn run_opencode(args: &[String]) -> i32 {
         ensure_dispatcher();
     }
     let me = std::process::id();
+    // captured before the child starts: the project this opencode belongs to
+    let dir = cwd();
     a2a.then(|| register_client(me));
     let code = sys::without_host_markers(&mut Command::new(opencode::bin()))
         .args(args)
@@ -533,7 +565,7 @@ fn run_opencode(args: &[String]) -> i32 {
         .ok()
         .and_then(|s| s.code())
         .unwrap_or(1);
-    a2a.then(|| shutdown_if_last(me, false));
+    a2a.then(|| shutdown_if_last(me, false, &dir));
     code
 }
 
@@ -586,7 +618,7 @@ pub fn run(args: &[String]) -> i32 {
                 .position(|a| a == "--client")
                 .and_then(|i| args.get(i + 1))
                 .and_then(|p| p.parse().ok());
-            return shutdown_if_last(client.unwrap_or(0), force);
+            return shutdown_if_last(client.unwrap_or(0), force, &cwd());
         }
         Some("dispatch") => return crate::dispatcher::dispatcher::run(),
         Some("watch") => return watch(),
@@ -750,5 +782,50 @@ mod tmux_tests {
         assert!(!needs_tmux(&v(&["models"])));
         assert!(!needs_tmux(&v(&["run", "hi"])));
         assert!(!needs_tmux(&v(&["--version"])));
+    }
+}
+
+#[cfg(test)]
+mod shutdown_scope_tests {
+    use super::{project_live_sessions, retire_sessions};
+    use crate::hub::db;
+
+    const FOLDER_ONE: &str = "/nonexistent/a2a-shutdown-one";
+    const FOLDER_TWO: &str = "/nonexistent/a2a-shutdown-two";
+
+    fn insert_live(conn: &rusqlite::Connection, session: &str, folder: &str) {
+        conn.execute(
+            "INSERT INTO sessions (agent, directory, session_id, backend, created_at) VALUES ('orchestrator', ?, ?, NULL, 't')",
+            rusqlite::params![folder, session],
+        )
+        .unwrap();
+    }
+
+    fn status_of(conn: &rusqlite::Connection, session: &str) -> String {
+        conn.query_row(
+            "SELECT status FROM sessions WHERE session_id = ?",
+            [session],
+            |r| r.get(0),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn shutdown_retires_only_the_sessions_of_its_own_project() {
+        let dir = std::env::temp_dir().join(format!("a2a-oc-shutdown-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let conn = db::open(&dir.join("hub.db")).unwrap();
+        db::ensure_agent(&conn, "orchestrator").unwrap();
+        insert_live(&conn, "ses-one", FOLDER_ONE);
+        insert_live(&conn, "ses-two", FOLDER_TWO);
+
+        let mine = project_live_sessions(&conn, FOLDER_ONE);
+        assert_eq!(mine.len(), 1);
+        retire_sessions(&conn, &mine);
+
+        assert_eq!(status_of(&conn, "ses-one"), "ended");
+        assert_eq!(status_of(&conn, "ses-two"), "live");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

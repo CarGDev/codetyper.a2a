@@ -157,9 +157,11 @@ impl CallerIdentity {
         }
     }
 
-    /// The authenticated session id behind this call, when the transport resolved one. Proof of life for that
-    /// session's row in the hub's `sessions` table (see `Hub::touch_session`): callers outside this module read
-    /// it only for that, never to authorize anything (authorization stays in `Gate`).
+    /// The authenticated session id behind this call, when the transport resolved one. Two uses: proof of life
+    /// for that session's row in the hub's `sessions` table (see `Hub::touch_session`), and the default session
+    /// identity of a registration (`register_agent` when no `sessionId` argument is given). `Gate` still
+    /// decides every authorization and compares any such session against the credential, so this value never
+    /// grants access on its own.
     pub fn session(&self) -> Option<&str> {
         match self {
             Self::Known { session_id, .. } => session_id.as_deref(),

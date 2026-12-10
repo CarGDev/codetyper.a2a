@@ -4,6 +4,56 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project aims to follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.0.x] - unreleased
+
+### Added
+
+- `list_agents` cards carry `live` (true or false) when the call passes `directory`: whether that agent has a live
+  session in the project. Liveness is never returned without a directory, so other projects' and other users' sessions
+  stay hidden.
+- `oc status` gives each reopen-capped folder a pending hint that names the folder and what clears the hold (a live
+  orchestrator session registered there, or the hour passing). No command is suggested, because none releases the cap.
+- Regression test: an `input-required` task reaches an already live requester session without opening a new tab
+  (`an_input_required_task_delivers_to_the_live_session_without_reopening`, `src/dispatcher/reopen_tests.rs`).
+
+### Fixed
+
+- `a2a_register_agent` no longer succeeds silently without creating or reviving a `sessions` row when `sessionId` is
+  omitted. It falls back to the transport-authenticated session when one exists. When no session can be resolved at
+  all, the registration still succeeds as a card-only one and its response carries a `note` saying no session row was
+  recorded (the note is not stored on the card). This was the root cause of the duplicate-tab and stuck-pending-result
+  symptom seen live: a session that called register without `sessionId` never became visible to the dispatcher.
+- A session that is still running is revived to `live` by its own next authenticated hub call (`Hub::touch_session`,
+  wired into every call). Before, `oc` set every session `ended` hub-wide when the last opencode client exited, and a
+  long-lived orchestrator never came back. Results then waited for a session the hub believed was gone, and the reopen
+  flow opened duplicate tabs. A call can only revive its own session id.
+- The orchestrator registers its session (`a2a_register_agent`) at every startup and resume, so pending results reach a
+  long-lived orchestrator without a manual step.
+- Only session-ending is scoped. `oc shutdown` (manual, and automatic when the last opencode exits) retires, and
+  interrupts the running turns of, only the sessions of the folder's project (`src/launcher/oc.rs`, `shutdown()`);
+  other projects' sessions stay live. Task cancellation (`cancel_inner --all`, which also interrupts the turns it
+  cancels) and the dispatcher stop (`stop_all()`) remain hub-wide by design and are deferred, not fixed.
+- A result is delivered to a live requester session of the same agent and folder on another backend (for example a
+  Claude Code pane) when the task's own backend has none. The task's frozen routing backend (`contexts.metadata`) and
+  assignee dispatch are unchanged, but that one delivery is sent through the chosen session's own backend, because only
+  that runtime can take a prompt for it. Ambiguity follows the task's own backend: a session on another backend never
+  makes a result ambiguous.
+- `fix.md` items #3 and #4 are resolved by this release. The file was removed from the repository in `0108a23`, so the
+  resolution is recorded here.
+
+### Changed
+
+- The orchestrator always asks through the host's interactive question tool, one call with every question, label,
+  description, allowed answer and default. It no longer falls back to plain chat text when that tool is missing.
+- The reopen cap per folder is 9 per hour (was 3). A pending result held by the cap clears when a live session
+  registers in that folder or after an hour; no command releases it.
+
+### Known limitations
+
+- Results pending from before this release do not recover by themselves. A session that never registered needs its
+  next startup (which now registers it) before its results are delivered. Results expire after 7 days. Two results gave
+  up before this fix (`dead`) and are not retried.
+
 ## [3.0.15] - 2026-12-10
 
 ### Added
