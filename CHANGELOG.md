@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project aims to follow
 [Semantic Versioning](https://semver.org/).
 
-## [3.0.15] - unreleased
+## [3.0.15] - 2026-12-10
 
 ### Added
 
@@ -19,7 +19,7 @@ All notable changes to this project are documented here. The format follows
 - A task waiting for you shows its whole question (the `BLOCKERS` text with every option and default), not only the
   first line of the report.
 
-## [3.0.14] - unreleased
+## [3.0.14] - 2026-12-10
 
 ### Changed
 
@@ -33,7 +33,7 @@ All notable changes to this project are documented here. The format follows
 
 - `init --claude` no longer says that the dispatcher cannot wake Claude Code sessions.
 
-## [3.0.13] - unreleased
+## [3.0.13] - 2026-12-10
 
 ### Changed
 
@@ -50,7 +50,7 @@ All notable changes to this project are documented here. The format follows
 - Finding a project pane no longer fails when tmux runs without a UTF-8 locale.
 - On tmux older than 3.2 the wake notice is pasted and submitted in two calls, instead of never getting its Enter.
 
-## [3.0.12] - unreleased
+## [3.0.12] - 2026-12-10
 
 ### Changed
 
@@ -60,7 +60,7 @@ All notable changes to this project are documented here. The format follows
 - Every orchestrator reply that reports or dispatches A2A tasks shows a task table and a progress bar, at any
   workflow level.
 
-## [3.0.11] - unreleased
+## [3.0.11] - 2026-12-10
 
 ### Changed
 
@@ -76,14 +76,14 @@ All notable changes to this project are documented here. The format follows
 - A dispatcher replaced while it was waking a Claude pane no longer leaves the notice unsent: the paste and the
   delayed Enter are one tmux command.
 
-## [3.0.10] - unreleased
+## [3.0.10] - 2026-12-10
 
 ### Fixed
 
 - The opencode that `oc` starts no longer inherits `A2A_RUNTIME`, `A2A_SESSION_ID`, `CLAUDECODE` or
   `CLAUDE_CODE_ENTRYPOINT`, so running `oc` from a Claude Code shell no longer makes opencode look like Claude.
 
-## [3.0.9] - unreleased
+## [3.0.9] - 2026-12-10
 
 ### Fixed
 
@@ -93,7 +93,7 @@ All notable changes to this project are documented here. The format follows
 - A dispatcher started outside tmux opens the window of a Claude turn in the tmux session of a live registered
   pane working in the same project, never another project's. Without such a pane the skip is now logged.
 
-## [3.0.8] - unreleased
+## [3.0.8] - 2026-12-10
 
 ### Changed
 
@@ -102,14 +102,14 @@ All notable changes to this project are documented here. The format follows
   session chains reversible in-scope steps and asks only for blocking decisions. An unedited installed copy
   is updated by `init --claude`; an edited one is kept unless `--force` is given.
 
-## [3.0.7] - unreleased
+## [3.0.7] - 2026-12-10
 
 ### Fixed
 
 - `oc status` counts `DELIVERY RETRIES` (and `delivery_retries` in `--json`) only for tasks still `submitted`, so a
   leftover delivery row of a claimed or finished task is no longer reported as in progress.
 
-## [3.0.6] - unreleased
+## [3.0.6] - 2026-12-10
 
 ### Changed
 
@@ -117,7 +117,7 @@ All notable changes to this project are documented here. The format follows
   irreversible actions, publishing, secrets or a blocking product decision, and asks through the host's
   interactive question tool (`question` is now listed in its tools, so Claude Code gets `AskUserQuestion`).
 
-## [3.0.5] - unreleased
+## [3.0.5] - 2026-12-10
 
 ### Changed
 
@@ -125,14 +125,14 @@ All notable changes to this project are documented here. The format follows
   `preview` of the status message, artifact names, `blockedBy`, `dependencyState`) instead of whole tasks, so a page
   fits inline. Pass `full: true` for the previous shape, or read one task with `get_task`.
 
-## [3.0.4] - unreleased
+## [3.0.4] - 2026-12-10
 
 ### Fixed
 
 - The `orchestrator` template no longer says it runs inside OpenCode: its description and identity line are
   host-neutral, since the same text is installed into Claude Code and VS Code.
 
-## [3.0.3] - unreleased
+## [3.0.3] - 2026-12-07
 
 ### Fixed
 
@@ -148,7 +148,7 @@ All notable changes to this project are documented here. The format follows
   of `opencode.jsonc` (backup `opencode.jsonc.bak-a2a`). A file with comments is left untouched and the snippet is
   printed. When both package managers fail, nothing is registered and the manual command is printed.
 
-## [3.0.2] - unreleased
+## [3.0.2] - 2026-12-06
 
 ### Fixed
 
@@ -878,7 +878,7 @@ All notable changes to this project are documented here. The format follows
   `input-required`, `auth-required` and terminal tasks are exempt. Nothing is wired in yet: no heartbeat tool and
   no sweep until the next units (the schema columns are in the v7 entry above). The package version is now 3.0.0 (docs say 3.0.x).
 
-## [2.2.2] - unreleased
+## [2.2.2] - 2026-11-14
 
 ### Changed
 
