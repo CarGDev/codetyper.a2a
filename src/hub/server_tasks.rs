@@ -168,6 +168,12 @@ impl Hub {
             }).collect::<Vec<_>>() }))
     }
 
+    /// Only the structured `state` argument is validated (against `STATES`, below). Free text in
+    /// `text`/`parts` or an artifact's body is never parsed for a "STATUS:" line and cross-checked
+    /// against it: that convention is an agent-instruction layer, not an A2A field, and the same
+    /// prefix is reused for unrelated content (e.g. a test runner's "STATUS: pass"/"STATUS: fail")
+    /// that has no relation to the task-state enum. Matching on it would misfire on those and give
+    /// no safety a caller can't already get by keeping `state` and its own report in agreement.
     pub(super) fn update_task(&self, a: &Args, gate: &Gate) -> Result<Value, String> {
         let id = need(a, "id")?;
         let agent = acting_agent(gate, a, unix_now(), &|s, p| self.session_live(s, p))?;

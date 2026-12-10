@@ -76,6 +76,36 @@ fn full_returns_the_whole_task() {
     assert_eq!(task["artifacts"][0]["parts"][0]["text"], "ARTIFACT-BODY");
 }
 
+/// Regression for the pre-summary bug: `list_tasks limit=10` once returned the whole task (full
+/// history and artifact bodies) for every row, 74 KB for ten real tasks. `row_to_summary` must keep
+/// that bounded no matter how much history or artifact text a task carries.
+#[test]
+fn list_tasks_stays_small_even_with_large_history_and_artifacts() {
+    let hub = hub("size-bound");
+    let big = "word ".repeat(2000);
+    for i in 0..10 {
+        let sent = call(
+            &hub,
+            "send_message",
+            json!({"from": "orchestrator", "to": "build", "text": format!("task {i} {big}"), "contextId": "ctx"}),
+        );
+        let id = sent["id"].as_str().unwrap().to_string();
+        call(
+            &hub,
+            "update_task",
+            json!({"id": id, "agent": "build", "state": "completed", "text": format!("done {big}"),
+                   "artifact": {"name": "report", "text": big}}),
+        );
+    }
+    let listed = call(&hub, "list_tasks", json!({"limit": 10}));
+    assert_eq!(listed["count"], 10);
+    let bytes = listed.to_string().len();
+    assert!(
+        bytes < 10_000,
+        "list_tasks for 10 tasks with ~10KB of history/artifact text each grew to {bytes} bytes"
+    );
+}
+
 #[test]
 fn only_a_boolean_true_asks_for_the_full_output() {
     let hub = hub("strict");

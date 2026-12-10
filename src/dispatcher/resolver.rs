@@ -157,7 +157,10 @@ impl CallerIdentity {
         }
     }
 
-    fn session(&self) -> Option<&str> {
+    /// The authenticated session id behind this call, when the transport resolved one. Proof of life for that
+    /// session's row in the hub's `sessions` table (see `Hub::touch_session`): callers outside this module read
+    /// it only for that, never to authorize anything (authorization stays in `Gate`).
+    pub fn session(&self) -> Option<&str> {
         match self {
             Self::Known { session_id, .. } => session_id.as_deref(),
             Self::Unknown => None,

@@ -125,6 +125,44 @@ fn nothing_is_shown_when_nothing_waits_and_nothing_happened() {
 }
 
 #[test]
+fn reopen_capped_pending_gets_a_hint_naming_its_folder_but_no_fake_command() {
+    let d = fixture();
+    pending(&d, "task-aaaa1", "ctx-a", "reopen cap", 90);
+    d.execute(
+        "UPDATE tasks SET directory = '/proj/one' WHERE id = 'task-aaaa1'",
+        [],
+    )
+    .unwrap();
+    let text = lines(&d).join("\n");
+    assert!(text.contains("/proj/one"), "{text}");
+    assert!(text.contains("reopen cap"), "{text}");
+    assert!(
+        !text.contains("run: oc continue"),
+        "reopen cap has no release command: {text}"
+    );
+    let hints = block(&d)["hints"].as_array().cloned().unwrap_or_default();
+    assert!(
+        hints
+            .iter()
+            .any(|h| h.as_str().unwrap().contains("/proj/one")),
+        "{hints:?}"
+    );
+}
+
+#[test]
+fn control_characters_in_a_reopen_capped_directory_never_reach_the_hint() {
+    let d = fixture();
+    pending(&d, "task-aaaa1", "ctx-a", "reopen cap", 90);
+    d.execute(
+        "UPDATE tasks SET directory = 'bad\u{1b}[31mdir' WHERE id = 'task-aaaa1'",
+        [],
+    )
+    .unwrap();
+    let text = lines(&d).join("\n");
+    assert!(!text.contains('\u{1b}'), "{text:?}");
+}
+
+#[test]
 fn a_context_name_with_control_characters_never_becomes_a_hint() {
     let d = fixture();
     pending(&d, "task-aaaa1", "bad\u{1b}[31mctx", "hop cap", 10);

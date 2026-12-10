@@ -54,6 +54,23 @@ impl Hub {
         .unwrap_or(false)
     }
 
+    /// Proof of life: a call authenticated with a known session id revives that session's own row in
+    /// `sessions` to `status = 'live'` (and bumps `last_seen_at`) if it had gone `stale`/`ended` - e.g.
+    /// after `oc` last stopped and ended every session hub-wide while a long-lived orchestrator (or any
+    /// agent) kept running and calling the hub regardless. Without this, a pending result can wait for
+    /// a requester session the hub wrongly believes is dead until the reopen flow's own, separate retry
+    /// gives up. Scoped to the caller's own session id: a call can never mark a DIFFERENT session live,
+    /// so this adds no new way to impersonate another session's liveness.
+    pub(super) fn touch_session(&self, identity: &CallerIdentity) {
+        let Some(session) = identity.session() else {
+            return;
+        };
+        let _ = self.conn.execute(
+            "UPDATE sessions SET status='live', last_seen_at=? WHERE session_id=? AND status != 'live'",
+            params![now(), session],
+        );
+    }
+
     pub(super) fn register_agent(&self, a: &Args, gate: &Gate) -> Result<Value, String> {
         let name = need(a, "name")?;
         gate.may_register(
@@ -92,6 +109,18 @@ impl Hub {
         })
     }
 
+    /// Agent names with a live session in `dir`'s project. Scoped to a given directory and never
+    /// returned without one, so a caller that does not say which project it means learns nothing
+    /// about sessions in any other project (or another user's).
+    fn live_agent_names(&self, dir: &str) -> Vec<String> {
+        db::sessions(&self.conn, "WHERE status = 'live'", &[])
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|r| r.directory == dir || same_project(dir, &r.directory))
+            .map(|r| r.agent)
+            .collect()
+    }
+
     pub(super) fn list_agents(&self, a: &Args, identity: &CallerIdentity) -> Result<Value, String> {
         let mut st = Self::db_err(self.conn.prepare(
             "SELECT card FROM agents WHERE card != '{}' AND status = 'active' ORDER BY name",
@@ -128,6 +157,14 @@ impl Hub {
         }
         // never offer the separate harness orchestrator as someone to send work to
         cards.retain(|c| c["name"] != json!(auth::FORBIDDEN_TARGET));
+        if let Some(dir) = s(a, "directory") {
+            let live = self.live_agent_names(dir);
+            for card in cards.iter_mut() {
+                if let Some(name) = card["name"].as_str() {
+                    card["live"] = json!(live.iter().any(|n| n == name));
+                }
+            }
+        }
         if let Some(q) = query {
             let q = q.to_lowercase();
             cards.retain(|c| c.to_string().to_lowercase().contains(&q));

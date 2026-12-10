@@ -251,6 +251,7 @@ impl Hub {
         identity: &CallerIdentity,
         gate: &Gate,
     ) -> Option<Result<Value, String>> {
+        self.touch_session(identity);
         Some(match name {
             "register_agent" => self.register_agent(a, gate),
             "list_agents" => self.list_agents(a, identity),
@@ -451,6 +452,9 @@ mod server_lease;
 #[path = "server_lease_tests.rs"]
 mod server_lease_tests;
 #[cfg(test)]
+#[path = "server_list_agents_tests.rs"]
+mod server_list_agents_tests;
+#[cfg(test)]
 #[path = "server_list_tests.rs"]
 mod server_list_tests;
 #[cfg(test)]
@@ -476,6 +480,9 @@ mod server_send;
 mod server_sessions;
 #[path = "server_tasks.rs"]
 mod server_tasks;
+#[cfg(test)]
+#[path = "server_touch_session_tests.rs"]
+mod server_touch_session_tests;
 
 #[cfg(test)]
 pub(crate) use server_catalog::tool_names;

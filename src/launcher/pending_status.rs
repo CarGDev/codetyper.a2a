@@ -117,6 +117,38 @@ fn hop_capped_contexts(d: &Connection) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// A folder named in a hint: no control characters (never a raw escape sequence on a terminal), bounded length.
+fn printable_path(dir: &str) -> bool {
+    !dir.is_empty() && dir.len() <= 4096 && dir.chars().all(|c| !c.is_control())
+}
+
+/// Folders whose pending rows are held by the per-hour reopen cap (`pending::HoldReason::ReopenCap`). Unlike the hop
+/// cap, nothing here raises or resets that cap on command: it only self-clears once an hour passes without a new
+/// reopen in the folder, or at once if a live requester session is registered there. The hint says so instead of
+/// naming a command that might not work.
+fn reopen_capped_folders(d: &Connection) -> Vec<String> {
+    let Ok(mut st) = d.prepare(
+        "SELECT DISTINCT COALESCE(t.directory, t.from_directory, '') FROM nudges n JOIN tasks t ON t.id = n.task_id
+         WHERE n.kind = 'requester' AND n.status = 'pending' AND n.reason = 'reopen cap'
+         ORDER BY 1 LIMIT ?",
+    ) else {
+        return Vec::new();
+    };
+    st.query_map([HINT_LIMIT], |r| r.get::<_, String>(0))
+        .map(|rows| rows.flatten().filter(|d| printable_path(d)).collect())
+        .unwrap_or_default()
+}
+
+/// One hint per reopen-capped folder, naming it and what actually releases the hold.
+fn reopen_cap_hints(d: &Connection) -> Vec<String> {
+    reopen_capped_folders(d)
+        .iter()
+        .map(|dir| format!(
+            "{dir}: held by the reopen cap (no command releases it; it clears once a live orchestrator session is registered there, or within an hour)"
+        ))
+        .collect()
+}
+
 fn events_last_day(d: &Connection) -> Vec<(&'static str, i64)> {
     let since = db::iso_ago_ms(86_400_000);
     EVENTS
@@ -188,7 +220,9 @@ pub fn block(d: &Connection) -> Value {
         "by_reason": by_reason.into_iter().map(|(k, n)| (k, json!(n))).collect::<serde_json::Map<String, Value>>(),
         "oldest_age_secs": oldest_age_secs(d),
         "last_24h": events_last_day(d).into_iter().map(|(k, n)| (k.to_string(), json!(n))).collect::<serde_json::Map<String, Value>>(),
-        "hints": hop_capped_contexts(d).iter().map(|c| format!("run: oc continue {c}")).collect::<Vec<_>>(),
+        "hints": hop_capped_contexts(d).iter().map(|c| format!("run: oc continue {c}"))
+            .chain(reopen_cap_hints(d))
+            .collect::<Vec<_>>(),
     })
 }
 
@@ -245,6 +279,7 @@ pub fn lines(d: &Connection) -> Vec<String> {
                 .iter()
                 .map(|c| format!("  run: oc continue {c}")),
         );
+        out.extend(reopen_cap_hints(d).iter().map(|h| format!("  {h}")));
     }
     if !recent.is_empty() {
         out.push(format!("pending, last 24h: {}", recent.join(", ")));
