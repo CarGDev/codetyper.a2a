@@ -10,6 +10,8 @@ pub mod claude_stream;
 mod claude_tab;
 mod claude_task_session;
 mod claude_usage_capture;
+// The module shares its name with this one; renaming it would touch every `dispatcher::dispatcher` path for no gain.
+#[allow(clippy::module_inception)]
 pub mod dispatcher;
 pub mod report;
 pub mod resolver;

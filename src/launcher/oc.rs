@@ -119,22 +119,22 @@ fn watch() -> i32 {
     use std::io::{Read, Seek, SeekFrom};
     let log = crate::dispatcher::dispatcher::log_path();
     println!("a2a live status  (log: {})", log.display());
-    if let Ok(d) = db::open(&paths::db_path()) {
-        if let Ok(open) = db::tasks(
+    if let Ok(d) = db::open(&paths::db_path())
+        && let Ok(open) = db::tasks(
             &d,
             "WHERE state IN ('submitted','working','input-required','auth-required') ORDER BY updated_at DESC LIMIT 10",
             &[],
-        ) {
-            println!("open tasks: {}", open.len());
-            for t in open {
-                println!(
-                    "  {} {:<14} {} -> {}",
-                    &t.id[..8],
-                    t.state,
-                    t.from_agent,
-                    t.to_agent
-                );
-            }
+        )
+    {
+        println!("open tasks: {}", open.len());
+        for t in open {
+            println!(
+                "  {} {:<14} {} -> {}",
+                &t.id[..8],
+                t.state,
+                t.from_agent,
+                t.to_agent
+            );
         }
     }
     println!("{}", "-".repeat(60));
@@ -587,10 +587,9 @@ pub fn run(args: &[String]) -> i32 {
     if !matches!(
         cmd,
         Some("help" | "--help" | "-h" | "version" | "--version" | "-V")
-    ) {
-        if let Some(msg) = crate::cli::heal(&paths::config_dir(), &crate::cli::stable_exe()) {
-            eprintln!("oc: {msg}");
-        }
+    ) && let Some(msg) = crate::cli::heal(&paths::config_dir(), &crate::cli::stable_exe())
+    {
+        eprintln!("oc: {msg}");
     }
     match cmd {
         // oc's own help, with no side effects (nothing is started or opened)

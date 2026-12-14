@@ -100,10 +100,10 @@ fn terminate_all(pids: impl Iterator<Item = u32>) {
 pub fn stop_all() -> usize {
     mark_stopped();
     let mut pids: Vec<u32> = registered().into_iter().map(|(p, _)| p).collect();
-    if let Some(p) = sys::dispatcher_pid(&paths::dispatcher_pid_path()) {
-        if !pids.contains(&p) {
-            pids.push(p);
-        }
+    if let Some(p) = sys::dispatcher_pid(&paths::dispatcher_pid_path())
+        && !pids.contains(&p)
+    {
+        pids.push(p);
     }
     for p in &pids {
         terminate(*p, 3000);
@@ -275,11 +275,11 @@ pub fn run() -> i32 {
     let mut migration_guard = if std::env::var_os("A2A_DB").is_none() {
         let home = paths::runtime_home();
         let lock = paths::migration_lock_path(&home);
-        if let Some(parent) = lock.parent() {
-            if let Err(err) = std::fs::create_dir_all(parent) {
-                eprintln!("dispatcher: migration lock parent: {err}");
-                return 1;
-            }
+        if let Some(parent) = lock.parent()
+            && let Err(err) = std::fs::create_dir_all(parent)
+        {
+            eprintln!("dispatcher: migration lock parent: {err}");
+            return 1;
         }
         let file = match std::fs::OpenOptions::new()
             .write(true)
@@ -385,16 +385,16 @@ pub fn run() -> i32 {
         d.cfg.agent_dir.display(),
         if d.cfg.dry { " DRY-RUN" } else { "" }
     ));
-    if std::env::var("DISPATCH_NO_BASELINE").as_deref() != Ok("1") {
-        if let Err(err) = d.baseline() {
-            log(&format!("baseline failed: {err}"));
-            release_lock(&pid_file);
-            if let Some((file, lock)) = migration_guard.take() {
-                drop(file);
-                let _ = std::fs::remove_file(lock);
-            }
-            return 1;
+    if std::env::var("DISPATCH_NO_BASELINE").as_deref() != Ok("1")
+        && let Err(err) = d.baseline()
+    {
+        log(&format!("baseline failed: {err}"));
+        release_lock(&pid_file);
+        if let Some((file, lock)) = migration_guard.take() {
+            drop(file);
+            let _ = std::fs::remove_file(lock);
         }
+        return 1;
     }
     loop {
         if let Err(err) = d.tick() {

@@ -118,21 +118,21 @@ impl Dispatcher {
         if kind == "requester" {
             self.settle_usage(t);
         }
-        if let (true, Some(d)) = (kind == "assignee", directory) {
-            if !std::path::Path::new(d).is_dir() {
-                self.event(t, "directory_missing", target, d);
-                log(&format!(
-                    "task {}: folder {d} does not exist; failing it",
-                    &t.id[..8]
-                ));
-                self.post_system_message(
+        if let (true, Some(d)) = (kind == "assignee", directory)
+            && !std::path::Path::new(d).is_dir()
+        {
+            self.event(t, "directory_missing", target, d);
+            log(&format!(
+                "task {}: folder {d} does not exist; failing it",
+                &t.id[..8]
+            ));
+            self.post_system_message(
                     t,
                     "failed",
                     &format!("directory_missing: {d} does not exist (was the project moved?). Send the task again with the new folder."),
                 )?;
-                self.finish_nudge(&key, "dead", 0, Some("directory missing"));
-                return Ok(());
-            }
+            self.finish_nudge(&key, "dead", 0, Some("directory missing"));
+            return Ok(());
         }
         let session: Result<String, String> = if kind == "assignee" {
             match directory {
@@ -222,10 +222,10 @@ impl Dispatcher {
                     &t.id[..8],
                     t.state
                 ));
-                if let (true, Some(d)) = (kind == "assignee", directory) {
-                    if let Some(backend) = self.backends.iter().find(|b| b.name() == send_backend) {
-                        backend.request_tab(&session, target, d);
-                    }
+                if let (true, Some(d)) = (kind == "assignee", directory)
+                    && let Some(backend) = self.backends.iter().find(|b| b.name() == send_backend)
+                {
+                    backend.request_tab(&session, target, d);
                 }
             }
             Ok(false) => return self.busy_release(t, &key, target, kind),
@@ -273,9 +273,11 @@ impl Dispatcher {
         let class = error_class(why);
         if attempt < NUDGE_MAX_ATTEMPTS {
             self.event(t, "nudge_released", target, "error");
-            let wait = (!retire)
-                .then(|| retry_delay_ms(attempt, self.cfg.retry_base_ms))
-                .unwrap_or(0);
+            let wait = if !retire {
+                retry_delay_ms(attempt, self.cfg.retry_base_ms)
+            } else {
+                0
+            };
             self.finish_nudge(key, "pending", wait, Some(class));
             return Ok(());
         }

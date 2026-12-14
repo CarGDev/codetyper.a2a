@@ -250,10 +250,11 @@ pub(super) fn merge_registration(
         if servers.contains_key(name) || legacy.iter().any(|k| k == name) {
             continue;
         }
-        if let Some(cmd) = entry["command"][0].as_str() {
-            if which(cmd).is_none() && !Path::new(cmd).is_file() {
-                missing_bins.push(cmd.to_string());
-            }
+        if let Some(cmd) = entry["command"][0].as_str()
+            && which(cmd).is_none()
+            && !Path::new(cmd).is_file()
+        {
+            missing_bins.push(cmd.to_string());
         }
         servers.insert(name.into(), entry);
         added.push(name);

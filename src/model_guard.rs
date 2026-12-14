@@ -200,16 +200,15 @@ const LOCAL_PROVIDERS: [&str; 2] = ["ollama/", "ollama-"];
 /// Per-agent models from `agent.<name>.model` in opencode.jsonc; empty on any failure.
 pub fn config_table(file: &Path) -> HashMap<String, String> {
     let mut out = HashMap::new();
-    if let Ok(v) = read_jsonc(file) {
-        if let Some(agents) = v
+    if let Ok(v) = read_jsonc(file)
+        && let Some(agents) = v
             .get("agents")
             .or_else(|| v.get("agent"))
             .and_then(|a| a.as_object())
-        {
-            for (k, v) in agents {
-                if let Some(m) = v.get("model").and_then(|m| m.as_str()) {
-                    out.insert(k.clone(), m.to_string());
-                }
+    {
+        for (k, v) in agents {
+            if let Some(m) = v.get("model").and_then(|m| m.as_str()) {
+                out.insert(k.clone(), m.to_string());
             }
         }
     }

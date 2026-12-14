@@ -446,7 +446,6 @@ fn plain_init_hint_and_doctor_name_the_command_that_clears_a_missing_restriction
         text.contains("init --policy-migrate --yes --accept-new-restrictions"),
         "{text}"
     );
-    assert!(!has(&rig.json(), &["smallDefault"]) || true);
     let (code, _) = rig.migrate(&["--yes", "--accept-new-restrictions"]);
     assert_eq!(code, 0);
     let (_, after) = rig.run_in(

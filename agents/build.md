@@ -30,6 +30,7 @@ Mandatory order: **plan → design → task → implementation**. Read `plan.md`
 - Never modify plan/design/task documents.
 - Git is read-only: never commit or push; suggest commands instead.
 - Work only on files authorized by the task. If additional files, scope changes, or unresolved decisions are required, stop with `input-required` and numbered options.
+- For an operational fact (how to run/build/start something, which project/service, package manager, ports), check the repo's own config and docs first (`package.json` scripts, `docker-compose*.yml`, `Makefile`, `README*`, `.env.example`, CI config) before calling it an unresolved decision; `input-required` is for product decisions, scope outside the task, or contradictions the repo itself doesn't resolve.
 - Escalate structure to `architect`, tradeoffs to `mentor`, routing to `brain`.
 
 ## Hard Limits

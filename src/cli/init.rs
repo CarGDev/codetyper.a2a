@@ -189,9 +189,11 @@ pub(super) fn init_opencode_with(args: &[String], runner: &dyn CommandRunner) ->
     // The opencode plugin reads this to find the binary (it may not be on opencode's PATH).
     let path_file = root.join("a2a").join("codetypera2a.path");
     if let Err(e) = std::fs::create_dir_all(root.join("a2a")).and_then(|_| {
-        (!md_only)
-            .then(|| std::fs::write(&path_file, exe.display().to_string()))
-            .unwrap_or(Ok(()))
+        if !md_only {
+            std::fs::write(&path_file, exe.display().to_string())
+        } else {
+            Ok(())
+        }
     }) {
         eprintln!("init: cannot write {}: {e}", path_file.display());
     }

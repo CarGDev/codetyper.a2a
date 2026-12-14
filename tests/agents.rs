@@ -9,7 +9,7 @@ fn frontmatter(name: &str) -> String {
             .join(format!("{name}.md")),
     )
     .unwrap();
-    text.splitn(3, "---\n").nth(1).unwrap().to_string()
+    text.split("---\n").nth(1).unwrap().to_string()
 }
 
 #[test]

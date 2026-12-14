@@ -92,18 +92,16 @@ impl Dispatcher {
                 "WHERE agent = ? AND session_id = ? AND status = 'live'",
                 &[&t.from_agent, id],
             )?;
-            if rows.iter().any(|r| {
+            if (rows.iter().any(|r| {
                 r.backend.as_deref() == backend.stored_name()
                     && directory.is_some_and(|d| d == r.directory || same_project(d, &r.directory))
             }) || (backend.name() == "opencode"
-                && backend.session_matches(id, directory, &t.from_agent))
-            {
-                if let Some(found) = backend
+                && backend.session_matches(id, directory, &t.from_agent)))
+                && let Some(found) = backend
                     .sent_from(id)
                     .or_else(|| Some(id.to_owned()).filter(|_| backend.name() == "claude"))
-                {
-                    return Ok(Some(found));
-                }
+            {
+                return Ok(Some(found));
             }
             log(&format!(
                 "stored requester session mismatch for task {}",

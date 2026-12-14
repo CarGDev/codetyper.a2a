@@ -24,10 +24,10 @@ static AGENT_CACHE: std::sync::LazyLock<AgentCache> = std::sync::LazyLock::new(D
 /// plugin agents. Cached for 20 s per folder.
 pub fn agents(dir: Option<&str>) -> Result<Vec<AgentInfo>, String> {
     let key = dir.unwrap_or("").to_string();
-    if let Some((at, v)) = AGENT_CACHE.lock().unwrap().get(&key) {
-        if at.elapsed() < std::time::Duration::from_secs(20) {
-            return Ok(v.clone());
-        }
+    if let Some((at, v)) = AGENT_CACHE.lock().unwrap().get(&key)
+        && at.elapsed() < std::time::Duration::from_secs(20)
+    {
+        return Ok(v.clone());
     }
     let route = match dir {
         Some(d) => format!("/api/agent?location%5Bdirectory%5D={}", sys::url_encode(d)),

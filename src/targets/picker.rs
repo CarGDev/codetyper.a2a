@@ -142,10 +142,10 @@ fn run_tui(p: &mut Picker) -> std::io::Result<()> {
             if !event::poll(Duration::from_millis(250))? {
                 continue;
             }
-            if let Event::Key(k) = event::read()? {
-                if k.kind == KeyEventKind::Press {
-                    p.key(k);
-                }
+            if let Event::Key(k) = event::read()?
+                && k.kind == KeyEventKind::Press
+            {
+                p.key(k);
             }
         }
         Ok(())

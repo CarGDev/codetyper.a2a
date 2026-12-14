@@ -130,13 +130,11 @@ impl App {
             KeyCode::Down | KeyCode::Char('j') => self.cursor = (self.cursor + 1).min(last),
             KeyCode::Home => self.cursor = 0,
             KeyCode::End => self.cursor = last,
-            KeyCode::Enter | KeyCode::Right | KeyCode::Char(' ') => {
-                if !self.rows.is_empty() {
-                    self.picker = Some(Picker {
-                        filter: String::new(),
-                        sel: 0,
-                    });
-                }
+            KeyCode::Enter | KeyCode::Right | KeyCode::Char(' ') if !self.rows.is_empty() => {
+                self.picker = Some(Picker {
+                    filter: String::new(),
+                    sel: 0,
+                });
             }
             KeyCode::Char('r') => {
                 let n = self.rows.iter().filter(|r| r.rec.is_some()).count();
@@ -186,10 +184,10 @@ impl App {
             KeyCode::Enter => {
                 let items = self.picker_items();
                 let sel = self.picker.as_ref().map(|p| p.sel).unwrap_or(0);
-                if let Some(item) = items.get(sel) {
-                    if let Some(row) = self.rows.get_mut(self.cursor) {
-                        row.choice = item.clone();
-                    }
+                if let Some(item) = items.get(sel)
+                    && let Some(row) = self.rows.get_mut(self.cursor)
+                {
+                    row.choice = item.clone();
                 }
                 self.picker = None;
             }
@@ -353,12 +351,11 @@ pub(super) fn run_tui(app: &mut App) -> std::io::Result<()> {
     let result = (|| {
         while !app.done {
             terminal.draw(|f| draw(f, app))?;
-            if event::poll(Duration::from_millis(250))? {
-                if let Event::Key(k) = event::read()? {
-                    if k.kind == KeyEventKind::Press {
-                        app.key(k);
-                    }
-                }
+            if event::poll(Duration::from_millis(250))?
+                && let Event::Key(k) = event::read()?
+                && k.kind == KeyEventKind::Press
+            {
+                app.key(k);
             }
         }
         Ok(())

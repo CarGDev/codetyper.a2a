@@ -221,7 +221,7 @@ pub(super) fn save_config(root: &Path, cfg: &Value) -> Result<PathBuf, String> {
 /// The `model:` line of an agent file's frontmatter.
 pub(super) fn frontmatter_model(path: &Path) -> Option<String> {
     let text = std::fs::read_to_string(path).ok()?;
-    let fm = text.splitn(3, "---\n").nth(1)?;
+    let fm = text.split("---\n").nth(1)?;
     fm.lines()
         .find_map(|l| l.strip_prefix("model:"))
         .map(|m| m.trim().trim_matches('"').to_string())

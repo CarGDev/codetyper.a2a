@@ -63,7 +63,7 @@ pub(super) fn reopen_command(exe: &Path, dir: &Path) -> Result<(PathBuf, Vec<OsS
     let dir = dir.to_path_buf();
     let mut args: Vec<OsString> = Vec::new();
     // the `oc` name is the launcher itself; the long name needs the subcommand
-    if !exe.file_name().is_some_and(|name| name == "oc") {
+    if exe.file_name().is_none_or(|name| name != "oc") {
         args.push("oc".into());
     }
     args.extend([

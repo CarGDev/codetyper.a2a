@@ -178,13 +178,13 @@ impl Hub {
         let id = need(a, "id")?;
         let agent = acting_agent(gate, a, unix_now(), &|s, p| self.session_live(s, p))?;
         let state = s(a, "state");
-        if let Some(st) = state {
-            if !STATES.contains(&st) {
-                return Err(format!(
-                    "invalid state '{st}'; use one of {}",
-                    STATES.join(", ")
-                ));
-            }
+        if let Some(st) = state
+            && !STATES.contains(&st)
+        {
+            return Err(format!(
+                "invalid state '{st}'; use one of {}",
+                STATES.join(", ")
+            ));
         }
         self.tx(|| {
             let row = self.row(id)?;
@@ -207,11 +207,10 @@ impl Hub {
             if let Some(owner) = row.claimed_by.as_deref().filter(|o| *o != agent) {
                 return Err(format!("task {id} is claimed by '{owner}', not '{agent}'"));
             }
-            if let Some(want) = num(a, "expectedVersion") {
-                if want as i64 != row.version {
+            if let Some(want) = num(a, "expectedVersion")
+                && want as i64 != row.version {
                     return Err(format!("version conflict on task {id}: expected {want}, current {}", row.version));
                 }
-            }
             let ts = now();
             let mut history = parse(&row.history);
             let mut artifacts = parse(&row.artifacts);
@@ -219,7 +218,9 @@ impl Hub {
             let p = to_parts(a);
             if !p.is_empty() {
                 let msg = mk_message("agent", agent, p, vec![("taskId", json!(id))]);
-                history.as_array_mut().map(|h| h.push(msg.clone()));
+                if let Some(h) = history.as_array_mut() {
+                    h.push(msg.clone());
+                }
                 status_message = Some(msg.to_string());
             }
             if let Some(Value::Object(art)) = a.get("artifact").filter(|v| !v.is_null()) {
@@ -228,12 +229,10 @@ impl Hub {
                     return Err("artifact needs text, data or parts".into());
                 }
                 let str_or = |k: &str, d: &str| s(art, k).unwrap_or(d).to_string();
-                artifacts.as_array_mut().map(|v| {
-                    v.push(json!({
+                if let Some(v) = artifacts.as_array_mut() { v.push(json!({
                         "artifactId": uuid(), "name": str_or("name", "result"),
                         "description": str_or("description", ""), "parts": ap, "createdAt": ts,
-                    }))
-                });
+                    })) }
             }
             let new_state = state.unwrap_or(if row.state == "submitted" { "working" } else { &row.state });
             Self::db_err(self.conn.execute(
@@ -301,7 +300,9 @@ impl Hub {
                 vec![("taskId", json!(id))],
             );
             let mut history = parse(&row.history);
-            history.as_array_mut().map(|h| h.push(msg.clone()));
+            if let Some(h) = history.as_array_mut() {
+                h.push(msg.clone());
+            }
             Self::db_err(self.conn.execute(
                 "UPDATE tasks SET state='canceled', status_message=?, history=?, updated_at=?, completed_at=?, version=version+1 WHERE id=?",
                 params![msg.to_string(), history.to_string(), now(), now(), id],

@@ -13,8 +13,9 @@ const TTL: Duration = Duration::from_secs(30);
 const MAX_CACHE_ENTRIES: usize = 256;
 const MAX_PROBE_DIR_BYTES: usize = 4096;
 
-static GIT_CACHE: LazyLock<Mutex<HashMap<String, (Option<String>, Instant)>>> =
-    LazyLock::new(Default::default);
+type GitCache = HashMap<String, (Option<String>, Instant)>;
+
+static GIT_CACHE: LazyLock<Mutex<GitCache>> = LazyLock::new(Default::default);
 
 pub fn git_root(dir: &str) -> Option<String> {
     if dir.is_empty() || dir.len() > MAX_PROBE_DIR_BYTES {
@@ -22,10 +23,10 @@ pub fn git_root(dir: &str) -> Option<String> {
         return None;
     }
     let mut cache = GIT_CACHE.lock().unwrap();
-    if let Some((root, at)) = cache.get(dir) {
-        if at.elapsed() < TTL {
-            return root.clone();
-        }
+    if let Some((root, at)) = cache.get(dir)
+        && at.elapsed() < TTL
+    {
+        return root.clone();
     }
     // not a git repo or folder is gone -> None
     let root = Command::new("git")

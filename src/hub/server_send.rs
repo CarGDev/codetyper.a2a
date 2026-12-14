@@ -56,7 +56,9 @@ impl Hub {
                     vec![("taskId", json!(task_id))],
                 );
                 let mut history = parse(&row.history);
-                history.as_array_mut().map(|h| h.push(msg.clone()));
+                if let Some(h) = history.as_array_mut() {
+                    h.push(msg.clone());
+                }
                 // A reply from the requester re-opens the task for the assignee.
                 let state = if is_requester { "submitted" } else { row.state.as_str() };
                 Self::db_err(self.conn.execute(

@@ -109,10 +109,10 @@ pub fn run(args: &[String]) -> i32 {
         front.insert(name, m);
     }
 
-    if let Ok(m) = std::env::var("OC_MODEL") {
-        if !m.is_empty() {
-            verify(&mut violations, "env OC_MODEL", &m);
-        }
+    if let Ok(m) = std::env::var("OC_MODEL")
+        && !m.is_empty()
+    {
+        verify(&mut violations, "env OC_MODEL", &m);
     }
 
     let cfg_model = config

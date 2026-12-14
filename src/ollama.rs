@@ -367,10 +367,10 @@ fn setup_with(root: &Path, args: &[String], env: Option<&str>) -> Vec<String> {
                 }
                 acc
             });
-    if extra != saved {
-        if let Err(e) = save_hosts(root, &extra) {
-            lines.push(format!("ollama: {e}"));
-        }
+    if extra != saved
+        && let Err(e) = save_hosts(root, &extra)
+    {
+        lines.push(format!("ollama: {e}"));
     }
     let mut parts = Vec::new();
     let mut providers = Vec::new();

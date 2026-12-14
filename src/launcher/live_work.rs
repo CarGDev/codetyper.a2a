@@ -55,7 +55,7 @@ mod tests {
         )
         .unwrap();
         for (agent, backend) in sessions {
-            let b = (*backend != "").then_some(*backend);
+            let b = (!backend.is_empty()).then_some(*backend);
             c.execute(
                 "INSERT INTO sessions VALUES (?, ?, 'live')",
                 rusqlite::params![agent, b],

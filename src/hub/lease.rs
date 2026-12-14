@@ -7,6 +7,9 @@ pub const LEASE_SECS: u64 = 60;
 /// How often an assignee renews its lease while it works; four beats fit in one lease.
 pub const HEARTBEAT_SECS: u64 = 15;
 
+// A lease shorter than four heartbeats would expire between two renewals of a healthy assignee.
+const _: () = assert!(LEASE_SECS >= 4 * HEARTBEAT_SECS);
+
 /// Why a task is failed when its lease ran out and no retry is left.
 pub const LEASE_EXPIRED: &str = "lease expired";
 
@@ -186,10 +189,5 @@ mod tests {
             next_action("bogus", PAST, NOW, false, false),
             LeaseAction::Ignore
         );
-    }
-
-    #[test]
-    fn the_heartbeat_fits_several_times_in_a_lease() {
-        assert!(LEASE_SECS >= 4 * HEARTBEAT_SECS);
     }
 }

@@ -40,7 +40,7 @@ On initial `agent:` request, determine:
 - **Done when:** acceptance criteria.
 - **Size:** estimated changed lines.
 
-If clear, route immediately. If one detail is missing but safely defaultable, state the assumption in the prompt and BLOCKERS. If genuinely ambiguous, ask ≤4 numbered questions with suggested defaults; do not route or dispatch. Once answered, proceed without repeating questions.
+If clear, route immediately. If one detail is missing but safely defaultable, state the assumption in the prompt and BLOCKERS. For operational facts (how to run, which project or service, ports), check the repo's config and docs first (`package.json`, `docker-compose*.yml`, `Makefile`, `README*`) before judging it ambiguous. If genuinely ambiguous, ask ≤4 numbered questions with suggested defaults; do not route or dispatch. Once answered, proceed without repeating questions.
 
 Before routing, search Engram topic `a2a/lessons/<project>` and apply relevant evidence-backed lessons. Briefly restate the goal and first agent with rationale.
 

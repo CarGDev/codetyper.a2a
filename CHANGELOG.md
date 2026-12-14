@@ -4,6 +4,27 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project aims to follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.0.21] - 2026-12-14
+
+### Changed
+
+- `brain` and `build` check the repository's own config and docs (`package.json`, `docker-compose*.yml`, `Makefile`,
+  `README*`) for operational facts such as how to run a project or which project or service a task means, before they
+  raise a question. A question is still raised when those sources do not settle the fact. Only the agent templates
+  `agents/brain.md` and `agents/build.md` and their VS Code golden `build.agent.md` changed.
+- `orchestrator` does not yet carry this rule: its template is held to a 16,000-byte budget (`tests/agents_orchestrator.rs`)
+  and the rule does not fit in the remaining 27 bytes. Pending a decision on the budget.
+
+### Fixed
+
+- `tests/policy_review.rs` had an assertion that could never fail (`!has(..) || true`); it is removed. No test coverage
+  is lost because the line never checked anything.
+- The lease invariant `LEASE_SECS >= 4 * HEARTBEAT_SECS` is a compile-time `const` assertion in `src/hub/lease.rs`, so it
+  is no longer a runtime test that cannot fail.
+- Clippy is clean for every target (`cargo clippy --all-targets`). The fixes are behavior-preserving: collapsed `if`
+  and `if let` chains, `Option` closures rewritten as `if let`, `is_none_or`, `is_multiple_of`, a `GitCache` type alias,
+  and an explicit `#[allow(clippy::module_inception)]` on `dispatcher::dispatcher`, where a rename would touch 20 paths.
+
 ## [3.0.20] - 2026-12-10
 
 ### Added

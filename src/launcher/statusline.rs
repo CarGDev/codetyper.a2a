@@ -43,9 +43,11 @@ fn counted(n: usize, noun: &str) -> String {
 
 fn ansi(enabled: bool, code: &str, text: impl AsRef<str>) -> String {
     let text = text.as_ref();
-    enabled
-        .then(|| format!("\x1b[{code}m{text}\x1b[0m"))
-        .unwrap_or_else(|| text.to_owned())
+    if enabled {
+        format!("\x1b[{code}m{text}\x1b[0m")
+    } else {
+        text.to_owned()
+    }
 }
 
 fn colors_enabled() -> bool {

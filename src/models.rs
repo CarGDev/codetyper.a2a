@@ -71,13 +71,12 @@ pub fn availability_note(root: &Path) -> Option<String> {
             .to_string_lossy()
             .strip_suffix(".md")?
             .to_string();
-        if let Some(m) = frontmatter_model(&e.path()) {
-            if !available
+        if let Some(m) = frontmatter_model(&e.path())
+            && !available
                 .iter()
                 .any(|a| *a == m.split('#').next().unwrap_or(&m))
-            {
-                missing.push(format!("{name} ({m})"));
-            }
+        {
+            missing.push(format!("{name} ({m})"));
         }
     }
     if missing.is_empty() {
@@ -93,8 +92,8 @@ pub fn availability_note(root: &Path) -> Option<String> {
 
 fn print_table(rows: &[AgentRow]) {
     println!(
-        "{:<30} {:<52} {:<40} {}",
-        "agent", "model", "recommended", "$/1M in / out"
+        "{:<30} {:<52} {:<40} $/1M in / out",
+        "agent", "model", "recommended"
     );
     for r in rows {
         let mut m = r.choice.clone().unwrap_or_else(|| "(default)".into());
@@ -209,7 +208,7 @@ pub fn configure(
     interactive: bool,
 ) -> Result<(), String> {
     let on_terminal = std::io::stdin().is_terminal() && std::io::stdout().is_terminal();
-    if !recommended && !show && !(interactive && on_terminal) {
+    if !(recommended || show || (interactive && on_terminal)) {
         println!(
             "models: not a terminal; run `codetypera2a models` to choose models, or `codetypera2a models --recommended`"
         );

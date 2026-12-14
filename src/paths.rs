@@ -207,7 +207,8 @@ pub fn migrate_legacy_locked(
     if legacy_dispatcher_live(legacy) {
         return Err(LEGACY_LIVE_REFUSAL.into());
     }
-    let result = (|| {
+
+    (|| {
         if !home.is_absolute() || !legacy.is_absolute() {
             return Err("migration roots must be absolute".into());
         }
@@ -302,8 +303,7 @@ pub fn migrate_legacy_locked(
         std::fs::write(&marker, COMPAT_RELEASE).map_err(|e| e.to_string())?;
         ensure_private_file(&marker).map_err(|e| e.to_string())?;
         Ok(true)
-    })();
-    result
+    })()
 }
 
 fn copy_tree(src: &Path, dst: &Path) -> std::io::Result<()> {
@@ -578,7 +578,7 @@ mod tests {
         assert!(
             std::env::var_os("A2A_DISPATCHER_PID")
                 .map_or(pid == canonical.join("dispatcher.pid"), |value| pid
-                    == PathBuf::from(value))
+                    == value)
         );
         let _ = std::fs::remove_dir_all(root);
     }
