@@ -20,6 +20,8 @@ COMMANDS:
                  VS Code (Copilot Chat): `init --vscode [--workspace <dir>] [--mcp-user | --mcp-workspace] [--force] [--yes]` writes
                  the agents to <dir>/.github/agents and the a2a hub entry to ~/.copilot/mcp-config.json (or <dir>/.mcp.json). A dry
                  run unless --yes, and used on its own (not with --opencode/--claude/--all); `uninstall --vscode [--workspace <dir>] [--yes]` removes only what it wrote and left unchanged
+  graph          Live terminal view of the hub: agents, sessions, tasks and their attachments as a graph of dots
+                 (arrows move, Enter opens an attachment, v list view; --all, --dir <folder>, --once prints a tree)
   models         Choose each agent's model from the models opencode has (terminal UI);
                  --recommended applies the suggested ones, --show prints the table; `models deep list|add|remove <agent>...`
                  opts agents in to the strongest model (opus), none by default (also env A2A_DEEP_AGENTS)
@@ -104,11 +106,15 @@ ENV:
   A2A_DB, A2A_AGENT_DIR, A2A_POLICY, A2A_DISPATCHER_PID, OPENCODE_BIN, OC_MODEL, OC_MODEL_FORCE,
   DISPATCH_POLL_MS, DISPATCH_MAX_HOPS, DISPATCH_DRY_RUN
   DISPATCH_LEASE_SECS  how long a claimed task's lease lasts before the dispatcher re-dispatches it once and then
-                 fails it (lease expired); agents renew it with a2a_heartbeat_task about every 15 s and one whose
-                 session is running a turn for that task keeps it alive for up to DISPATCH_LEASE_MAX_AGE_SECS (default
+                 fails it (lease expired); an agent whose session is running a turn for that task keeps it alive
+                 without calling anything (a self-polling agent renews it with a2a_heartbeat_task about every 15 s),
+                 for up to DISPATCH_LEASE_MAX_AGE_SECS (default
                  6 lease lengths, at least 1 h), then it fails as stalled. Default 60. 0 = only the sweep is off;
                  leases are still stored, with the default length, so hub and dispatcher never disagree.
-                 If tasks fail with `lease expired`, check that the agent heartbeats or raise it (e.g. 600)
+                 If tasks fail with `lease expired`, check that the dispatcher runs or raise it (e.g. 600)
+  A2A_MAX_QUESTIONS    how often one task may ask its requester (input-required). Default 2, a task sent with
+                 size trivial 1; 0 = no limit. A further question is refused: the agent assumes a safe default
+                 and reports it as ASSUMED, or fails and lists what it needs
   DISPATCH_CLAUDE_STRICT_MCP  0 = do not pass --strict-mcp-config with a per-agent MCP file to headless Claude turns
   DISPATCH_CLAUDE_MAX_TURNS   --max-turns of a headless Claude turn (default 100; 0 = no flag)
   DISPATCH_CLAUDE_SESSION_PER_TASK  0 = one resumed Claude session per agent instead of one conversation per task

@@ -1,5 +1,5 @@
 //! Unit tests for the hub database: events, usage, openers and the schema upgrades.
-use super::super::migrations::{table_exists, user_version};
+use super::super::migrations::{SCHEMA_VERSION, table_exists, user_version};
 use super::*;
 
 #[test]
@@ -135,7 +135,7 @@ fn a_fresh_database_has_the_model_column_index_and_version() {
     insert_old_style(&conn, "usage", Some("old")); // an older binary's INSERT still works
     let old_model = model_of(&conn, "old");
     let _ = std::fs::remove_dir_all(&dir);
-    assert_eq!(version, 8);
+    assert_eq!(version, SCHEMA_VERSION);
     assert!(columns.contains(&"model".to_string()), "{columns:?}");
     assert!(index);
     assert_eq!(old_model, None);
@@ -216,7 +216,10 @@ fn a_v2_database_gets_the_column_backfilled_from_detail_and_a_backup() {
         [Some("a/known".to_string()), None, None, None, None, None]
     );
     assert!(index && backup);
-    assert_eq!((version, rows, version2, rows2), (8, 6, 8, 6));
+    assert_eq!(
+        (version, rows, version2, rows2),
+        (SCHEMA_VERSION, 6, SCHEMA_VERSION, 6)
+    );
 }
 
 #[test]
@@ -247,7 +250,7 @@ fn a_v3_database_gets_source_and_ref_keeps_its_rows_and_is_backed_up_once() {
         path.with_extension("db.bak-v2").exists(),
     );
     let _ = std::fs::remove_dir_all(&dir);
-    assert_eq!(version, 8);
+    assert_eq!(version, SCHEMA_VERSION);
     assert!(
         columns.contains(&"source".to_string()) && columns.contains(&"ref".to_string()),
         "{columns:?}"
@@ -290,7 +293,7 @@ fn a_v4_database_gets_the_session_backend_column_keeps_its_rows_and_is_backed_up
     let again = open(&path).unwrap(); // second open: no-op
     let version2 = user_version(&again).unwrap();
     let _ = std::fs::remove_dir_all(&dir);
-    assert_eq!((version, version2), (8, 8));
+    assert_eq!((version, version2), (SCHEMA_VERSION, SCHEMA_VERSION));
     assert_eq!(
         backend, None,
         "NULL backend is read as opencode, not backfilled"
@@ -306,7 +309,7 @@ fn a_v2_database_goes_through_v3_to_v4_in_one_open() {
     let conn = open(&path).unwrap();
     let (version, columns) = (user_version(&conn).unwrap(), event_columns(&conn));
     let _ = std::fs::remove_dir_all(&dir);
-    assert_eq!(version, 8);
+    assert_eq!(version, SCHEMA_VERSION);
     assert!(
         ["model", "source", "ref"]
             .iter()
@@ -435,7 +438,10 @@ fn several_processes_opening_a_v2_file_at_once_migrate_it_once() {
     let conn = open(&path).unwrap();
     let model = model_of(&conn, r#"{"model":"a/known"}"#);
     let _ = std::fs::remove_dir_all(&dir);
-    assert!(results.iter().all(|r| matches!(r, Ok(8))), "{results:?}");
+    assert!(
+        results.iter().all(|r| matches!(r, Ok(SCHEMA_VERSION))),
+        "{results:?}"
+    );
     assert_eq!(model.as_deref(), Some("a/known"));
 }
 
@@ -483,6 +489,9 @@ fn a_v1_database_is_upgraded_through_v2_to_v3_with_its_model_backfilled() {
         (0, true, false),
         "the backup is the original v1 file"
     );
-    assert_eq!((version, tasks, bak1, bak2), (8, 1, true, false));
+    assert_eq!(
+        (version, tasks, bak1, bak2),
+        (SCHEMA_VERSION, 1, true, false)
+    );
     assert_eq!(model.as_deref(), Some("a/legacy"));
 }

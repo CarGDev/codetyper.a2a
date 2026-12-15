@@ -16,7 +16,8 @@ fn make_v7(path: &Path) {
     drop(open(path).unwrap());
     let conn = Connection::open(path).unwrap();
     conn.execute_batch(
-        "DROP INDEX IF EXISTS idx_deps_dep; DROP INDEX IF EXISTS idx_tasks_release; DROP INDEX IF EXISTS idx_nudges_pending;
+        "DROP TABLE IF EXISTS task_questions; ALTER TABLE tasks DROP COLUMN size;
+         DROP INDEX IF EXISTS idx_deps_dep; DROP INDEX IF EXISTS idx_tasks_release; DROP INDEX IF EXISTS idx_nudges_pending;
          DROP TABLE IF EXISTS task_deps;
          ALTER TABLE tasks DROP COLUMN dispatch_attempts; ALTER TABLE tasks DROP COLUMN released_at;
          ALTER TABLE nudges DROP COLUMN pending_since; ALTER TABLE nudges DROP COLUMN reopen_attempts;
@@ -73,7 +74,7 @@ fn a_v7_database_upgrades_to_v8_and_keeps_every_row() {
     let (dir, path) = temp_db("rows");
     make_v7(&path);
     let conn = open(&path).unwrap();
-    assert_eq!(user_version(&conn).unwrap(), 8);
+    assert_eq!(user_version(&conn).unwrap(), SCHEMA_VERSION);
     assert_eq!(scalar(&conn, "SELECT COUNT(*) FROM tasks"), "3");
     assert_eq!(scalar(&conn, "SELECT COUNT(*) FROM task_deps"), "0");
     assert_eq!(scalar(&conn, "PRAGMA integrity_check"), "ok");
@@ -258,7 +259,10 @@ fn several_processes_opening_a_v7_file_at_once_migrate_it_once_with_one_backup()
         })
         .collect();
     let results: Vec<_> = workers.into_iter().map(|w| w.join().unwrap()).collect();
-    assert!(results.iter().all(|r| matches!(r, Ok(8))), "{results:?}");
+    assert!(
+        results.iter().all(|r| matches!(r, Ok(SCHEMA_VERSION))),
+        "{results:?}"
+    );
     let mut names: Vec<String> = std::fs::read_dir(&dir)
         .unwrap()
         .flatten()
@@ -343,7 +347,7 @@ fn a_legacy_v1_file_reaches_v8_with_released_tasks() {
     .unwrap();
     drop(raw);
     let conn = open(&path).unwrap();
-    assert_eq!(user_version(&conn).unwrap(), 8);
+    assert_eq!(user_version(&conn).unwrap(), SCHEMA_VERSION);
     assert_eq!(
         scalar(&conn, "SELECT released_at FROM tasks WHERE id = 't-old'"),
         "made"

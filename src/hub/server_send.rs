@@ -1,4 +1,5 @@
 //! The `send_message` tool: task creation, replies and routing.
+use super::server_reply;
 use super::*;
 
 impl Hub {
@@ -67,11 +68,13 @@ impl Hub {
                     params![history.to_string(), state, msg.to_string(), ts, is_requester, task_id],
                 ))?;
                 if is_requester {
+                    questions::answer(&self.conn, task_id, from, &server_reply::all_text(&msg))?;
                     db::record_event(&self.conn, Some(task_id), Some(&row.context_id), "state_change", Some(from), Some(state));
                 }
                 return self.ack(task_id);
             }
             let to = need(a, "to")?;
+            let size = questions::checked_size(s(a, "size"))?;
             gate.may_create(
                 from,
                 s(a, "fromDirectory").or(s(a, "directory")),
@@ -156,10 +159,10 @@ impl Hub {
             let blocked = server_deps::plan(&self.conn, &id, from, &ctx, server_deps::requested(a)?, &|dep: &str| self.in_gate_scope(gate, dep))?;
             let released_at = (!blocked.waiting).then_some(ts.as_str());
             Self::db_err(self.conn.execute(
-                "INSERT INTO tasks (id, context_id, parent_task_id, from_agent, to_agent, state, status_message, history, artifacts, priority, created_at, updated_at, directory, from_directory, from_session, released_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO tasks (id, context_id, parent_task_id, from_agent, to_agent, state, status_message, history, artifacts, priority, created_at, updated_at, directory, from_directory, from_session, released_at, size) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 params![
                     id, ctx, parent, from, to, "submitted", msg.to_string(), json!([msg]).to_string(), "[]", priority,
-                    ts, ts, dir, from_dir, session, released_at
+                    ts, ts, dir, from_dir, session, released_at, size
                 ],
             ))?;
             server_deps::insert(&self.conn, &id, &blocked, &ts)?;

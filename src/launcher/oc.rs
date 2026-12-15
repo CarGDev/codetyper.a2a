@@ -9,6 +9,7 @@
 //!   oc stop             stop the dispatcher
 //!   oc trace <task>     per-task event timeline;  oc stats [--model]  per-agent / per-model summary
 //!   oc open-project <dir> [--prompt <text>]
+//!   oc graph [--all] [--once]   the hub as a graph of dots (agents, sessions, tasks, attachments)
 //!                       open <dir> in its own tmux tab running `oc`; with --prompt, hand the text to
 //!                       that tab's orchestrator
 //!   oc cancel <--all | task... | --context <ctx> | --dir <folder>> [--no-interrupt] [--yes]
@@ -56,6 +57,9 @@ COMMANDS:
   oc open-project <dir> [--prompt <text>]
                         open <dir> in its own tmux tab (running `oc`); with --prompt, send the text
                         to that project's orchestrator
+  oc graph [--all] [--once]
+                        live view of agents, sessions, tasks and attachments as a graph of dots
+                        (mouse and keys; ? lists them; --once prints the tree as text)
   oc cancel --all       cancel every open task and interrupt the turns working on them
   oc cancel <task>...   cancel the given tasks (id or 8-char prefix); also --context <ctx>,
                         --dir <folder>; --no-interrupt keeps running turns going; --yes skips asking
@@ -79,12 +83,12 @@ COMMANDS:
 For opencode's own help run: opencode --help
 ";
 
-fn die(m: &str) -> ! {
+pub(super) fn die(m: &str) -> ! {
     eprintln!("oc: {m}");
     std::process::exit(1);
 }
 
-fn ok<T>(r: Result<T, String>) -> T {
+pub(super) fn ok<T>(r: Result<T, String>) -> T {
     r.unwrap_or_else(|m| die(&m))
 }
 
@@ -179,53 +183,6 @@ pub(crate) fn hop_capped(d: &rusqlite::Connection, ctx: &str, max_hops: i64) -> 
         )
         .unwrap_or(0);
     n >= max_hops * (1 + grants)
-}
-
-/// `oc open-project <dir> [--prompt <text>]`: one tmux tab per project, running `oc` there.
-fn open_project(args: &[String]) -> i32 {
-    let mut dir = None;
-    let mut prompt = None;
-    let mut it = args.iter();
-    while let Some(a) = it.next() {
-        match a.as_str() {
-            "--prompt" => prompt = it.next().cloned(),
-            _ if dir.is_none() => dir = Some(a.clone()),
-            _ => die("usage: oc open-project <dir> [--prompt <text>]"),
-        }
-    }
-    let Some(dir) = dir else {
-        die("usage: oc open-project <dir> [--prompt <text>]")
-    };
-    let dir = std::fs::canonicalize(&dir)
-        .unwrap_or_else(|_| die(&format!("no such folder: {dir}")))
-        .display()
-        .to_string();
-    let cmd = format!("cd '{}' && oc", dir.replace('\'', "'\\''"));
-    match ok(sys::tmux_ensure_window(&sys::dir_base(&dir), &cmd)) {
-        sys::Tab::Created => println!("opened tmux window {} for {dir}", sys::dir_base(&dir)),
-        sys::Tab::AlreadyOpen => {
-            println!("tmux window {} already open for {dir}", sys::dir_base(&dir))
-        }
-        sys::Tab::NotInTmux => die("not inside tmux: cannot open a tab"),
-    }
-    let Some(text) = prompt else { return 0 };
-    // the new opencode needs a moment to start and register its session
-    let wait = paths::env_u64("OC_OPEN_PROJECT_WAIT_SECS", 60);
-    for _ in 0..wait {
-        if let Some(s) = opencode::list(&dir).into_iter().next() {
-            ok(opencode::switch_agent(&s.id, "orchestrator"));
-            ok(opencode::prompt(&s.id, &text));
-            println!(
-                "prompt sent to the orchestrator of {dir} (session {})",
-                s.id
-            );
-            return 0;
-        }
-        std::thread::sleep(std::time::Duration::from_secs(1));
-    }
-    die(&format!(
-        "no opencode session appeared in {dir} within {wait}s; send the prompt from its tab"
-    ))
 }
 
 const OPEN_STATES: &str =
@@ -663,7 +620,8 @@ pub fn run(args: &[String]) -> i32 {
                 max_hops * (1 + g)
             );
         }
-        Some("open-project") => return open_project(&args[1..]),
+        Some("open-project") => return super::open_project::run(&args[1..]),
+        Some("graph") => return crate::graph::run(&args[1..]),
         Some("cancel") => return cancel(&args[1..]),
         Some("trace") => {
             let Some(id) = arg else {

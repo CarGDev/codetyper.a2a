@@ -6,6 +6,7 @@ mod dispatcher;
 mod doctor;
 mod eval;
 mod eval_env;
+mod graph;
 mod hub;
 mod identity;
 mod inbox;
@@ -46,6 +47,7 @@ fn main() {
         Some("hub") => hub::server::run(),
         Some("dispatcher") => dispatcher::dispatcher::run(),
         Some("oc") => launcher::oc::run(rest),
+        Some("graph") => graph::run(rest),
         Some("models") => models::run(rest),
         Some("check-models") => check_models::run(rest),
         Some("e2e-test") => hub::e2etest::run(),

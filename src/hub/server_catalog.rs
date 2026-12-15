@@ -52,6 +52,7 @@ pub(super) fn tools() -> Value {
                 "contextId": str_prop("group id for related tasks"),
                 "referenceTaskIds": { "type": "array", "items": { "type": "string" } },
                 "blockedBy": { "type": "array", "items": { "type": "string" }, "description": "ids of tasks this one waits for (visible to you: yours or in the same contextId); it is not delivered until they are done. Optional; also accepted as data.blockedBy" },
+                "size": { "type": "string", "enum": ["trivial", "small", "medium", "large"], "description": "new tasks only: your estimate. trivial (a value, a port, a typo, a one-line fix) and small (under ~100 lines, one module) tell the assignee that this message is the approved task: no plan, design or tasks documents, and it may ask at most once (trivial)" },
                 "sessionId": str_prop("your OpenCode session id, if you know it (auto-detected otherwise)"),
                 "directory": str_prop("TARGET project folder: only agents in that project (same git root) see the task"),
                 "fromDirectory": str_prop("YOUR OWN cwd. Pass it when directory is a different project than yours, so the result wakes you in the right tab. Omit if same project (stored as unknown)"),

@@ -83,7 +83,11 @@ impl Hub {
         gate.may_register(name, session, directory, unix_now(), &|session, project| {
             self.session_retired(session, project)
         })?;
-        let registration = session_registration(session, directory);
+        let foreign_owner = session
+            .filter(|_| name == auth::PRIMARY_AGENT)
+            .and_then(|sid| self.other_owner(sid, name));
+        let registration =
+            session_registration(session, directory).filter(|_| foreign_owner.is_none());
         let card = self.tx(|| {
             let card = json!({
                 "name": name,
@@ -102,10 +106,26 @@ impl Hub {
             }
             Ok(card)
         })?;
-        Ok(match registration {
-            Some(_) => card,
-            None => with_session_note(card),
+        Ok(match (registration, foreign_owner) {
+            (Some(_), _) => card,
+            (None, Some(owner)) => with_note(card, &foreign_session_note(&owner)),
+            (None, None) => with_note(card, NO_SESSION_NOTE),
         })
+    }
+
+    /// The agent the hub knows `session` as, when that is not `name`. A session the dispatcher opened for a worker
+    /// stays that worker's, whatever agent the tab was switched to later: registering it as the orchestrator would
+    /// make a second orchestrator session, and results would be held as ambiguous or delivered to the wrong tab.
+    fn other_owner(&self, session: &str, name: &str) -> Option<String> {
+        db::sessions(
+            &self.conn,
+            "WHERE session_id = ? AND agent != ? ORDER BY created_at",
+            &[session, name],
+        )
+        .ok()?
+        .into_iter()
+        .next()
+        .map(|row| row.agent)
     }
 
     /// Makes `sid` the live session of `name` in `dir`. A registration comes from an opencode session
@@ -244,7 +264,14 @@ fn session_registration<'a>(
     session.zip(directory)
 }
 
-fn with_session_note(mut card: Value) -> Value {
-    card["note"] = json!(NO_SESSION_NOTE);
+fn with_note(mut card: Value, note: &str) -> Value {
+    card["note"] = json!(note);
     card
+}
+
+/// Returned (never stored) when the orchestrator registers from a session that is another agent's.
+fn foreign_session_note(owner: &str) -> String {
+    format!(
+        "this session belongs to agent \"{owner}\" and is not registered as the orchestrator: results go to the orchestrator session the work was sent from. Do not coordinate from this tab."
+    )
 }

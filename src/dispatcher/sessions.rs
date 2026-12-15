@@ -6,6 +6,15 @@ fn row_backend_name(row: &db::SessionRow) -> &str {
     row.backend.as_deref().unwrap_or("opencode")
 }
 
+/// Why a registered session can no longer be the agent's session, for the log.
+fn stale_reason(state: &SessionState) -> &'static str {
+    match state {
+        SessionState::FolderGone => "its folder no longer exists",
+        SessionState::Gone => "it no longer exists",
+        SessionState::Usable => "its live agent is another one now",
+    }
+}
+
 impl Dispatcher {
     /// The registered, still existing session of `agent` for the project of `dir`.
     pub(super) fn agent_session(&self, agent: &str, dir: &str) -> R<Option<String>> {
@@ -37,7 +46,7 @@ impl Dispatcher {
             .filter(|r| r.backend.as_deref() == backend.stored_name());
         for r in mine.filter(|r| r.directory == dir || same_project(dir, &r.directory)) {
             let state = backend.session_state(&r.session_id, &r.directory);
-            if state == SessionState::Usable {
+            if state == SessionState::Usable && !backend.runs_other_agent(&r.session_id, agent) {
                 return Ok(Some(r.session_id.clone()));
             }
             self.conn
@@ -46,14 +55,10 @@ impl Dispatcher {
                     params![r.agent, r.directory, r.session_id],
                 )
                 .map_err(e)?;
-            let why = if state == SessionState::FolderGone {
-                "its folder no longer exists"
-            } else {
-                "it no longer exists"
-            };
             log(&format!(
-                "stale {} session for agent {agent} ({why}); marked stale",
-                backend.name()
+                "stale {} session for agent {agent} ({}); marked stale",
+                backend.name(),
+                stale_reason(&state)
             ));
         }
         Ok(None)

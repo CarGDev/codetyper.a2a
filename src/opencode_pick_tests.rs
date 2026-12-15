@@ -129,3 +129,77 @@ fn a_cut_off_session_list_is_reported_and_a_complete_one_is_not() {
     let (none, cut) = parse_sessions(&Value::Null);
     assert!(none.is_empty() && !cut);
 }
+
+fn ids(list: &[&str]) -> std::collections::HashSet<String> {
+    list.iter().map(|id| id.to_string()).collect()
+}
+
+#[test]
+fn the_prompt_goes_to_the_session_that_already_runs_the_orchestrator() {
+    let sessions = [
+        session("ses_worker", Some("build"), 1),
+        session("ses_orch", Some("orchestrator"), 50),
+    ];
+    let before = ids(&["ses_worker", "ses_orch"]);
+    assert_eq!(
+        pick_prompt_target(&sessions, &before, &ids(&[]), "orchestrator"),
+        PromptTarget::Running("ses_orch".into())
+    );
+}
+
+#[test]
+fn the_newest_tab_of_another_agent_is_never_taken_over() {
+    let sessions = [session("ses_worker", Some("build"), 1)];
+    let before = ids(&["ses_worker"]);
+    assert_eq!(
+        pick_prompt_target(&sessions, &before, &ids(&[]), "orchestrator"),
+        PromptTarget::None,
+        "it existed before the project was opened and runs build"
+    );
+}
+
+#[test]
+fn a_worker_session_that_was_switched_to_the_orchestrator_is_still_the_workers() {
+    let sessions = [session("ses_worker", Some("orchestrator"), 1)];
+    assert_eq!(
+        pick_prompt_target(
+            &sessions,
+            &ids(&["ses_worker"]),
+            &ids(&["ses_worker"]),
+            "orchestrator"
+        ),
+        PromptTarget::None
+    );
+}
+
+#[test]
+fn only_a_session_that_appeared_after_the_open_becomes_the_orchestrator() {
+    let sessions = [
+        session("ses_new", None, 0),
+        session("ses_old", Some("build"), 30),
+    ];
+    assert_eq!(
+        pick_prompt_target(&sessions, &ids(&["ses_old"]), &ids(&[]), "orchestrator"),
+        PromptTarget::Fresh("ses_new".into())
+    );
+    assert_eq!(
+        pick_prompt_target(
+            &sessions,
+            &ids(&["ses_old"]),
+            &ids(&["ses_new"]),
+            "orchestrator"
+        ),
+        PromptTarget::None,
+        "a new session the dispatcher opened for a worker is not free"
+    );
+}
+
+#[test]
+fn a_sub_session_is_never_the_prompt_target() {
+    let mut child = session("ses_child", Some("orchestrator"), 1);
+    child.is_child = true;
+    assert_eq!(
+        pick_prompt_target(&[child], &ids(&[]), &ids(&[]), "orchestrator"),
+        PromptTarget::None
+    );
+}

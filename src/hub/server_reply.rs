@@ -21,6 +21,17 @@ pub(super) fn first_text(message: &Value) -> &str {
         .unwrap_or_default()
 }
 
+/// Every text part of a message, one per line.
+pub(super) fn all_text(message: &Value) -> String {
+    message["parts"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|p| p["text"].as_str())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 /// The acknowledgement of a state change: identity and state, no stored text.
 pub(super) fn row_to_ack(r: &TaskRow) -> Value {
     json!({

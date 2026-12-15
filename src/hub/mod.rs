@@ -7,6 +7,8 @@ pub mod lease;
 pub mod lease_ops;
 pub mod migrations;
 mod migrations_v8;
+mod migrations_v9;
 pub mod project;
+pub mod questions;
 pub mod server;
 pub(crate) mod server_deps;

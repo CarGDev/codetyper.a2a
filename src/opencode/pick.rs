@@ -1,6 +1,7 @@
 //! Which opencode session a tool call comes from, and how a session list is read. Pure, so it is tested without
 //! opencode.
 use super::{SessionInfo, Value, parse_info};
+use std::collections::HashSet;
 
 /// How long an idle tab stays a candidate for "the session this task was sent from": a person who just sent a task
 /// and then waits is still in that tab; one untouched for longer may have been abandoned.
@@ -48,6 +49,39 @@ pub fn pick_requester_session(
         [] => Pick::None,
         [one] => Pick::One(one.id.clone()),
         _ => Pick::Ambiguous("two idle orchestrator tabs"),
+    }
+}
+
+/// The session `oc open-project --prompt` may talk to.
+#[derive(Debug, PartialEq, Eq)]
+pub enum PromptTarget {
+    /// Already runs the agent: it is prompted as it is.
+    Running(String),
+    /// Appeared after the project was opened and belongs to no other agent: it becomes the agent's session.
+    Fresh(String),
+    None,
+}
+
+/// Which session of a folder gets the prompt meant for `agent` (the orchestrator). `sessions` is newest first,
+/// `before` the ids that existed before the project was opened and `owned_by_others` the ids the hub knows as another
+/// agent's session. A tab belongs to whoever opened it: a session that runs another agent, or that the dispatcher
+/// opened for a worker, is never switched, so a result can never turn a worker's tab into a second orchestrator.
+pub fn pick_prompt_target(
+    sessions: &[SessionInfo],
+    before: &HashSet<String>,
+    owned_by_others: &HashSet<String>,
+    agent: &str,
+) -> PromptTarget {
+    let free: Vec<&SessionInfo> = sessions
+        .iter()
+        .filter(|s| !s.is_child && !owned_by_others.contains(&s.id))
+        .collect();
+    if let Some(running) = free.iter().find(|s| s.agent.as_deref() == Some(agent)) {
+        return PromptTarget::Running(running.id.clone());
+    }
+    match free.iter().find(|s| !before.contains(&s.id)) {
+        Some(fresh) => PromptTarget::Fresh(fresh.id.clone()),
+        None => PromptTarget::None,
     }
 }
 

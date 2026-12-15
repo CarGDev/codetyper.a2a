@@ -313,7 +313,7 @@ is a fail-open window by design).
 
 ## 9. Leases, retries and environment variables
 
-A claimed task has a lease. Agents call `a2a_heartbeat_task` about every 15 s. When the lease runs out the dispatcher
+A claimed task has a lease. The dispatcher renews it while the agent's turn runs; an agent that picked a task up itself calls `a2a_heartbeat_task` about every 15 s. When the lease runs out the dispatcher
 sends the task once more and then fails it with `lease expired`. Set these in the environment the dispatcher starts in:
 
 | Variable | Meaning |
@@ -402,7 +402,11 @@ the agent and command files `init` wrote to `~/.claude/{agents,commands}`, and t
 | `oc` or the plugin refuses to start | tmux is missing or you are outside it: `brew install tmux`, then run inside a `tmux` session |
 | An MCP server does not show up | Re-run `codetypera2a init`, restart opencode; for `engram` and `codegraph` check `engram --version` and `codegraph --version` |
 | The a2a path is stale after moving the binary | `codetypera2a init` or any `oc` run repairs it |
+| An agent's question is waiting | Answer in the orchestrator chat in your own words; it pops the question up itself. `/a2a-answer <text>` does the same |
+| A worker tab shows `orchestrator` as its agent | A tab switched by a version before 3.0.22: close it. It is no longer used, and its agent gets a new tab on its next task |
+| A task fails with `question budget spent` | The agent asked more than `A2A_MAX_QUESTIONS` times (default 2): give the missing decision in a new task, or raise the variable |
+| You want to see who is doing what | `oc graph` (agents, sessions, tasks and attachments as a live graph; `?` lists the keys) |
 | Work stops with a hop cap message | Reply "continue" on the task or run `oc continue <contextId>` |
-| Tasks fail with `lease expired` | Check the agent calls `a2a_heartbeat_task`, or raise `DISPATCH_LEASE_SECS` |
+| Tasks fail with `lease expired` | Check the dispatcher is running (`oc status`; a self-polling agent must call `a2a_heartbeat_task`), or raise `DISPATCH_LEASE_SECS` |
 | Dispatcher not running | `oc status`; start it with `oc`, or open opencode: the a2a server starts it. `oc stop` stops it |
 | Something else looks wrong | `codetypera2a doctor` |

@@ -1,6 +1,6 @@
 //! The lease sweep's safety net: a mid-turn assignee never expires, the kill switch, a hop-capped failure still wakes
-//! the requester, malformed leases and stale snapshots are left alone, and the prompt asks for heartbeats.
-use super::super::nudges::nudge_text;
+//! the requester, malformed leases and stale snapshots are left alone, and what the prompts ask of each side.
+use super::super::nudges::{nudge_text, size_note};
 use super::super::requester_tests::{dispatcher, register};
 use super::tests::{
     EXPIRED, LIVE, NOW_MS, add_task, events, last_message, requester_nudges, retried, row,
@@ -99,7 +99,7 @@ fn assignee_task() -> TaskRow {
 }
 
 #[test]
-fn the_assignee_prompt_asks_for_heartbeats_with_the_backends_tool_prefix() {
+fn the_assignee_prompt_spends_no_call_on_heartbeats_and_names_the_backends_tool() {
     let task = assignee_task();
     for (prefix, tool) in [
         ("a2a_", "a2a_heartbeat_task"),
@@ -112,7 +112,7 @@ fn the_assignee_prompt_asks_for_heartbeats_with_the_backends_tool_prefix() {
         let text = nudge_text("assignee", &task, &style);
         assert!(
             text.contains(&format!(
-                "Keep the lease alive: call {tool} every 15 s while working."
+                "Your lease is renewed while this turn runs: do not call {tool}."
             )),
             "{text}"
         );
@@ -120,6 +120,53 @@ fn the_assignee_prompt_asks_for_heartbeats_with_the_backends_tool_prefix() {
             text.contains(crate::dispatcher::report::CHAT_RULE),
             "the one-token chat rule stays"
         );
+        assert!(
+            text.contains("ask only when no safe default exists"),
+            "{text}"
+        );
+    }
+}
+
+/// The longest text the Claude pane wake types in one piece (`wake::one_line`).
+const PANE_TEXT_MAX_CHARS: usize = 600;
+
+#[test]
+fn a_question_wakes_the_requester_to_pop_it_up_for_the_user_at_once() {
+    let mut task = assignee_task();
+    task.id = "8bf9ed69-1a0d-4d23-978a-7b84b5a150c7".into();
+    task.state = "input-required".into();
+    let style = backend::Style {
+        tool_prefix: "mcp__a2a__",
+        assignee_note: "",
+    };
+    let text = nudge_text("requester", &task, &style);
+    for needed in [
+        "pop the whole question up for the user now",
+        "interactive question tool",
+        "free text allowed",
+        "in their own words",
+        "never need a task id, an option number or a command",
+    ] {
+        assert!(text.contains(needed), "{text}");
+    }
+    assert!(
+        text.chars().count() <= PANE_TEXT_MAX_CHARS,
+        "{} characters: the pane wake would cut it",
+        text.chars().count()
+    );
+}
+
+#[test]
+fn only_a_trivial_or_small_task_tells_the_worker_to_skip_the_planning_documents() {
+    for size in ["trivial", "small"] {
+        let note = size_note(Some(size));
+        assert!(note.contains(&format!("SIZE {size}")), "{note}");
+        assert!(note.contains("this message is the approved task"), "{note}");
+        assert!(note.contains("no plan.md, design.md or tasks.md"), "{note}");
+    }
+    assert!(size_note(Some("trivial")).contains("Ask nothing"));
+    for size in [Some("medium"), Some("large"), Some("unknown"), None] {
+        assert_eq!(size_note(size), "", "{size:?}");
     }
 }
 

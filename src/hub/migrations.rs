@@ -2,6 +2,7 @@
 use super::backup::{self, BackupOutcome, Publish, Snapshot};
 use super::db::exists;
 use super::migrations_v8::{self, upgrade_v7_to_v8};
+use super::migrations_v9::{self, upgrade_v8_to_v9};
 use rusqlite::Connection;
 use std::path::Path;
 
@@ -14,9 +15,9 @@ pub(super) fn has_column(conn: &Connection, table: &str, col: &str) -> bool {
         .unwrap_or(false)
 }
 
-pub const SCHEMA_VERSION: i64 = 8;
+pub const SCHEMA_VERSION: i64 = 9;
 
-/// The current schema (v8) of `a2a_hub.dbml`. Timestamps are fixed-width ISO-8601 UTC text, JSON columns are
+/// The current schema (v9) of `a2a_hub.dbml`; `migrations_v8::OBJECTS` and `migrations_v9::OBJECTS` complete it. Timestamps are fixed-width ISO-8601 UTC text, JSON columns are
 /// checked with json_valid(). `events` carries no foreign keys on purpose: it is append-only
 /// and best-effort, so tracing can never fail a call.
 const SCHEMA: &str = "
@@ -61,7 +62,8 @@ CREATE TABLE tasks (
   lease_expires_at TEXT,
   lease_retried INTEGER NOT NULL DEFAULT 0,
   dispatch_attempts INTEGER NOT NULL DEFAULT 0,
-  released_at TEXT
+  released_at TEXT,
+  size TEXT
 );
 CREATE INDEX idx_tasks_inbox ON tasks(to_agent, state, priority, created_at);
 CREATE INDEX idx_tasks_from ON tasks(from_agent, updated_at);
@@ -298,6 +300,7 @@ fn upgrade_from(conn: &Connection, from: i64) -> Result<(), String> {
     }
     upgrade_v6_to_v7(conn)?;
     upgrade_v7_to_v8(conn)?;
+    upgrade_v8_to_v9(conn)?;
     run(&format!("PRAGMA user_version = {SCHEMA_VERSION}"))
 }
 
@@ -381,6 +384,8 @@ pub(super) fn migrate_full(
         conn.execute_batch(SCHEMA).map_err(|e| e.to_string())?;
         conn.execute_batch(migrations_v8::OBJECTS)
             .map_err(|e| e.to_string())?;
+        conn.execute_batch(migrations_v9::OBJECTS)
+            .map_err(|e| e.to_string())?;
         if legacy {
             conn.execute_batch(COPY_V1_TO_V2)
                 .map_err(|e| e.to_string())?;
@@ -408,3 +413,6 @@ mod tests;
 #[cfg(test)]
 #[path = "migrations_v8_tests.rs"]
 mod v8_tests;
+#[cfg(test)]
+#[path = "migrations_v9_tests.rs"]
+mod v9_tests;

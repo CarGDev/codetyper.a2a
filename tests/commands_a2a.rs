@@ -58,6 +58,29 @@ fn the_answer_command_never_chooses_for_the_user() {
 }
 
 #[test]
+fn the_answer_command_takes_the_users_own_words_without_an_id_or_an_option_number() {
+    let text = read("commands/a2a-answer.md");
+    for needed in [
+        "in their own words",
+        "no task id and no option number",
+        "One task is waiting: send the whole text",
+        "answer in the orchestrator chat instead",
+    ] {
+        assert!(text.contains(needed), "a2a-answer lacks '{needed}'");
+    }
+}
+
+#[test]
+fn a_waiting_question_points_the_user_at_the_chat_not_at_a_command() {
+    let panels = read("plugins/a2a/src/panels.tsx");
+    assert!(panels.contains("reply in the orchestrator chat in your own words"));
+    assert!(
+        !panels.contains("Run /a2a-answer"),
+        "a slash command run in a worker's tab would switch that tab to the orchestrator"
+    );
+}
+
+#[test]
 fn the_panels_plugin_keeps_palette_entries_but_no_slash_names() {
     let panels = read("plugins/a2a/src/panels.tsx");
     for id in ["a2a.answer", "a2a.continue", "a2a.cancel"] {

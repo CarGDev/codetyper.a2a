@@ -4,6 +4,70 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project aims to follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.0.22] - 2026-12-15
+
+The harness asks less, spends less on small work and keeps every tab with the agent it was opened for.
+
+### Fixed
+
+- A worker's tab is no longer turned into a second orchestrator. `oc open-project <dir> --prompt` (which the
+  dispatcher runs to deliver a result nobody is listening for) took the newest session of the folder, switched it to
+  `orchestrator` and prompted it; the newest session was usually the worker's own tab. It now prompts only a session
+  that already runs the orchestrator, or one that appeared with the tab it just opened, and never a session the hub
+  knows as another agent's (`src/launcher/open_project.rs`, `opencode::pick_prompt_target`).
+- The hub does not register a worker's session as the orchestrator. `a2a_register_agent {name:"orchestrator"}` from a
+  session that belongs to another agent records no session row and answers with a `note`; before, such a tab became a
+  second live orchestrator session, results were held as ambiguous and the next reopen took over another tab.
+- A small change no longer goes through plan, design and tasks. `build`, `code-debugger` and
+  `api-design-architect` returned `input-required` for every task without `plan.md`, `design.md` and `tasks.md`, and
+  the orchestrator was told to satisfy that. A task sent as `trivial` or `small` is now itself the approved task.
+
+### Added
+
+- `send_message {size}`: `trivial`, `small`, `medium` or `large`, stored in `tasks.size`. For `trivial` and `small` the
+  dispatcher tells the assignee to change it directly, with targeted checks only.
+- Question budget. Each question is recorded in the new `task_questions` table. A task may move to `input-required`
+  `A2A_MAX_QUESTIONS` times (default 2, `0` = no limit; a `trivial` task once). A further question is refused with
+  what to do instead: assume the safest reversible default and report it as `ASSUMED:`, or fail and list what is needed.
+- Answer memory. A requester inbox notice of a question carries `answeredBefore`, the last 3 answers given in the same
+  `contextId`; the orchestrator marks what they already settle as the suggested default.
+- Hub schema v9: `tasks.size` and `task_questions`. Additive; the v8 file is backed up as `<db>.bak-v8` first.
+
+- `codetypera2a graph` (also `oc graph`): a live, read-only terminal view of the hub. Agents, their sessions, the
+  tasks between them and the attachments (artifacts) of those tasks are dots joined by lines, laid out by a small
+  force simulation, in a dark theme. The selected dot shows its details and what it links to; Enter opens an
+  attachment to read. Keyboard: arrows or `hjkl` move to the nearest dot, `Tab` walks the nodes, `v` switches to a
+  tree list, `/` searches (`n`, `N`), `l` labels, `a` all projects, `r` reload, `?` lists every key. Mouse: click
+  selects, a second click opens, the wheel scrolls. `--all`, `--dir <folder>`, `--limit <n>`; `--once` prints the
+  tree as text. It reloads every 2 s and never writes to the hub.
+
+### Changed
+
+- A worker's question always pops up in the orchestrator. The worker asks through its task only (`input-required`),
+  never in its own tab; the dispatcher wakes the orchestrator, which shows the whole question at once with the
+  interactive question tool (every option, the default, free text) and sends your reply on with its context. No task
+  id, option number or command is needed. `/a2a-answer <text>`
+  now takes free text (one waiting task needs no id) and the panel no longer tells you to run it.
+- Workers ask only when no safe, reversible default exists; otherwise they assume and report the default as
+  `ASSUMED:` (`docs/report-back.md`, carried by every reporting template).
+- No heartbeat calls in a dispatched turn. The dispatcher already renews the lease of an assignee whose turn is
+  running, so the 15 s `a2a_heartbeat_task` call was a model round trip that bought nothing. Templates and the task
+  prompt now say never to call it there; an agent that picks a task up itself (no dispatcher wake) still does.
+- `orchestrator`: a Trivial row in the stage triage (one implementer, no plan, review or test run); `oc status` and
+  the requester inbox are read at startup or resume, not before every dispatch; a trivial or small brief is `GOAL`
+  and `ACCEPTANCE` in at most 400 characters; the Engram ledger is kept for Level 3/4 work only. The template stays
+  within its 16,000-byte budget.
+- `plan` writes the phases its brief approves in one pass and asks at most once per task. `brain` asks at most 2
+  questions and no longer adds review and a test run to every change.
+
+### Known limits
+
+- A session that was switched to `orchestrator` by an earlier version stays switched in opencode. It is no longer
+  used: close that tab. The agent it was opened for gets a new session on its next task.
+- The question budget counts per task, not per context. A worker that cannot ask a third time fails with its needs
+  listed; the orchestrator then decides.
+- A turn longer than `DISPATCH_LEASE_MAX_AGE_SECS` (1 h by default) fails as stalled; raise the variable for longer work.
+
 ## [3.0.21] - 2026-12-14
 
 ### Changed

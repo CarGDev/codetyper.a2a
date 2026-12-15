@@ -137,7 +137,7 @@ export function install(context: any): () => void {
         if (c.kind === "input")
           notify(
             "a2a: needs you",
-            `${who} is waiting. Run /a2a-answer`,
+            `${who} asks: reply in the orchestrator chat in your own words`,
             "question",
             "warning",
           );
@@ -336,7 +336,7 @@ export function install(context: any): () => void {
       <Show when={w().length + c().length > 0}>
         <text fg={WARN}>
           ⚠ a2a:
-          {w().length ? ` ${w().length} task(s) need you (/a2a-answer)` : ""}
+          {w().length ? ` ${w().length} task(s) need you (reply in the orchestrator chat)` : ""}
           {c().length
             ? ` ${c().length} context(s) hit the hop cap (/a2a-continue)`
             : ""}

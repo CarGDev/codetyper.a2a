@@ -1,4 +1,4 @@
-//! The hub database migrates from the original (v1) schema to a2a_hub.dbml (v8) without losing rows.
+//! The hub database migrates from the original (v1) schema to a2a_hub.dbml (v9) without losing rows.
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -71,12 +71,12 @@ fn one(c: &rusqlite::Connection, sql: &str) -> String {
 }
 
 #[test]
-fn fresh_database_is_v8_with_every_table() {
+fn fresh_database_is_v9_with_every_table() {
     let d = tmp("fresh");
     let db = d.join("hub.db");
     open_via_oc(&db);
     let c = rusqlite::Connection::open(&db).unwrap();
-    assert_eq!(one(&c, "PRAGMA user_version"), "8");
+    assert_eq!(one(&c, "PRAGMA user_version"), "9");
     for t in [
         "agents",
         "contexts",
@@ -85,6 +85,8 @@ fn fresh_database_is_v8_with_every_table() {
         "nudges",
         "hop_allow",
         "events",
+        "task_deps",
+        "task_questions",
     ] {
         assert_eq!(
             one(
@@ -174,7 +176,7 @@ fn v1_database_is_migrated_and_keeps_its_rows() {
     open_via_oc(&db);
     open_via_oc(&db); // idempotent
     let c = rusqlite::Connection::open(&db).unwrap();
-    assert_eq!(one(&c, "PRAGMA user_version"), "8");
+    assert_eq!(one(&c, "PRAGMA user_version"), "9");
     assert!(
         d.join("hub.db.bak-v1").exists(),
         "a backup of the v1 file is kept"
@@ -250,7 +252,7 @@ fn v5_database_drops_derived_claude_rows_and_their_offsets_and_keeps_the_rest() 
     open_via_oc(&db);
     open_via_oc(&db); // idempotent
     let c = rusqlite::Connection::open(&db).unwrap();
-    assert_eq!(one(&c, "PRAGMA user_version"), "8");
+    assert_eq!(one(&c, "PRAGMA user_version"), "9");
     assert!(
         d.join("hub.db.bak-v5").exists(),
         "a backup of the v5 file is kept"

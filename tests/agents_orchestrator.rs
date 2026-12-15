@@ -116,3 +116,59 @@ fn every_reply_with_tasks_shows_a_table_and_a_progress_bar_at_any_level() {
         assert!(!text.contains(conflict), "conflicting line '{conflict}'");
     }
 }
+
+#[test]
+fn a_trivial_change_goes_to_one_implementer_with_no_plan_review_or_status_round() {
+    let text = orchestrator();
+    for rule in [
+        "| Trivial | a value, port, flag, typo or one-line fix; obvious, reversible | one implementer; no plan, review or test run |",
+        "size:\"trivial|small|medium|large\"",
+        "your brief is the approved task: the implementer needs no plan.md, design.md or tasks.md",
+        "A trivial or small brief is only `GOAL` and `ACCEPTANCE`, at most 400 characters, no footer",
+        "never for a first trivial or small dispatch",
+        "A trivial or small request with nothing open goes straight to this step",
+        "never for trivial or small work",
+    ] {
+        assert!(text.contains(rule), "missing '{rule}'");
+    }
+    assert!(
+        !text.contains("If the implementer's own instructions require saved plan/design/tasks"),
+        "that line sent every small task through plan, design and tasks"
+    );
+}
+
+#[test]
+fn a_workers_question_is_always_popped_up_for_the_user_at_once() {
+    let text = orchestrator();
+    for rule in [
+        "**A worker's question** (`input-required`) reaches you by an `A2A:` wake-up",
+        "Always pop it up for the user at once, in that same turn",
+        "never hold it, answer it for them or wait to be asked",
+        "`answeredBefore`",
+    ] {
+        assert!(text.contains(rule), "missing '{rule}'");
+    }
+}
+
+#[test]
+fn the_user_answers_in_the_chat_in_their_own_words() {
+    let text = orchestrator();
+    for rule in [
+        "one call with every question, option and the default, unchanged, plus a free-text answer",
+        "Without that tool, write the whole question in your reply",
+        "Any reply the user gives in their own words is the answer",
+        "Never make the user name a task id, an option number or a command",
+    ] {
+        assert!(text.contains(rule), "missing '{rule}'");
+    }
+    assert!(
+        !text.contains("Never ask in plain chat text"),
+        "a question hidden behind a tool or a command is the thing being removed"
+    );
+}
+
+#[test]
+fn a_tab_that_belongs_to_another_agent_never_coordinates() {
+    let text = orchestrator();
+    assert!(text.contains("this tab is a worker's: say so and stop"));
+}

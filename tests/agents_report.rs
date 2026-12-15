@@ -44,7 +44,7 @@ fn report_section(text: &str) -> Option<String> {
 fn report_block_is_byte_equal_to_docs_in_every_template() {
     let expected = canonical();
     assert!(
-        expected.starts_with(HEADING) && expected.len() < 1_100,
+        expected.starts_with(HEADING) && expected.len() < 1_400,
         "{expected}"
     );
     let mut carrying = 0;
@@ -94,10 +94,37 @@ fn every_reporting_template_carries_the_one_token_chat_rule() {
     }
 }
 
-const HEARTBEAT_RULE: &str = "- Lease: after claiming, call `a2a_heartbeat_task {id, agent}` about every 15 s while you work; stop when you ask a question (`input-required`) or finish.";
+/// A dispatcher-started turn is kept alive by the dispatcher, so a heartbeat there is a model call that buys nothing.
+const HEARTBEAT_RULE: &str = "- Lease: woken by an `A2A:` prompt, your lease is renewed for you: never call `a2a_heartbeat_task`. Only for a task you picked up yourself, call it about every 15 s until you ask (`input-required`) or finish.";
+
+/// Questions cost the user's attention: a worker assumes what is safe and says so.
+const QUESTION_RULE: &str = "Ask only when no safe, reversible default exists (destructive step, secret, product decision); otherwise assume and continue.";
+
+/// A question asked in a worker's tab is one the user never sees: it goes on the task and the orchestrator shows it.
+const ASK_THROUGH_TASK_RULE: &str = "Ask through the task only (`input-required`), never in your own tab or with a question tool: the orchestrator shows it to the user.";
 
 #[test]
-fn every_reporting_template_tells_its_agent_to_heartbeat_while_working() {
+fn every_reporting_template_asks_only_when_nothing_safe_can_be_assumed() {
+    let block = canonical();
+    assert!(block.contains(QUESTION_RULE), "{block}");
+    assert!(block.contains("`ASSUMED:`"), "{block}");
+    for (name, text) in templates() {
+        let Some(section) = report_section(&text) else {
+            continue;
+        };
+        assert!(
+            section.contains(QUESTION_RULE),
+            "{name} lacks the question rule"
+        );
+        assert!(
+            section.contains(ASK_THROUGH_TASK_RULE),
+            "{name} may ask in its own tab"
+        );
+    }
+}
+
+#[test]
+fn every_reporting_template_spends_no_call_on_heartbeats_in_a_dispatched_turn() {
     assert!(
         canonical().contains(HEARTBEAT_RULE),
         "docs/report-back.md lacks the lease rule"

@@ -24,7 +24,8 @@ fn make_v6(path: &Path) {
     drop(open(path).unwrap());
     let conn = Connection::open(path).unwrap();
     conn.execute_batch(
-        "DROP INDEX idx_deps_dep; DROP INDEX idx_tasks_release; DROP INDEX idx_nudges_pending;
+        "DROP TABLE IF EXISTS task_questions; ALTER TABLE tasks DROP COLUMN size;
+         DROP INDEX idx_deps_dep; DROP INDEX idx_tasks_release; DROP INDEX idx_nudges_pending;
          DROP TABLE task_deps;
          ALTER TABLE tasks DROP COLUMN dispatch_attempts; ALTER TABLE tasks DROP COLUMN released_at;
          ALTER TABLE nudges DROP COLUMN pending_since; ALTER TABLE nudges DROP COLUMN reopen_attempts;
@@ -78,7 +79,7 @@ fn index_names(conn: &Connection) -> Vec<String> {
 fn a_fresh_database_is_v8_with_lease_columns_and_index() {
     let (dir, path) = temp_db("fresh");
     let conn = open(&path).unwrap();
-    assert_eq!(user_version(&conn).unwrap(), 8);
+    assert_eq!(user_version(&conn).unwrap(), SCHEMA_VERSION);
     let cols = columns(&conn, "tasks");
     let lease = cols.iter().find(|c| c.0 == "lease_expires_at").unwrap();
     assert_eq!((lease.1.as_str(), lease.2), ("TEXT", 0), "nullable text");
@@ -96,7 +97,7 @@ fn a_v6_database_keeps_every_row_and_gets_a_valid_backup() {
     let (dir, path) = temp_db("v6");
     make_v6(&path);
     let conn = open(&path).unwrap();
-    assert_eq!(user_version(&conn).unwrap(), 8);
+    assert_eq!(user_version(&conn).unwrap(), SCHEMA_VERSION);
     let count: i64 = conn
         .query_row("SELECT COUNT(*) FROM tasks", [], |r| r.get(0))
         .unwrap();
@@ -263,7 +264,7 @@ fn a_backup_that_another_process_already_took_is_kept_and_the_migration_goes_on(
     make_v6(&path);
     std::fs::write(dir.join("t.db.bak-v6"), "older backup").unwrap();
     let conn = open(&path).unwrap();
-    assert_eq!(user_version(&conn).unwrap(), 8);
+    assert_eq!(user_version(&conn).unwrap(), SCHEMA_VERSION);
     assert_eq!(
         std::fs::read_to_string(dir.join("t.db.bak-v6")).unwrap(),
         "older backup"
@@ -292,7 +293,7 @@ fn a_v1_database_with_a_working_task_reaches_v8_with_a_lease() {
     .unwrap();
     drop(raw);
     let conn = open(&path).unwrap();
-    assert_eq!(user_version(&conn).unwrap(), 8);
+    assert_eq!(user_version(&conn).unwrap(), SCHEMA_VERSION);
     assert!(
         lease_of(&conn, "t-working").is_some(),
         "a legacy working row is grandfathered"
@@ -313,7 +314,10 @@ fn several_processes_opening_a_v6_file_at_once_migrate_it_once() {
         })
         .collect();
     let results: Vec<_> = workers.into_iter().map(|w| w.join().unwrap()).collect();
-    assert!(results.iter().all(|r| matches!(r, Ok(8))), "{results:?}");
+    assert!(
+        results.iter().all(|r| matches!(r, Ok(SCHEMA_VERSION))),
+        "{results:?}"
+    );
     assert_eq!(
         backup_files(&dir),
         ["t.db.bak-v6"],

@@ -5,6 +5,9 @@ use super::*;
 /// Longest preview or artifact name in a `list_tasks` summary, in characters.
 const SUMMARY_TEXT_MAX_CHARS: usize = 120;
 
+/// How many earlier answers of the same context a blocking notice repeats.
+const EARLIER_ANSWERS_SHOWN: usize = 3;
+
 /// One line of at most `SUMMARY_TEXT_MAX_CHARS` characters; `…` marks a cut.
 pub(super) fn clip(text: &str) -> String {
     let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -92,7 +95,7 @@ impl Hub {
             }
             return Ok(json!({
                 "as": "requester", "count": rows.len(),
-                "tasks": rows.iter().map(server_reply::row_to_notice).collect::<Vec<_>>(),
+                "tasks": rows.iter().map(|r| self.notice(r)).collect::<Vec<_>>(),
             }));
         }
         let rows: Vec<TaskRow> = db::tasks(
@@ -112,6 +115,20 @@ impl Hub {
             "as": "assignee", "count": rows.len(),
             "tasks": rows.iter().map(|r| row_to_task(r, 3)).collect::<Vec<_>>(),
         }))
+    }
+
+    /// A requester notice; one that asks a question also carries what the user already answered in that context,
+    /// so the requester can settle it without asking again.
+    fn notice(&self, r: &TaskRow) -> Value {
+        let mut notice = server_reply::row_to_notice(r);
+        if r.state == "input-required" {
+            let earlier =
+                questions::earlier_answers(&self.conn, &r.context_id, &r.id, EARLIER_ANSWERS_SHOWN);
+            if !earlier.is_empty() {
+                notice["answeredBefore"] = json!(earlier);
+            }
+        }
+        notice
     }
 
     pub(super) fn get_task(&self, a: &Args) -> Result<Value, String> {
@@ -235,6 +252,13 @@ impl Hub {
                     })) }
             }
             let new_state = state.unwrap_or(if row.state == "submitted" { "working" } else { &row.state });
+            if new_state == "input-required" && row.state != "input-required" {
+                let asked = status_message.as_deref().map(parse).unwrap_or_default();
+                questions::ask(&self.conn, id, &row.context_id, agent, &server_reply::all_text(&asked))?;
+            }
+            if TERMINAL.contains(&new_state) {
+                questions::close(&self.conn, id)?;
+            }
             Self::db_err(self.conn.execute(
                 "UPDATE tasks SET state=?, status_message=?, history=?, artifacts=?, updated_at=?, claimed_by=COALESCE(claimed_by, ?),
                    version=version+1, completed_at=CASE WHEN ? THEN ? END, lease_expires_at=? WHERE id=? AND version=?",
@@ -307,6 +331,7 @@ impl Hub {
                 "UPDATE tasks SET state='canceled', status_message=?, history=?, updated_at=?, completed_at=?, version=version+1 WHERE id=?",
                 params![msg.to_string(), history.to_string(), now(), now(), id],
             ))?;
+            questions::close(&self.conn, id)?;
             db::record_event(&self.conn, Some(id), Some(&row.context_id), "state_change", Some(agent), Some("canceled"));
             self.ack(id)
         })

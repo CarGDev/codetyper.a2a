@@ -69,6 +69,12 @@ pub trait Backend: Send + Sync {
     /// Is the registered session (`registered_dir` is the folder it was stored under) still usable?
     fn session_state(&self, id: &str, registered_dir: &str) -> SessionState;
 
+    /// Does the runtime report that `session` runs an agent other than `agent`? Only a reported, different agent
+    /// counts; a session whose agent is not reported is not judged here.
+    fn runs_other_agent(&self, _session: &str, _agent: &str) -> bool {
+        false
+    }
+
     /// A new session for `agent` in `dir`; returns its id. The dispatcher registers it.
     fn create_session(&self, agent: &str, dir: &str) -> R<String>;
 
@@ -205,6 +211,12 @@ impl Backend for OpencodeBackend {
             Some(_) => SessionState::FolderGone,
             None => SessionState::Gone,
         }
+    }
+
+    fn runs_other_agent(&self, session: &str, agent: &str) -> bool {
+        opencode::get(session)
+            .and_then(|info| info.agent)
+            .is_some_and(|running| running != agent)
     }
 
     fn create_session(&self, agent: &str, dir: &str) -> R<String> {

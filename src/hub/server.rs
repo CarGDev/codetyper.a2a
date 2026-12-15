@@ -8,6 +8,7 @@
 use super::auth::{self, Gate};
 use super::db::{self, STATES, TERMINAL, TaskRow, now};
 use super::project::same_project;
+use super::questions;
 use super::server_deps;
 use crate::dispatcher::resolver::{
     self, BackendKind, CallerIdentity, Resolution, ResolutionSource, ResolveInput,
@@ -460,6 +461,9 @@ mod server_list_tests;
 #[cfg(test)]
 #[path = "server_project_tests.rs"]
 mod server_project_tests;
+#[cfg(test)]
+#[path = "server_questions_tests.rs"]
+mod server_questions_tests;
 #[cfg(test)]
 #[path = "server_register_tests.rs"]
 mod server_register_tests;

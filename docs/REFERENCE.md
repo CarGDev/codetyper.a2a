@@ -33,7 +33,8 @@ needs to know how another one is built. The protocol agents follow is in [`a2a/P
 | `oc follow <log>`      | render a Claude agent's live turn log (what its tmux window runs) |
 | `oc answer <task> <text>` | reply to a task that waits for you (`input-required`)           |
 | `oc agent <name>`      | switch this folder's newest session to another agent                |
-| `oc open-project <dir>` | open another project in its own tmux tab (`--prompt <text>` sends it to that orchestrator) |
+| `oc graph` (`codetypera2a graph`) | live view of agents, sessions, tasks and attachments as a graph of dots; see [The graph view](#the-graph-view) |
+| `oc open-project <dir>` | open another project in its own tmux tab (`--prompt <text>` sends it to that project's orchestrator session; a tab that runs another agent is never switched) |
 | `oc ensure`            | start the dispatcher and the status tab without starting opencode   |
 | `codetypera2a models`  | choose each agent's model (`--show`, `--recommended`; `models deep add\|remove\|list` opts agents in to the strongest model) |
 | `codetypera2a init --md-only` | refresh only the agent/command markdown (alias `codetypera2a update`) |
@@ -77,9 +78,54 @@ show up, the tabs still work):
 - **Banner** above the prompt when a task waits for you or a context hit the hop cap.
 - **Notifications:** a toast and, with the window in the background, a system notification and sound when
   a task needs you, finishes or fails.
-- **Commands:** `/a2a-answer` (shows the questions of `input-required` tasks verbatim and sends the option you name),
+- **Questions:** answer in the orchestrator chat in your own words; no task id, option number or command is needed.
+- **Commands:** `/a2a-answer <your answer>` (optional: sends your text to the waiting task; with no text it shows what waits),
   `/a2a-continue` and `/a2a-cancel`. They are command files (`commands/a2a-*.md`) installed for opencode and Claude Code;
   the panels plugin adds the same three to the opencode command palette (with the interactive picker).
+
+## The graph view
+
+`codetypera2a graph` (or `oc graph`) shows the hub as a graph, in the terminal, read-only.
+
+- **Dots.** `⬤` agent, `○` session (green when live), `●` task (coloured by state; a task that is being worked on or
+  waits for an answer pulses), `▪` attachment (an artifact of a task). Lines join an agent to its sessions, a session
+  to the tasks sent from it, a task to its assignee and to its attachments.
+- **Details.** The panel on the right shows the selected dot: its facts, what it links to, and the start of an
+  attachment or of a task's latest message.
+- **Keys.** Arrows or `hjkl` move to the nearest dot in that direction, `Tab` / `Shift+Tab` walk every node, `Enter`
+  opens an attachment (or a task's latest message) to read, `v` switches between the graph and a tree list, `/`
+  searches labels, ids and facts (`n` / `N` next and previous match, `Esc` clears), `l` shows every label, `a`
+  switches between this project and every project, `r` reloads now, `?` lists the keys, `q` quits.
+- **Mouse.** Click a dot, its label or a list row to select it; click it again to open it; the wheel walks the nodes
+  or scrolls an open attachment; a click outside an open attachment closes it.
+- **Options.** `--all` (every project; the default is the project of the current folder), `--dir <folder>`,
+  `--limit <n>` (the newest n tasks, default 40, at most 500), `--once` (print the tree as text and exit; no
+  terminal needed).
+- **Limits.** It reads `hub.db` every 2 s and writes nothing. Ended sessions are left out. Text is cleaned before
+  it is drawn (no escape sequences, credential-looking strings redacted); an attachment is cut at 60,000 characters.
+
+## Questions and task size
+
+The harness asks the user as little as it can, and never through a command.
+
+- **Who answers.** You do. A worker asks through its task only (`input-required`), never in its own tab. The
+  dispatcher wakes the orchestrator, which always pops the question up at once with the interactive question tool.
+  Workers ask only for a destructive or irreversible step, a secret or a real product decision; anything with a safe
+  default they assume and report.
+- **How you answer.** In the orchestrator chat, in your own words. Any reply is the answer and is sent to the task
+  with its context. `/a2a-answer <text>` and the command-palette entry do the same and are optional.
+- **Budget.** The hub records each question in `task_questions` (schema v9). A task may ask `A2A_MAX_QUESTIONS` times
+  (default 2; `0` = no limit), a `trivial` task once. A further `input-required` is refused with what to do instead:
+  assume the safest reversible default and report it as `ASSUMED:`, or fail and list what is needed.
+- **Memory.** A requester inbox notice of a question carries `answeredBefore`: the last 3 answers given in the same
+  `contextId`; the orchestrator marks what they already settle as the suggested default.
+- **Size.** `send_message {size}` takes `trivial`, `small`, `medium` or `large` (stored in `tasks.size`). For
+  `trivial` and `small` the dispatcher tells the assignee that the message is the approved task: no `plan.md`,
+  `design.md` or `tasks.md`, targeted checks only. `build`, `code-debugger` and `api-design-architect` accept such a
+  direct task; larger work still follows plan, design, tasks.
+- **Tabs.** A tab the dispatcher opened for a worker stays that worker's. `oc open-project --prompt` only prompts a
+  session that already runs the orchestrator (or one that appeared with the new tab), and the hub does not register
+  a worker's session as the orchestrator.
 
 ## Plans and small chunks
 
@@ -93,15 +139,16 @@ Protocol details: [`a2a/PROTOCOL.md`](../a2a/PROTOCOL.md).
 
 ## Leases and delivery
 
-**Leases.** A claimed task has a lease. Every agent template tells its agent to call `a2a_heartbeat_task` about every 15 s while
+**Leases.** A claimed task has a lease. A turn the dispatcher started is kept alive by the dispatcher, so its agent
+spends no call on `a2a_heartbeat_task`; only an agent that picked a task up itself (no dispatcher wake) calls it about every 15 s while
 it works. When the lease runs out (no heartbeat
 or `a2a_update_task`, and the agent's session is not running a turn), the dispatcher sends the task to its agent once
 more and then fails it with `lease expired`, which wakes the requester like any failure; a context at its hop cap fails
-at once. A question (`input-required`) is never timed out. `DISPATCH_LEASE_SECS` sets the length (default 60 s, agents heartbeat about every 15 s; `0` only
+at once. A question (`input-required`) is never timed out. `DISPATCH_LEASE_SECS` sets the length (default 60 s; `0` only
 switches the sweep off, leases are stored either way). An agent whose session is running a turn for that very task keeps
 it alive, but only for `DISPATCH_LEASE_MAX_AGE_SECS` (default 6 lease lengths, at least 1 h, so a 60 s lease does not stop one long
 build at 6 minutes); after that the task fails as `lease expired (session stalled)`. **If tasks fail with `lease expired`**, check
-that the agent calls `a2a_heartbeat_task` or raise the lease (for example `DISPATCH_LEASE_SECS=600`); `DISPATCH_LEASE_SECS=0` only turns the sweep off. `oc status` counts `lease_retry`,
+that the dispatcher is running (`oc status`), or raise the lease (for example `DISPATCH_LEASE_SECS=600`); `DISPATCH_LEASE_SECS=0` only turns the sweep off. `oc status` counts `lease_retry`,
 `lease_failed` and `lease_hop_capped`. Every task has one budget of 3 dispatch attempts counted per claimed wake-up delivery
 (retried after 5 s, then 30 s; a lease re-dispatch spends none but needs one left); when it is spent the task becomes `input-required` with a
 `dead_letter:` message and your reply on it renews the budget (`oc status` shows `DEAD-LETTER` and `DELIVERY RETRIES`).

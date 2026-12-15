@@ -39,6 +39,12 @@ new task with `referenceTaskIds`. A requester reply on an `input-required` task 
 
 ## Dependencies (`blockedBy`)
 
+`send_message` (creating a task) accepts an optional `size` (`trivial`, `small`, `medium`, `large`): for `trivial` and
+`small` the message itself is the approved task, so the assignee starts at once and asks for no plan, design or tasks
+document. A task may move to `input-required` twice (`A2A_MAX_QUESTIONS`), a `trivial` one once; a further question is
+refused and the assignee assumes a safe default (reported as `ASSUMED:`) or fails. A requester answers with a plain
+`send_message {taskId, text}` in free text.
+
 `send_message` (creating a task) accepts an optional `blockedBy: [taskId, ...]` (also read from `data.blockedBy`): the
 new task waits for those tasks. Each id must be a task you may see (created by you, or in the same `contextId`); an
 unknown id and an invisible one give the same error. A dependency that is already `failed`, `canceled` or `rejected` is
@@ -171,7 +177,8 @@ connection as `Enforced(None)`. Keys, seeds and credentials are never printed; o
 ## Conventions
 
 - Your agent name = your agent file name (`orchestrator`, `mentor`, ...). Always pass it as `agent`/`from`.
-- **While working:** after claiming, call `heartbeat_task {id, agent}` about every 15 s; stop when you ask a question (`input-required`) or finish. Without it the lease runs out and the dispatcher sends the task again once, then fails it.
+- **While working:** a turn the dispatcher started (an `A2A:` prompt) has its lease renewed by the dispatcher: do not call `heartbeat_task`. Only when you picked the task up yourself, call `heartbeat_task {id, agent}` about every 15 s until you ask a question (`input-required`) or finish; without it the lease runs out and the dispatcher sends the task again once, then fails it.
+- **Questions:** ask only when no safe, reversible default exists, and only through the task (`update_task` with `input-required`), never in your own tab. The orchestrator is woken and shows the question to the user. Anything you assumed is reported as `ASSUMED:`.
 - **Start of work:** `inbox {agent, directory}`. If a task is for you: `claim_task {id, agent}`. If it fails, someone else has the task: stop, do not work on it
   (several agents may see the same `any` task; only the claim winner may update it).
 - **Delegate:** `send_message {from, to, text, contextId, directory}`; keep the returned `id`, then END YOUR TURN.

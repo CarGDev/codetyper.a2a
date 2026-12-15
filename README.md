@@ -13,7 +13,7 @@
 
 <p>
 <a href="https://github.com/CarGDev/codetyper.a2a/releases"><img src="https://img.shields.io/github/v/release/CarGDev/codetyper.a2a?style=for-the-badge&label=release" alt="Latest release"></a>
-<img src="https://img.shields.io/badge/version-3.0.21-2ac3de?style=for-the-badge" alt="Version 3.0.21">
+<img src="https://img.shields.io/badge/version-3.0.22-2ac3de?style=for-the-badge" alt="Version 3.0.22">
 <img src="https://img.shields.io/badge/Rust-1.89%2B-f74c00?style=for-the-badge&logo=rust&logoColor=white" alt="Rust 1.89+">
 <img src="https://img.shields.io/badge/macOS%20%C2%B7%20Linux-7aa2f7?style=for-the-badge" alt="Platform">
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg?style=for-the-badge" alt="License: Apache 2.0"></a>
@@ -71,6 +71,7 @@ Common commands (every command and flag is in [docs/REFERENCE.md](docs/REFERENCE
 | Command                   | What it does                                                    |
 | ------------------------- | --------------------------------------------------------------- |
 | `oc status`               | dispatcher state, running sessions, open tasks, results waiting |
+| `oc graph`                | live graph of agents, sessions, tasks and attachments (mouse, search, `?` for keys) |
 | `oc watch`                | live view of the dispatcher log                                 |
 | `oc trace <task>`         | timeline of one task: sender, claim, delivery, state changes    |
 | `oc stats`                | tokens, cost and duration per agent (`--model` per model)       |
@@ -92,8 +93,16 @@ A task has an id, a `contextId`, messages and a state (`submitted`, `working`, `
 `failed`), as in the [A2A protocol](https://github.com/a2aproject/A2A). The hub keeps them in SQLite and exposes
 them to agents as MCP tools (`a2a_*`). This is the local, opencode-native version of that model, not the A2A wire protocol.
 
-- **Leases.** A claimed task must be heartbeated about every 15 s. A silent agent's task is sent once more and
-  then fails with `lease expired`. A question (`input-required`) is never timed out.
+- **Leases.** A claimed task has a lease. The dispatcher renews it while the agent's turn runs, so a dispatched agent
+  spends no call on heartbeats; a silent agent's task is sent once more and then fails with `lease expired`. A
+  question (`input-required`) is never timed out.
+- **Questions.** A worker asks through its task, never in its own tab; the orchestrator is woken and always pops the
+  question up for you. You answer in your own words: no task id, option number or command. A task
+  may ask twice (`A2A_MAX_QUESTIONS`), a trivial one once, and then has to assume a safe default or fail.
+- **Graph view.** `oc graph` shows agents, sessions, tasks and their attachments as a live graph of dots in the
+  terminal, with mouse, search and an attachment reader ([docs/REFERENCE.md](docs/REFERENCE.md#the-graph-view)).
+- **Task size.** A task sent as `trivial` or `small` is its own approved task: one implementer, no plan, design or
+  tasks documents.
 - **Pending results.** A result is never dropped because nobody is listening: it waits in the hub until a
   requester session exists, then is delivered exactly once.
 - **Budgets.** Each task gets 3 dispatch attempts; when they are spent it becomes `input-required` with a
@@ -113,7 +122,7 @@ The full guide, with every MCP server, is [docs/INSTALL.md](docs/INSTALL.md). Th
 
 ```sh
 brew install CarGDev/codetypera2a/codetypera2a      # Option A: Homebrew (the tap builds it)
-codetypera2a --version                                # codetypera2a 3.0.21
+codetypera2a --version                                # codetypera2a 3.0.22
 ```
 
 ```sh

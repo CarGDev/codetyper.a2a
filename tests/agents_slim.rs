@@ -42,13 +42,14 @@ fn no_template_has_the_synced_engineering_standards_block() {
 
 /// Template sizes after the stage-triage and shared report blocks, each with 5% headroom. summarizer and doc-lookup
 /// were re-baselined when their `tools` maps gained the lines that switch unneeded companion servers off.
+/// Re-baselined again when the shared report block gained the question and lease rules (222 bytes each).
 const SIZE_TABLE: [(&str, usize); 6] = [
-    ("brain", 8_047),
-    ("mentor", 7_990),
-    ("summarizer", 3_970),
-    ("doc-lookup", 3_585),
-    ("git-historian", 4_493),
-    ("test-runner", 5_720),
+    ("brain", 8_744),
+    ("mentor", 8_389),
+    ("summarizer", 4_389),
+    ("doc-lookup", 3_986),
+    ("git-historian", 4_935),
+    ("test-runner", 6_216),
 ];
 
 #[test]

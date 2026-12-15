@@ -12,7 +12,9 @@ pub const ASSIGNEE_TAIL_MAX_BYTES: usize = 360;
 
 /// Appended to the assignee prompt: how to report and that a blocking choice is relayed complete.
 pub fn assignee_tail() -> String {
-    format!(" Report as {REPORT_FIELDS}; relay any blocking choice complete. {CHAT_RULE}")
+    format!(
+        " Report as {REPORT_FIELDS}; ask only when no safe default exists, and relay any blocking choice complete. {CHAT_RULE}"
+    )
 }
 
 /// Appended to the requester wake.
@@ -42,6 +44,10 @@ mod tests {
         let assignee = assignee_tail();
         assert!(assignee.contains(REPORT_FIELDS), "{assignee}");
         assert!(assignee.contains("blocking choice"), "{assignee}");
+        assert!(
+            assignee.contains("ask only when no safe default exists"),
+            "{assignee}"
+        );
         assert!(
             assignee.len() <= ASSIGNEE_TAIL_MAX_BYTES,
             "{} bytes",
@@ -97,6 +103,10 @@ mod tests {
         assert!(
             rule.contains("input-required") && rule.contains("finish"),
             "{rule}"
+        );
+        assert!(
+            rule.contains("never call `a2a_heartbeat_task`"),
+            "a dispatched turn spends no call on heartbeats: {rule}"
         );
     }
 }

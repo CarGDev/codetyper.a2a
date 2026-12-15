@@ -12,12 +12,12 @@ use std::path::Path;
 const ORCHESTRATOR_BUDGET: usize = 27_200;
 /// Template sizes the small agents must stay within, each with 5% headroom (`tests/agents_slim.rs`).
 const SIZE_TABLE: [(&str, usize); 6] = [
-    ("brain", 8_047),
-    ("mentor", 7_990),
-    ("summarizer", 3_970),
-    ("doc-lookup", 3_585),
-    ("git-historian", 4_493),
-    ("test-runner", 5_720),
+    ("brain", 8_744),
+    ("mentor", 8_389),
+    ("summarizer", 4_389),
+    ("doc-lookup", 3_986),
+    ("git-historian", 4_935),
+    ("test-runner", 6_216),
 ];
 const HEADROOM_DIVISOR: usize = 20;
 const SLASH_COMMANDS: [&str; 3] = ["a2a-answer", "a2a-continue", "a2a-cancel"];

@@ -118,6 +118,37 @@ fn build_body_forbids_replanning_scope_changes_and_commits() {
     }
 }
 
+/// The three implementers that used to demand plan, design and tasks documents for every change.
+const GATED_WRITERS: [&str; 3] = ["build", "code-debugger", "api-design-architect"];
+
+#[test]
+fn a_direct_trivial_or_small_task_needs_no_planning_documents() {
+    for name in GATED_WRITERS {
+        let text = std::fs::read_to_string(root().join(format!("agents/{name}.md"))).unwrap();
+        for needle in [
+            "`SIZE trivial` or `SIZE small`",
+            "IS the approved task",
+            "never ask for th",
+            "`ASSUMED:`",
+            "plan → design → task → implementation",
+        ] {
+            assert!(text.contains(needle), "{name}.md lacks: {needle}");
+        }
+    }
+}
+
+#[test]
+fn plan_writes_pre_approved_phases_in_one_pass() {
+    let text = std::fs::read_to_string(root().join("agents/plan.md")).unwrap();
+    for needle in [
+        "**Pre-approved phases.**",
+        "Write those phases in one pass without stopping",
+        "Ask at most once per task",
+    ] {
+        assert!(text.contains(needle), "plan.md lacks: {needle}");
+    }
+}
+
 #[test]
 fn orchestrator_and_brain_route_approved_tasks_to_build() {
     let orchestrator = std::fs::read_to_string(root().join("agents/orchestrator.md")).unwrap();
