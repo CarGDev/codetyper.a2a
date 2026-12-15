@@ -78,14 +78,20 @@ impl Hub {
         gate: &Gate,
     ) -> Result<Value, String> {
         let name = need(a, "name")?;
-        let session = registered_session(a, identity);
         let directory = s(a, "directory");
+        let detected = foreign_runtime_id(s(a, "sessionId"), identity.is_claude())
+            .then(|| directory.and_then(|dir| crate::opencode::detect(dir, name)))
+            .flatten();
+        let session = match foreign_runtime_id(s(a, "sessionId"), identity.is_claude()) {
+            true => detected.as_deref(),
+            false => registered_session(a, identity),
+        };
         gate.may_register(name, session, directory, unix_now(), &|session, project| {
             self.session_retired(session, project)
         })?;
         let foreign_owner = session
             .filter(|_| name == auth::PRIMARY_AGENT)
-            .and_then(|sid| self.other_owner(sid, name));
+            .and_then(|sid| self.other_owner(sid, name, directory));
         let registration =
             session_registration(session, directory).filter(|_| foreign_owner.is_none());
         let card = self.tx(|| {
@@ -116,7 +122,10 @@ impl Hub {
     /// The agent the hub knows `session` as, when that is not `name`. A session the dispatcher opened for a worker
     /// stays that worker's, whatever agent the tab was switched to later: registering it as the orchestrator would
     /// make a second orchestrator session, and results would be held as ambiguous or delivered to the wrong tab.
-    fn other_owner(&self, session: &str, name: &str) -> Option<String> {
+    /// Only rows of the caller's own project count: a session id is unique within a project, and a row planted in
+    /// another project must never block a registration here.
+    fn other_owner(&self, session: &str, name: &str, directory: Option<&str>) -> Option<String> {
+        let dir = directory?;
         db::sessions(
             &self.conn,
             "WHERE session_id = ? AND agent != ? ORDER BY created_at",
@@ -124,7 +133,7 @@ impl Hub {
         )
         .ok()?
         .into_iter()
-        .next()
+        .find(|row| row.directory == dir || same_project(dir, &row.directory))
         .map(|row| row.agent)
     }
 
@@ -253,6 +262,21 @@ pub(super) const NO_SESSION_NOTE: &str =
 /// authenticated session. Without either, the registration still succeeds as a card-only one.
 fn registered_session<'a>(a: &'a Args, identity: &'a CallerIdentity) -> Option<&'a str> {
     s(a, "sessionId").or_else(|| identity.session())
+}
+
+/// Is `session` the id of another runtime's conversation? A model that runs through opencode's Claude harness knows
+/// its Claude conversation id (a UUID), not the opencode session it lives in (`ses_...`). Recorded as an opencode
+/// session that id can never be prompted, and it retires the real one, so results find nobody. The caller then looks
+/// the opencode session up instead.
+pub(super) fn foreign_runtime_id(session: Option<&str>, is_claude: bool) -> bool {
+    let looks_like_uuid = |id: &str| {
+        id.len() == 36
+            && id.chars().enumerate().all(|(at, c)| match at {
+                8 | 13 | 18 | 23 => c == '-',
+                _ => c.is_ascii_hexdigit(),
+            })
+    };
+    !is_claude && session.is_some_and(looks_like_uuid)
 }
 
 /// The `(session, directory)` pair to write to `sessions`. A session row needs both: a session id is

@@ -85,8 +85,14 @@ impl Graph {
     }
 }
 
-fn short(id: &str) -> &str {
-    id.get(..8).unwrap_or(id)
+/// The first 8 characters of an id (never a byte slice: an id is whatever its sender wrote).
+fn short(id: &str) -> String {
+    id.chars().take(8).collect()
+}
+
+/// A node label: one cleaned line of bounded length, whatever the hub holds.
+fn label(text: &str) -> String {
+    sanitize::line(text, LABEL_MAX_CHARS)
 }
 
 fn in_scope(scope: &Scope, dirs: &[Option<&str>]) -> bool {
@@ -147,11 +153,11 @@ fn session_node(row: &SessionRow) -> Node {
     Node {
         id: format!("session:{}", row.session_id),
         kind: Kind::Session,
-        label: format!(
+        label: label(&format!(
             "{backend} {}",
             short(row.session_id.trim_start_matches("ses_"))
-        ),
-        state: row.status.clone(),
+        )),
+        state: label(&row.status),
         facts,
         body: String::new(),
         depth: 1,
@@ -179,8 +185,8 @@ fn task_node(row: &TaskRow, attachments: usize) -> Node {
     Node {
         id: format!("task:{}", row.id),
         kind: Kind::Task,
-        label: format!("{} {}", short(&row.id), row.state),
-        state: row.state.clone(),
+        label: label(&format!("{} {}", short(&row.id), row.state)),
+        state: label(&row.state),
         facts,
         body: body(&parts_text(&message)),
         depth: 1,

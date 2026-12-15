@@ -79,7 +79,14 @@ pub fn pick_prompt_target(
     if let Some(running) = free.iter().find(|s| s.agent.as_deref() == Some(agent)) {
         return PromptTarget::Running(running.id.clone());
     }
-    match free.iter().find(|s| !before.contains(&s.id)) {
+    // a new session that already reports another agent is someone's tab (a worker the dispatcher just opened)
+    let is_unclaimed =
+        |s: &&&SessionInfo| s.agent.as_deref().is_none_or(|running| running == agent);
+    match free
+        .iter()
+        .filter(is_unclaimed)
+        .find(|s| !before.contains(&s.id))
+    {
         Some(fresh) => PromptTarget::Fresh(fresh.id.clone()),
         None => PromptTarget::None,
     }

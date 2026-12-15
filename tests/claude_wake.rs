@@ -23,7 +23,34 @@ fn base<'a>(dir: &std::path::Path, cmd: &'a mut Command) -> &'a mut Command {
         .env("A2A_STATUSLINE_DIR", dir.join("sub"))
         .env("A2A_NO_DISPATCHER", "1")
         .env_remove("A2A_HEADLESS")
+        .env_remove("OPENCODE")
+        .env_remove("OPENCODE_SESSION_ID")
         .env_remove("TMUX")
+}
+
+#[test]
+fn claude_code_running_inside_opencode_registers_no_pane_session() {
+    let dir = sandbox("nested");
+    let mut cmd = Command::new(BIN);
+    base(&dir, &mut cmd)
+        .args(["oc", "statusline", "--hook", "ensure"])
+        .env("TMUX_PANE", "%7")
+        .env("OPENCODE_SESSION_ID", "ses_outer")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null());
+    let mut child = cmd.spawn().unwrap();
+    let input = json!({"session_id": "sess-nested", "cwd": dir.display().to_string()}).to_string();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(input.as_bytes())
+        .unwrap();
+    assert!(child.wait().unwrap().success());
+    assert!(
+        !dir.join("runs/sess-nested.pane").exists(),
+        "the pane shows opencode, not Claude Code: nothing may be typed there"
+    );
 }
 
 #[test]

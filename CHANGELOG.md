@@ -4,6 +4,37 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project aims to follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.0.23] - 2026-12-15
+
+Fixes from the security scan and code review of 3.0.22. Upgrade from 3.0.22 is recommended.
+
+### Security
+
+- The graph view cleans every label before drawing it. A session label was built from the raw `sessionId`, which a
+  caller of `a2a_register_agent` chooses freely, so escape sequences in it reached the terminal (`oc graph`, and
+  `--once`). Labels and states are now one cleaned line of at most 28 characters.
+- `answeredBefore` only repeats answers of the same requester in the same folder. A `contextId` is free text any
+  sender may reuse, and it alone let a task read the answered questions of another project.
+- The check that keeps a worker's session from registering as the orchestrator only looks at the caller's own
+  project. Hub-wide, a row planted under another agent name could block an orchestrator's registration elsewhere.
+
+### Fixed
+
+- Results reach an orchestrator that runs through opencode's Claude harness (an opencode tab whose model is Claude
+  Code). Three things sent them to a headless `claude` turn nobody sees, or to `Session ID ... is already in use`:
+  - the Claude Code start hook registered the nested conversation as an interactive Claude session of the tmux pane.
+    Inside opencode (`OPENCODE` or `OPENCODE_SESSION_ID` set) it now registers nothing;
+  - `a2a_register_agent` recorded the Claude conversation id the model passed as `sessionId` as an opencode session,
+    which retired the real one. A UUID-shaped id from a caller that is not Claude Code is now replaced by the
+    opencode session the hub detects for that agent and folder;
+  - an interactive Claude session whose tmux pane is gone counted as usable and was resumed headless. It now counts
+    as gone, and the result waits as pending instead.
+- `oc open-project --prompt` never switches a new session that already reports another agent (a worker tab the
+  dispatcher opened a moment before its row was written).
+- `auth-required` counts against the question budget and wakes the orchestrator with the same pop-up instruction as
+  `input-required`.
+- A question sent without text is recorded as empty, not as the task's previous progress message.
+
 ## [3.0.22] - 2026-12-15
 
 The harness asks less, spends less on small work and keeps every tab with the agent it was opened for.

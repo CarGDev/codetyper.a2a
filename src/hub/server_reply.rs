@@ -9,7 +9,7 @@ const GET_TASK_MAX_BYTES: usize = 4096;
 const MIN_PART_BYTES: usize = 64;
 const CUT_MARK: &str = "…[truncated]";
 /// States that wait on the requester: their question is delivered whole.
-const BLOCKING_STATES: [&str; 2] = ["input-required", "auth-required"];
+pub(super) const BLOCKING_STATES: [&str; 2] = ["input-required", "auth-required"];
 /// States in which the assignee still needs the requester's messages whole.
 const OPEN_STATES: [&str; 2] = ["submitted", "working"];
 

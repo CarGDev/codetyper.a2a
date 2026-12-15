@@ -58,6 +58,12 @@ pub fn pane_for(runs: &Path, session: &str) -> Option<String> {
     (live.trim() == pane).then(|| pane.to_string())
 }
 
+/// An interactive session whose recorded pane is gone: its window was closed, so nothing can be typed to it.
+/// Such a session counts as gone: a headless turn would resume a conversation the user never sees.
+pub fn pane_lost(runs: &Path, session: &str) -> bool {
+    safe_session(session) && pane_file(runs, session).is_file() && pane_for(runs, session).is_none()
+}
+
 /// One short line: no control characters, no newlines, bounded length.
 pub fn one_line(text: &str) -> String {
     let flat: String = text
@@ -250,6 +256,18 @@ mod tests {
         assert_eq!(std::fs::read_to_string(dir.join("s1.pane")).unwrap(), "%3");
         assert!(!record_pane(&dir, "../x", "%3"));
         assert!(!record_pane(&dir, "s1", "$(id)"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_session_whose_recorded_pane_is_gone_is_lost_and_a_headless_one_is_not() {
+        let dir = std::env::temp_dir().join(format!("a2a-wake-lost-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(!pane_lost(&dir, "headless"), "no pane was ever recorded");
+        // a pane number no tmux server has
+        assert!(record_pane(&dir, "closed", "%999999999"));
+        assert!(pane_lost(&dir, "closed"));
+        assert!(!pane_lost(&dir, "../closed"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

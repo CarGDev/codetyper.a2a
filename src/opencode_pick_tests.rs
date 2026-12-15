@@ -195,6 +195,16 @@ fn only_a_session_that_appeared_after_the_open_becomes_the_orchestrator() {
 }
 
 #[test]
+fn a_new_session_that_already_runs_another_agent_is_never_switched() {
+    let sessions = [session("ses_new_worker", Some("build"), 0)];
+    assert_eq!(
+        pick_prompt_target(&sessions, &ids(&[]), &ids(&[]), "orchestrator"),
+        PromptTarget::None,
+        "the dispatcher may have opened it a moment before its row was written"
+    );
+}
+
+#[test]
 fn a_sub_session_is_never_the_prompt_target() {
     let mut child = session("ses_child", Some("orchestrator"), 1);
     child.is_child = true;

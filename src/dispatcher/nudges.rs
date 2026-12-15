@@ -427,7 +427,7 @@ pub(super) fn nudge_text(kind: &str, t: &TaskRow, style: &backend::Style) -> Str
             note = style.assignee_note
         );
     }
-    if t.state == "input-required" {
+    if matches!(t.state.as_str(), "input-required" | "auth-required") {
         return format!(
             "A2A: task {id} that you sent to \"{to}\" is now {state}. Call {p}get_task {{id:\"{id}\"}} and pop the whole question up for the user now, with your interactive question tool (every option, the default, free text allowed), or in the chat when you have none. Send their reply, in their own words, with {p}send_message {{taskId}}; they never need a task id, an option number or a command.",
             id = t.id,

@@ -13,7 +13,7 @@
 
 <p>
 <a href="https://github.com/CarGDev/codetyper.a2a/releases"><img src="https://img.shields.io/github/v/release/CarGDev/codetyper.a2a?style=for-the-badge&label=release" alt="Latest release"></a>
-<img src="https://img.shields.io/badge/version-3.0.22-2ac3de?style=for-the-badge" alt="Version 3.0.22">
+<img src="https://img.shields.io/badge/version-3.0.23-2ac3de?style=for-the-badge" alt="Version 3.0.23">
 <img src="https://img.shields.io/badge/Rust-1.89%2B-f74c00?style=for-the-badge&logo=rust&logoColor=white" alt="Rust 1.89+">
 <img src="https://img.shields.io/badge/macOS%20%C2%B7%20Linux-7aa2f7?style=for-the-badge" alt="Platform">
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg?style=for-the-badge" alt="License: Apache 2.0"></a>
@@ -122,7 +122,7 @@ The full guide, with every MCP server, is [docs/INSTALL.md](docs/INSTALL.md). Th
 
 ```sh
 brew install CarGDev/codetypera2a/codetypera2a      # Option A: Homebrew (the tap builds it)
-codetypera2a --version                                # codetypera2a 3.0.22
+codetypera2a --version                                # codetypera2a 3.0.23
 ```
 
 ```sh

@@ -112,19 +112,23 @@ pub fn close(conn: &Connection, task_id: &str) -> Result<(), String> {
     .map_err(|e| e.to_string())
 }
 
-/// The newest answered questions of a context, other than those of `task_id`: what the user already decided there.
-pub fn earlier_answers(
-    conn: &Connection,
-    context_id: &str,
-    task_id: &str,
-    limit: usize,
-) -> Vec<Value> {
+/// The newest answered questions of the task's context, other than its own: what the user already decided there.
+/// Only tasks of the same requester in the same folder count. A context id is a free text any sender may reuse, so
+/// it alone must never let one project read another's answers.
+pub fn earlier_answers(conn: &Connection, task_id: &str, limit: usize) -> Vec<Value> {
     let Ok(mut st) = conn.prepare(
-        "SELECT question, answer FROM task_questions WHERE context_id = ? AND task_id != ? AND state = 'answered' ORDER BY id DESC LIMIT ?",
+        "SELECT q.question, q.answer FROM task_questions q
+           JOIN tasks other ON other.id = q.task_id
+           JOIN tasks mine ON mine.id = ?1
+          WHERE q.context_id = mine.context_id AND q.task_id != mine.id AND q.state = 'answered'
+            AND other.from_agent = mine.from_agent
+            AND COALESCE(other.directory, '') = COALESCE(mine.directory, '')
+            AND COALESCE(other.from_directory, '') = COALESCE(mine.from_directory, '')
+          ORDER BY q.id DESC LIMIT ?2",
     ) else {
         return Vec::new();
     };
-    st.query_map(params![context_id, task_id, limit as i64], |r| {
+    st.query_map(params![task_id, limit as i64], |r| {
         Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?))
     })
     .map(|rows| {

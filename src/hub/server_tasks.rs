@@ -121,9 +121,8 @@ impl Hub {
     /// so the requester can settle it without asking again.
     fn notice(&self, r: &TaskRow) -> Value {
         let mut notice = server_reply::row_to_notice(r);
-        if r.state == "input-required" {
-            let earlier =
-                questions::earlier_answers(&self.conn, &r.context_id, &r.id, EARLIER_ANSWERS_SHOWN);
+        if server_reply::BLOCKING_STATES.contains(&r.state.as_str()) {
+            let earlier = questions::earlier_answers(&self.conn, &r.id, EARLIER_ANSWERS_SHOWN);
             if !earlier.is_empty() {
                 notice["answeredBefore"] = json!(earlier);
             }
@@ -233,7 +232,8 @@ impl Hub {
             let mut artifacts = parse(&row.artifacts);
             let mut status_message = row.status_message.clone();
             let p = to_parts(a);
-            if !p.is_empty() {
+            let has_text = !p.is_empty();
+            if has_text {
                 let msg = mk_message("agent", agent, p, vec![("taskId", json!(id))]);
                 if let Some(h) = history.as_array_mut() {
                     h.push(msg.clone());
@@ -252,8 +252,10 @@ impl Hub {
                     })) }
             }
             let new_state = state.unwrap_or(if row.state == "submitted" { "working" } else { &row.state });
-            if new_state == "input-required" && row.state != "input-required" {
-                let asked = status_message.as_deref().map(parse).unwrap_or_default();
+            // both blocking states cost the user's attention; only a message sent with this update is the question
+            let blocks = |state: &str| server_reply::BLOCKING_STATES.contains(&state);
+            if blocks(new_state) && !blocks(&row.state) {
+                let asked = status_message.as_deref().filter(|_| has_text).map(parse).unwrap_or_default();
                 questions::ask(&self.conn, id, &row.context_id, agent, &server_reply::all_text(&asked))?;
             }
             if TERMINAL.contains(&new_state) {

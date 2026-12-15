@@ -402,6 +402,7 @@ the agent and command files `init` wrote to `~/.claude/{agents,commands}`, and t
 | `oc` or the plugin refuses to start | tmux is missing or you are outside it: `brew install tmux`, then run inside a `tmux` session |
 | An MCP server does not show up | Re-run `codetypera2a init`, restart opencode; for `engram` and `codegraph` check `engram --version` and `codegraph --version` |
 | The a2a path is stale after moving the binary | `codetypera2a init` or any `oc` run repairs it |
+| Results do not come back to an opencode tab that uses Claude Code as its model | Fixed in 3.0.23: upgrade, run `codetypera2a init`, restart opencode and let the orchestrator register again (its next message does it) |
 | An agent's question is waiting | Answer in the orchestrator chat in your own words; it pops the question up itself. `/a2a-answer <text>` does the same |
 | A worker tab shows `orchestrator` as its agent | A tab switched by a version before 3.0.22: close it. It is no longer used, and its agent gets a new tab on its next task |
 | A task fails with `question budget spent` | The agent asked more than `A2A_MAX_QUESTIONS` times (default 2): give the missing decision in a new task, or raise the variable |

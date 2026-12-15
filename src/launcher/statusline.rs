@@ -400,7 +400,9 @@ fn spawn_ensure() {
 /// Remember the tmux pane of an interactive session so the dispatcher can wake it. A headless run
 /// (`A2A_HEADLESS`) inherits the dispatcher's pane, so it never records one.
 fn remember_pane(stdin: &str) {
-    if std::env::var_os("A2A_HEADLESS").is_some() {
+    if std::env::var_os("A2A_HEADLESS").is_some()
+        || nested_in_opencode(|name| std::env::var_os(name))
+    {
         return;
     }
     let Some(pane) = std::env::var("TMUX_PANE").ok() else {
@@ -417,6 +419,14 @@ fn remember_pane(stdin: &str) {
     if let Some(cwd) = field("cwd") {
         register_session(&session, &cwd, &pane);
     }
+}
+
+/// Is this Claude Code running inside opencode (opencode's Claude harness)? Then the tab is an opencode session:
+/// the pane shows opencode, not Claude Code, and results must go to the opencode session, never to this id.
+fn nested_in_opencode(var: impl Fn(&str) -> Option<std::ffi::OsString>) -> bool {
+    ["OPENCODE", "OPENCODE_SESSION_ID"]
+        .iter()
+        .any(|name| var(name).is_some_and(|value| !value.is_empty()))
 }
 
 /// Register the open session as the project's orchestrator so results find it. Best effort: a hook never fails.
@@ -648,5 +658,25 @@ mod tests {
         );
         assert!(running(&tmp("missing"), 5).is_empty());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod nested_tests {
+    use super::nested_in_opencode;
+    use std::ffi::OsString;
+
+    #[test]
+    fn claude_code_inside_opencode_never_registers_a_pane_session() {
+        let inside = |name: &str| (name == "OPENCODE_SESSION_ID").then(|| OsString::from("ses_1"));
+        assert!(nested_in_opencode(inside));
+        assert!(nested_in_opencode(
+            |name| (name == "OPENCODE").then(|| OsString::from("1"))
+        ));
+        assert!(!nested_in_opencode(|_| None));
+        assert!(
+            !nested_in_opencode(|_| Some(OsString::new())),
+            "an empty value is not set"
+        );
     }
 }

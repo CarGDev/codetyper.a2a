@@ -106,6 +106,26 @@ fn an_attachment_keeps_its_text_without_escape_sequences() {
 }
 
 #[test]
+fn a_session_id_with_escape_sequences_never_reaches_the_screen() {
+    let lab = lab("escape");
+    lab.conn
+        .execute(
+            "INSERT INTO sessions (agent, directory, session_id, status, created_at) VALUES ('build', '/p', ?, 'live', 't9')",
+            ["\u{1b}]0;owned\u{7}\u{1b}[2Jééééééééé"],
+        )
+        .unwrap();
+    let graph = load(&lab.conn, &scope(Some("/p"))).unwrap();
+    for node in &graph.nodes {
+        let drawn = format!("{}{}{:?}", node.label, node.state, node.facts);
+        assert!(
+            !drawn.contains('\u{1b}') && !drawn.contains('\u{7}'),
+            "{drawn:?}"
+        );
+        assert!(node.label.chars().count() <= 28, "{}", node.label);
+    }
+}
+
+#[test]
 fn the_tree_order_puts_children_right_after_their_parent() {
     let lab = lab("order");
     let graph = load(&lab.conn, &scope(Some("/p"))).unwrap();

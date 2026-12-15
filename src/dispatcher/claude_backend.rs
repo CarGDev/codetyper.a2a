@@ -259,8 +259,11 @@ impl Backend for ClaudeBackend {
         }
     }
 
-    /// There is no server to ask: a registered session exists while its folder does.
-    fn session_state(&self, _id: &str, registered_dir: &str) -> SessionState {
+    /// There is no server to ask: a registered session exists while its folder does and its pane (if any) is open.
+    fn session_state(&self, id: &str, registered_dir: &str) -> SessionState {
+        if super::wake::pane_lost(&self.runs, id) {
+            return SessionState::Gone;
+        }
         match Path::new(registered_dir).is_dir() {
             true => SessionState::Usable,
             false => SessionState::FolderGone,
