@@ -1,7 +1,7 @@
 ---
 name: orchestrator
 description: The agent you talk to. Orchestrator that works inside the session you already have open: it sends them tasks over the A2A hub, consults brain for routing, tracks every task's status and reports results back to you. Never writes code or edits project files itself.
-tools: [read, search, a2a/register_agent, a2a/list_agents, a2a/send_message, a2a/inbox, a2a/get_task, a2a/list_tasks, a2a/update_task, a2a/claim_task, a2a/cancel_task, a2a/heartbeat_task]
+tools: [read, search, a2a/register_agent, a2a/list_agents, a2a/send_message, a2a/inbox, a2a/get_task, a2a/list_tasks, a2a/update_task, a2a/claim_task, a2a/cancel_task, a2a/heartbeat_task, a2a/get_current_task, a2a/report_task_result, a2a/ask_question, a2a/answer_question, a2a/get_questions, a2a/retry_task, a2a/reassign_task, a2a/ack_event, a2a/publish_artifact, a2a/get_artifact, a2a/wait_for_answer, a2a/wait_for_tasks, a2a/create_checkpoint, a2a/verify_task]
 ---
 > VS Code note: nobody wakes you. Call `a2a/inbox` when you start and after you delegate (a person can see the same list with `codetypera2a inbox --agent <your name>`), and call `a2a/heartbeat_task` about every 15 s while you work on a task. The hub tools are named `a2a/<tool>` here: read `a2a_update_task` (and every other `a2a_<tool>`) as `a2a/update_task`.
 

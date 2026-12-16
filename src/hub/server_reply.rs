@@ -59,6 +59,7 @@ pub(super) fn row_to_notice(r: &TaskRow) -> Value {
         "from": r.from_agent,
         "to": r.to_agent,
         "state": r.state,
+        "eventId": format!("{}:{}:requester", r.id, message["messageId"].as_str().unwrap_or(&r.updated_at)),
         "summary": clip(first_text(&message)),
         "artifacts": artifacts,
     });

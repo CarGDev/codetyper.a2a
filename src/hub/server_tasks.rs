@@ -84,13 +84,15 @@ impl Hub {
             })
             .take(lim)
             .collect();
-            if !truthy_bool(a, "peek") && !rows.is_empty() {
-                let ts = now();
+            if !truthy_bool(a, "peek") {
+                // reading the notice is receiving it: the dispatcher stops reminding
                 for r in &rows {
-                    Self::db_err(self.conn.execute(
-                        "UPDATE tasks SET requester_seen_at = ? WHERE id = ?",
-                        params![ts, r.id],
-                    ))?;
+                    crate::hub::recover_ops::acknowledge(
+                        &self.conn,
+                        &r.id,
+                        crate::hub::recover_ops::Seen::Read,
+                        None,
+                    )?;
                 }
             }
             return Ok(json!({
@@ -130,8 +132,17 @@ impl Hub {
         notice
     }
 
-    pub(super) fn get_task(&self, a: &Args) -> Result<Value, String> {
+    pub(super) fn get_task(&self, a: &Args, gate: &Gate) -> Result<Value, String> {
         let row = self.row(need(a, "id")?)?;
+        gate.may_touch_project(row.from_directory.as_deref(), row.directory.as_deref())?;
+        if let Some(view) = s(a, "view").filter(|view| *view != "full") {
+            return self.task_view(&row, view, a);
+        }
+        if s(a, "view") == Some("full") {
+            let mut task = row_to_task(&row, usize::MAX);
+            server_deps::annotate(&self.conn, &mut task);
+            return Ok(task);
+        }
         let n = num(a, "historyLength").unwrap_or(10.0).max(0.0) as usize;
         let mut task = row_to_task(&row, n);
         server_deps::annotate(&self.conn, &mut task);
@@ -190,7 +201,12 @@ impl Hub {
     /// prefix is reused for unrelated content (e.g. a test runner's "STATUS: pass"/"STATUS: fail")
     /// that has no relation to the task-state enum. Matching on it would misfire on those and give
     /// no safety a caller can't already get by keeping `state` and its own report in agreement.
-    pub(super) fn update_task(&self, a: &Args, gate: &Gate) -> Result<Value, String> {
+    pub(super) fn update_task(
+        &self,
+        a: &Args,
+        identity: &CallerIdentity,
+        gate: &Gate,
+    ) -> Result<Value, String> {
         let id = need(a, "id")?;
         let agent = acting_agent(gate, a, unix_now(), &|s, p| self.session_live(s, p))?;
         let state = s(a, "state");
@@ -227,6 +243,8 @@ impl Hub {
                 && want as i64 != row.version {
                     return Err(format!("version conflict on task {id}: expected {want}, current {}", row.version));
                 }
+            // an attempt that was retried or reassigned away can no longer change the task
+            crate::hub::executions::check_fence(&self.conn, id, s(a, "executionId"), identity.session())?;
             let ts = now();
             let mut history = parse(&row.history);
             let mut artifacts = parse(&row.artifacts);
@@ -251,7 +269,15 @@ impl Hub {
                         "description": str_or("description", ""), "parts": ap, "createdAt": ts,
                     })) }
             }
+            if row.state == crate::domain::VERIFYING {
+                return Err(format!("task {id} waits for verification; it cannot change until that is settled"));
+            }
             let new_state = state.unwrap_or(if row.state == "submitted" { "working" } else { &row.state });
+            // a task with acceptance criteria is not done because its assignee says so
+            let new_state = match new_state {
+                "completed" => crate::domain::verification::state_after_report(&self.conn, id, "completed")?,
+                other => other,
+            };
             // both blocking states cost the user's attention; only a message sent with this update is the question
             let blocks = |state: &str| server_reply::BLOCKING_STATES.contains(&state);
             if blocks(new_state) && !blocks(&row.state) {
@@ -267,6 +293,9 @@ impl Hub {
                 params![new_state, status_message, history.to_string(), artifacts.to_string(), ts, agent,
                         TERMINAL.contains(&new_state), ts, server_lease::lease_after_update(new_state), id, row.version],
             ))?;
+            crate::hub::artifacts::sync(&self.conn, id, &crate::hub::artifacts::Origin {
+                agent: Some(agent), ..Default::default()
+            })?;
             db::record_event(&self.conn, Some(id), Some(&row.context_id), "state_change", Some(agent), Some(new_state));
             self.ack(id)
         })
@@ -299,6 +328,7 @@ impl Hub {
                     None => format!("task {id} cannot be claimed (state {})", row.state),
                 });
             }
+            crate::hub::executions::ensure_current(&self.conn, id)?;
             db::record_event(&self.conn, Some(id), Some(&row.context_id), "task_claimed", Some(agent), Some(&row.to_agent));
             self.ack(id)
         })

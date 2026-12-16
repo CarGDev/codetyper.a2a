@@ -35,6 +35,7 @@ pub enum Hook {
     Stop,
     Inbox,
     Ensure,
+    Permission,
 }
 
 fn counted(n: usize, noun: &str) -> String {
@@ -450,6 +451,7 @@ pub fn run(args: &[String]) -> i32 {
         Some("stop") => Some(Hook::Stop),
         Some("inbox") => Some(Hook::Inbox),
         Some("ensure") => Some(Hook::Ensure),
+        Some("permission") => Some(Hook::Permission),
         _ => None,
     };
     // Read for every mode, even when unused: exiting first breaks the writer's pipe.
@@ -459,6 +461,13 @@ pub fn run(args: &[String]) -> i32 {
             let db = paths::db_path();
             if let Some(out) = db.is_file().then(|| inbox(&stdin, &db)).flatten() {
                 println!("{out}");
+            }
+        }
+        // records the request in the hub and prints nothing: Claude Code decides as it would have
+        Some(Hook::Permission) => {
+            let db = paths::db_path();
+            if db.is_file() {
+                let _ = super::permission_hook::handle(&stdin, &db);
             }
         }
         Some(Hook::Ensure) => {

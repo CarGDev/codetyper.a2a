@@ -99,6 +99,7 @@ fn event_columns(conn: &Connection) -> Vec<String> {
 /// `sessions.backend`, version 4.
 fn downgrade_to_v4(path: &Path) {
     let conn = Connection::open(path).unwrap();
+    crate::hub::migrations::strip_v10_for_tests(&conn);
     conn.execute_batch("DROP INDEX idx_tasks_lease; ALTER TABLE tasks DROP COLUMN lease_expires_at; ALTER TABLE tasks DROP COLUMN lease_retried;").unwrap();
     conn.execute_batch("ALTER TABLE events DROP COLUMN tokens_cache_read; ALTER TABLE events DROP COLUMN tokens_cache_write; ALTER TABLE sessions DROP COLUMN backend; PRAGMA user_version = 4;").unwrap();
 }

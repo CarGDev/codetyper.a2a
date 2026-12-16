@@ -432,7 +432,7 @@ keys) the hub requires a signed credential for the orchestrator's task creation 
 `agent` against it for claim/update/heartbeat/cancel/replies. `codetypera2a identity status` is read-only: on/off, the
 key ids, signing key file modes and whether the files are safe (never key bytes), exit 1 when one is unsafe; `doctor` has
 an `identity` check (off is a PASS). The key list must be a regular file that others cannot write, in a private `auth/`
-folder you own; anything else fails closed. Enabling is **not available in 3.0.x**: this release cannot mint the credential the orchestrator's hub needs, so with
+folder you own; anything else fails closed. Enabling is **not available in 4.0.x**: this release cannot mint the credential the orchestrator's hub needs, so with
 a key list in place it could no longer create tasks. `codetypera2a init --identity` and `identity reissue <agent>` show
 their plan (dry run) but `--yes` refuses until per-agent credentials (unit U6) exist; nothing is written. If a key list
 exists from an earlier build, `identity status` and `doctor` warn loudly and `identity disable --yes` removes it (moves

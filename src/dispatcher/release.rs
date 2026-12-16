@@ -126,6 +126,7 @@ impl Dispatcher {
             "SELECT t.id, MIN(p.id), p.state FROM tasks t
              JOIN task_deps d ON d.task_id = t.id JOIN tasks p ON p.id = d.depends_on
              WHERE t.state = 'submitted' AND t.released_at IS NULL AND t.claimed_by IS NULL AND p.state IN {NEVER_COMPLETES}
+               AND d.dependency_type != 'optional'
              GROUP BY t.id ORDER BY t.created_at LIMIT {BATCH_LIMIT}"
         );
         let found: Vec<(String, String, String)> = self

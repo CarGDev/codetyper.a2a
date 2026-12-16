@@ -124,3 +124,20 @@ pub fn follow(log_file: &Path) -> i32 {
         std::thread::sleep(std::time::Duration::from_millis(400));
     }
 }
+
+/// The text a finished turn ended with, read from its log, when the log was written after `since_ms` and the turn
+/// did not end in an error. The log is the turn's own stream-json output, so this survives a dispatcher restart.
+pub fn reply_in_log(log: &Path, since_ms: i64) -> Option<String> {
+    let written = std::fs::metadata(log).ok()?.modified().ok()?;
+    let written_ms = written
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?
+        .as_millis() as i64;
+    if written_ms <= since_ms {
+        return None;
+    }
+    let stdout = std::fs::read(log).ok()?;
+    parse_result(&String::from_utf8_lossy(&stdout))
+        .filter(|outcome| !outcome.is_error && !outcome.text.trim().is_empty())
+        .map(|outcome| outcome.text)
+}

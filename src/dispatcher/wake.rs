@@ -64,21 +64,25 @@ pub fn pane_lost(runs: &Path, session: &str) -> bool {
     safe_session(session) && pane_file(runs, session).is_file() && pane_for(runs, session).is_none()
 }
 
-/// One short line: no control characters, no newlines, bounded length.
+/// Said at the end of a text that did not fit, so a cut is never silent and the reader knows how to get the rest.
+const CUT_MARK: &str = " [cut: call get_current_task for the rest]";
+
+/// One short line: no control characters, no newlines, bounded length. A text that does not fit ends with
+/// `CUT_MARK` instead of stopping in the middle of an instruction.
 pub fn one_line(text: &str) -> String {
     let flat: String = text
         .chars()
         .map(|c| if c.is_control() { ' ' } else { c })
         .collect();
-    flat.split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-        .chars()
-        .take(MAX_TEXT_CHARS)
-        .collect()
+    let line = flat.split_whitespace().collect::<Vec<_>>().join(" ");
+    if line.chars().count() <= MAX_TEXT_CHARS {
+        return line;
+    }
+    let kept = MAX_TEXT_CHARS - CUT_MARK.chars().count();
+    line.chars().take(kept).chain(CUT_MARK.chars()).collect()
 }
 
-fn busy(screen: &str) -> bool {
+pub(crate) fn busy(screen: &str) -> bool {
     screen.to_lowercase().contains(BUSY_MARKER)
 }
 
@@ -139,7 +143,7 @@ fn cooling_down(pane: &str, now: Instant, last: &HashMap<String, Instant>) -> bo
         .is_some_and(|at| now.duration_since(*at) < COOLDOWN)
 }
 
-fn screen_of(pane: &str) -> Result<String, String> {
+pub(crate) fn screen_of(pane: &str) -> Result<String, String> {
     sys::tmux(&["capture-pane", "-p", "-t", pane, "-S", TAIL_LINES])
 }
 
@@ -274,7 +278,13 @@ mod tests {
     #[test]
     fn nudge_text_is_flattened_and_bounded() {
         assert_eq!(one_line("a\nb\t c\u{1b}[31m"), "a b c [31m");
-        assert_eq!(one_line(&"x".repeat(5000)).chars().count(), MAX_TEXT_CHARS);
+        let cut = one_line(&"x".repeat(5000));
+        assert_eq!(cut.chars().count(), MAX_TEXT_CHARS);
+        assert!(cut.ends_with(CUT_MARK), "a cut is announced, never silent");
+        assert_eq!(
+            one_line(&"y".repeat(MAX_TEXT_CHARS)),
+            "y".repeat(MAX_TEXT_CHARS)
+        );
     }
 
     #[test]

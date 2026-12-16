@@ -1,6 +1,6 @@
 # Installing codetypera2a
 
-One guide for the binary and every MCP server it uses. Commands here exist in this release; versions are `3.0.x`.
+One guide for the binary and every MCP server it uses. Commands here exist in this release; versions are `4.0.x`.
 
 ## 1. What you get
 
@@ -306,7 +306,7 @@ credits). It is off by default; turn it on with `codetypera2a usage --set enable
 Off by default. `codetypera2a identity status` shows whether `<runtime home>/auth/trusted-keys` exists, the key ids and
 the file modes (read-only, no key bytes); `codetypera2a doctor` reports the same as its `identity` check. The list must be
 a regular file that group and others cannot write, inside a private `auth/` folder owned by you; otherwise the hub
-refuses every credential. Enabling is not available in 3.0.x: the release cannot yet mint the credential the orchestrator needs, so `init --identity
+refuses every credential. Enabling is not available in 4.0.x: the release cannot yet mint the credential the orchestrator needs, so `init --identity
 --yes` and `identity reissue --yes` refuse (the dry runs still print the plan) until per-agent credentials (U6). If a list
 already exists, `identity status`/`doctor` warn and `identity disable --yes` moves it aside (legacy open mode returns; that
 is a fail-open window by design).

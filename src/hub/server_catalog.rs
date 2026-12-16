@@ -16,6 +16,19 @@ pub(crate) fn tool_names() -> Vec<String> {
 }
 
 pub(super) fn tools() -> Value {
+    let mut all = base_tools();
+    if let Some(list) = all.as_array_mut() {
+        list.iter_mut()
+            .for_each(super::server_catalog_orchestration::extend);
+        list.iter_mut()
+            .for_each(super::server_catalog_model::extend);
+        list.extend(super::server_catalog_orchestration::tools());
+        list.extend(super::server_catalog_model::tools());
+    }
+    all
+}
+
+fn base_tools() -> Value {
     let states = json!(STATES);
     let part_arr = json!({ "type": "array", "items": { "type": "object" } });
     json!([

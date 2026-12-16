@@ -4,6 +4,7 @@ pub mod oc;
 mod open_project;
 pub mod panel;
 pub mod pending_status;
+mod permission_hook;
 mod question;
 mod run_log;
 pub(crate) mod sanitize;

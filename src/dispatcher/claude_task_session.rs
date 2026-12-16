@@ -60,6 +60,13 @@ pub(super) fn conversation_id(agent: &str, task: &str) -> String {
     conversation_id_nth(agent, task, 0)
 }
 
+/// The first few ids a conversation of (agent, task) can have.
+pub(super) fn conversation_ids(agent: &str, task: &str) -> Vec<String> {
+    (0..4)
+        .map(|retry| conversation_id_nth(agent, task, retry))
+        .collect()
+}
+
 /// The `retry`-th id of a task: 0 is the first, each later one replaces a conversation whose transcript was lost.
 fn conversation_id_nth(agent: &str, task: &str, retry: u32) -> String {
     let name = match retry {

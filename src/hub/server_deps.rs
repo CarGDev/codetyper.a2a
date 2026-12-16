@@ -18,13 +18,17 @@ macro_rules! has_deps {
 /// SQL for "this task waits for its dependencies", for a query over `tasks`.
 pub(crate) const BLOCKED_SQL: &str = concat!("(tasks.released_at IS NULL AND ", has_deps!(), ")");
 
-/// A waiting task nobody claimed whose dependencies are all completed (and none is the task itself): ready to release.
+/// A waiting task nobody claimed whose required dependencies are all completed and whose optional ones have all
+/// ended, one way or the other (and none is the task itself): ready to release.
 pub(crate) const READY_SQL: &str = concat!(
     "state = 'submitted' AND released_at IS NULL AND claimed_by IS NULL AND ",
     has_deps!(),
     " AND NOT EXISTS (SELECT 1 FROM task_deps d WHERE d.task_id = tasks.id AND d.depends_on = d.task_id)
      AND NOT EXISTS (SELECT 1 FROM task_deps d JOIN tasks p ON p.id = d.depends_on
-                     WHERE d.task_id = tasks.id AND p.state != 'completed')"
+                     WHERE d.task_id = tasks.id AND (
+                       (d.dependency_type != 'optional' AND p.state != 'completed')
+                       OR (d.dependency_type = 'optional'
+                           AND p.state NOT IN ('completed','failed','canceled','rejected'))))"
 );
 
 /// An unreleased, unclaimed task whose dependency rows are all gone (every dependency was deleted): `BLOCKED_SQL` no
@@ -48,6 +52,8 @@ const DEAD_STATES: [&str; 3] = ["failed", "canceled", "rejected"];
 /// What a new task's dependencies mean for its release.
 pub(super) struct Plan {
     pub ids: Vec<String>,
+    /// The ones the task only waits for: it runs when they have ended, even if they failed.
+    pub optional: Vec<String>,
     /// At least one dependency is not completed yet: the task is created unreleased.
     pub waiting: bool,
 }
@@ -108,9 +114,16 @@ pub(super) fn plan(
     new_id: &str,
     from: &str,
     context: &str,
-    ids: Vec<String>,
+    mut ids: Vec<String>,
+    optional: Vec<String>,
     in_scope: &dyn Fn(&str) -> bool,
 ) -> Result<Plan, String> {
+    let extra: Vec<String> = optional
+        .iter()
+        .filter(|id| !ids.contains(id))
+        .cloned()
+        .collect();
+    ids.extend(extra);
     deps::check_shape(new_id, &ids).map_err(|err| format!("blockedBy: {err}"))?;
     let mut waiting = false;
     for id in &ids {
@@ -120,12 +133,16 @@ pub(super) fn plan(
         if (owner != from && task_context != context) || !in_scope(id) {
             return Err(UNAVAILABLE.into());
         }
-        if DEAD_STATES.contains(&state.as_str()) {
+        let is_optional = optional.contains(id);
+        if DEAD_STATES.contains(&state.as_str()) && !is_optional {
             return Err(format!(
                 "blockedBy: dependency {id} is {state}; it can never complete"
             ));
         }
-        waiting |= state != "completed";
+        waiting |= match is_optional {
+            true => !DEAD_STATES.contains(&state.as_str()) && state != "completed",
+            false => state != "completed",
+        };
     }
     let failure = std::cell::RefCell::new(None);
     let seen = std::cell::RefCell::new(std::collections::HashMap::<String, bool>::new());
@@ -159,14 +176,23 @@ pub(super) fn plan(
         return Err(internal(err));
     }
     walked.map_err(|err| format!("blockedBy: {err}"))?;
-    Ok(Plan { ids, waiting })
+    Ok(Plan {
+        ids,
+        optional,
+        waiting,
+    })
 }
 
 pub(super) fn insert(conn: &Connection, task: &str, plan: &Plan, ts: &str) -> Result<(), String> {
     for dep in &plan.ids {
+        let kind = if plan.optional.contains(dep) {
+            "optional"
+        } else {
+            "required"
+        };
         conn.execute(
-            "INSERT INTO task_deps (task_id, depends_on, created_at) VALUES (?, ?, ?)",
-            params![task, dep, ts],
+            "INSERT INTO task_deps (task_id, depends_on, created_at, dependency_type) VALUES (?, ?, ?, ?)",
+            params![task, dep, ts, kind],
         )
         .map_err(|e| e.to_string())?;
     }
@@ -229,4 +255,20 @@ pub(crate) fn lookup(
         Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
         Err(err) => Err(err.to_string()),
     }
+}
+
+/// The ids named under `optionalBlockedBy`: dependencies the task waits for but does not need to succeed.
+pub(super) fn requested_optional(
+    args: &serde_json::Map<String, Value>,
+) -> Result<Vec<String>, String> {
+    let Some(raw) = args.get("optionalBlockedBy").filter(|v| !v.is_null()) else {
+        return Ok(Vec::new());
+    };
+    raw.as_array()
+        .and_then(|list| {
+            list.iter()
+                .map(|v| v.as_str().map(String::from))
+                .collect::<Option<Vec<String>>>()
+        })
+        .ok_or_else(|| "optionalBlockedBy must be a list of task ids".to_string())
 }

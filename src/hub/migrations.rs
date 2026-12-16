@@ -3,6 +3,7 @@ use super::backup::{self, BackupOutcome, Publish, Snapshot};
 use super::db::exists;
 use super::migrations_v8::{self, upgrade_v7_to_v8};
 use super::migrations_v9::{self, upgrade_v8_to_v9};
+use super::migrations_v10::upgrade_v9_to_v10;
 use rusqlite::Connection;
 use std::path::Path;
 
@@ -15,9 +16,10 @@ pub(super) fn has_column(conn: &Connection, table: &str, col: &str) -> bool {
         .unwrap_or(false)
 }
 
-pub const SCHEMA_VERSION: i64 = 9;
+pub const SCHEMA_VERSION: i64 = 10;
 
-/// The current schema (v9) of `a2a_hub.dbml`; `migrations_v8::OBJECTS` and `migrations_v9::OBJECTS` complete it. Timestamps are fixed-width ISO-8601 UTC text, JSON columns are
+/// The base schema of `a2a_hub.dbml`; `migrations_v8::OBJECTS`, `migrations_v9::OBJECTS` and
+/// `migrations_v10::upgrade_v9_to_v10` complete it. Timestamps are fixed-width ISO-8601 UTC text, JSON columns are
 /// checked with json_valid(). `events` carries no foreign keys on purpose: it is append-only
 /// and best-effort, so tracing can never fail a call.
 const SCHEMA: &str = "
@@ -301,6 +303,7 @@ fn upgrade_from(conn: &Connection, from: i64) -> Result<(), String> {
     upgrade_v6_to_v7(conn)?;
     upgrade_v7_to_v8(conn)?;
     upgrade_v8_to_v9(conn)?;
+    upgrade_v9_to_v10(conn)?;
     run(&format!("PRAGMA user_version = {SCHEMA_VERSION}"))
 }
 
@@ -386,6 +389,7 @@ pub(super) fn migrate_full(
             .map_err(|e| e.to_string())?;
         conn.execute_batch(migrations_v9::OBJECTS)
             .map_err(|e| e.to_string())?;
+        upgrade_v9_to_v10(conn)?;
         if legacy {
             conn.execute_batch(COPY_V1_TO_V2)
                 .map_err(|e| e.to_string())?;
@@ -407,9 +411,18 @@ pub(super) fn migrate_full(
     }
 }
 
+/// For tests outside this module that build the file an older binary left behind.
+#[cfg(test)]
+pub(super) fn strip_v10_for_tests(conn: &Connection) {
+    super::migrations_v10::strip_for_tests(conn);
+}
+
 #[cfg(test)]
 #[path = "migrations_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "migrations_v10_tests.rs"]
+mod v10_tests;
 #[cfg(test)]
 #[path = "migrations_v8_tests.rs"]
 mod v8_tests;

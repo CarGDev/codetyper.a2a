@@ -14,6 +14,7 @@ fn temp_db(name: &str) -> (std::path::PathBuf, std::path::PathBuf) {
 fn make_v8(path: &Path) {
     drop(open(path).unwrap());
     let conn = Connection::open(path).unwrap();
+    crate::hub::migrations_v10::strip_for_tests(&conn);
     conn.execute_batch(
         "DROP INDEX IF EXISTS idx_questions_task; DROP INDEX IF EXISTS idx_questions_context;
          DROP TABLE IF EXISTS task_questions;
@@ -50,7 +51,7 @@ fn a_v8_database_upgrades_to_v9_keeps_its_rows_and_a_backup() {
     let (dir, path) = temp_db("rows");
     make_v8(&path);
     let conn = open(&path).unwrap();
-    assert_eq!(user_version(&conn).unwrap(), 9);
+    assert_eq!(user_version(&conn).unwrap(), SCHEMA_VERSION);
     assert!(has_column(&conn, "tasks", "size"));
     assert!(table_exists(&conn, "task_questions"));
     let kept: (String, Option<String>) = conn

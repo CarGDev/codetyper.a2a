@@ -10,9 +10,7 @@ use super::db::{self, STATES, TERMINAL, TaskRow, now};
 use super::project::same_project;
 use super::questions;
 use super::server_deps;
-use crate::dispatcher::resolver::{
-    self, BackendKind, CallerIdentity, Resolution, ResolutionSource, ResolveInput,
-};
+use crate::dispatcher::resolver::{self, BackendKind, CallerIdentity, ResolveInput};
 use regex::Regex;
 use rusqlite::{Connection, params};
 use serde_json::{Map, Value, json};
@@ -24,68 +22,6 @@ type Args = Map<String, Value>;
 
 fn unix_now() -> i64 {
     chrono::Utc::now().timestamp()
-}
-
-fn backend_var(agent: &str) -> String {
-    agent
-        .chars()
-        .map(|c| {
-            if c.is_ascii_alphanumeric() {
-                c.to_ascii_uppercase()
-            } else {
-                '_'
-            }
-        })
-        .collect()
-}
-
-fn configured_backends(agent: &str) -> (Option<String>, Option<String>) {
-    if let Some(only) = crate::dispatcher::backend::only() {
-        return (Some(only.to_string()), None);
-    }
-    let per = std::env::var(format!("DISPATCH_BACKEND_{}", backend_var(agent))).ok();
-    let global = std::env::var("DISPATCH_BACKEND").ok();
-    (per, global)
-}
-
-fn stored_context_backend(metadata: Option<&str>) -> Option<Option<&'static str>> {
-    let value = metadata.and_then(|m| serde_json::from_str::<Value>(m).ok())?;
-    let backend = value.get("routing")?.get("backend")?.as_str()?;
-    match backend {
-        "opencode" => Some(None),
-        "claude" => Some(Some("claude")),
-        _ => None,
-    }
-}
-
-#[derive(Clone, Copy)]
-enum ExplicitBackend {
-    Missing,
-    Valid(BackendKind),
-    Invalid,
-}
-
-fn explicit_resolution(backend: ExplicitBackend, session: &str) -> Resolution {
-    match backend {
-        ExplicitBackend::Valid(backend) => Resolution {
-            backend,
-            source: ResolutionSource::Stored,
-            caller_session: Some(session.to_owned()),
-            diagnostic: "explicit session backend".into(),
-        },
-        ExplicitBackend::Missing => Resolution {
-            backend: BackendKind::Opencode,
-            source: ResolutionSource::SafeDefault,
-            caller_session: Some(session.to_owned()),
-            diagnostic: "explicit session unregistered; safe default".into(),
-        },
-        ExplicitBackend::Invalid => Resolution {
-            backend: BackendKind::Opencode,
-            source: ResolutionSource::SafeDefault,
-            caller_session: Some(session.to_owned()),
-            diagnostic: "explicit session backend invalid; safe default".into(),
-        },
-    }
 }
 
 fn uuid() -> String {
@@ -211,22 +147,9 @@ impl Hub {
         Ok(Hub { conn })
     }
 
+    /// One unit of work on the persistence layer: everything `f` writes is committed together or not at all.
     fn tx<T>(&self, f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
-        self.conn
-            .execute_batch("BEGIN IMMEDIATE")
-            .map_err(|e| e.to_string())?;
-        match f() {
-            Ok(v) => {
-                self.conn
-                    .execute_batch("COMMIT")
-                    .map_err(|e| e.to_string())?;
-                Ok(v)
-            }
-            Err(e) => {
-                let _ = self.conn.execute_batch("ROLLBACK");
-                Err(e)
-            }
-        }
+        crate::store::transaction(&self.conn, f)
     }
 
     fn row(&self, id: &str) -> Result<TaskRow, String> {
@@ -253,14 +176,41 @@ impl Hub {
         gate: &Gate,
     ) -> Option<Result<Value, String>> {
         self.touch_session(identity);
+        let started = std::time::Instant::now();
+        let outcome = self.dispatch(name, a, identity, gate)?;
+        server_audit::record(&self.conn, name, a, identity, started, &outcome);
+        Some(outcome)
+    }
+
+    fn dispatch(
+        &self,
+        name: &str,
+        a: &Args,
+        identity: &CallerIdentity,
+        gate: &Gate,
+    ) -> Option<Result<Value, String>> {
         Some(match name {
             "register_agent" => self.register_agent(a, identity, gate),
             "list_agents" => self.list_agents(a, identity),
             "send_message" => self.send_message(a, identity, gate),
             "inbox" => self.inbox(a),
-            "get_task" => self.get_task(a),
+            "get_task" => self.get_task(a, gate),
+            "get_current_task" => self.get_current_task(a, identity, gate),
+            "report_task_result" => self.report_task_result(a, identity, gate),
+            "ask_question" => self.ask_question(a, identity, gate),
+            "answer_question" => self.answer_question(a, gate),
+            "get_questions" => self.get_questions(a, gate),
+            "retry_task" => self.reopen_task(a, gate, crate::hub::executions::RETRY),
+            "reassign_task" => self.reopen_task(a, gate, crate::hub::executions::REASSIGN),
+            "ack_event" => self.ack_event(a, gate),
+            "publish_artifact" => self.publish_artifact(a, identity, gate),
+            "get_artifact" => self.get_artifact(a, gate),
+            "wait_for_answer" => self.wait_for_answer(a, gate),
+            "wait_for_tasks" => self.wait_for_tasks(a, gate),
+            "create_checkpoint" => self.create_checkpoint(a, identity, gate),
+            "verify_task" => self.verify_task(a, gate),
             "list_tasks" => self.list_tasks(a),
-            "update_task" => self.update_task(a, gate),
+            "update_task" => self.update_task(a, identity, gate),
             "claim_task" => self.claim_task(a, gate),
             "heartbeat_task" => self.heartbeat_task(a, gate),
             "cancel_task" => self.cancel_task(a, gate),
@@ -403,44 +353,34 @@ pub fn run() -> i32 {
 }
 
 #[cfg(test)]
-mod routing_tests {
-    use super::*;
-
-    #[test]
-    fn registered_explicit_backend_is_authoritative() {
-        let resolution = explicit_resolution(
-            ExplicitBackend::Valid(BackendKind::Claude),
-            "opaque-session",
-        );
-        assert_eq!(resolution.backend, BackendKind::Claude);
-        assert_eq!(resolution.caller_session.as_deref(), Some("opaque-session"));
-        assert!(!resolution.diagnostic.contains("opaque-session"));
-    }
-
-    #[test]
-    fn unregistered_explicit_session_uses_safe_opencode() {
-        let resolution = explicit_resolution(ExplicitBackend::Missing, "unknown-session");
-        assert_eq!(resolution.backend, BackendKind::Opencode);
-        assert_eq!(resolution.source, ResolutionSource::SafeDefault);
-        assert!(!resolution.diagnostic.contains("unknown-session"));
-    }
-
-    #[test]
-    fn invalid_explicit_backend_uses_safe_default() {
-        let resolution = explicit_resolution(ExplicitBackend::Invalid, "opaque-session");
-        assert_eq!(resolution.source, ResolutionSource::SafeDefault);
-        assert!(!resolution.diagnostic.contains("opaque-session"));
-    }
-}
-
+#[path = "server_routing_tests.rs"]
+mod routing_tests;
+#[path = "server_artifacts.rs"]
+mod server_artifacts;
+#[path = "server_ask.rs"]
+mod server_ask;
+#[cfg(test)]
+#[path = "server_ask_tests.rs"]
+mod server_ask_tests;
+#[path = "server_audit.rs"]
+mod server_audit;
 #[cfg(test)]
 #[path = "server_bind_tests.rs"]
 mod server_bind_tests;
 #[path = "server_catalog.rs"]
 mod server_catalog;
+#[path = "server_catalog_model.rs"]
+mod server_catalog_model;
+#[path = "server_catalog_orchestration.rs"]
+mod server_catalog_orchestration;
+#[cfg(test)]
+#[path = "server_contract_tests.rs"]
+mod server_contract_tests;
 #[cfg(test)]
 #[path = "server_deps_tests.rs"]
 mod server_deps_tests;
+#[path = "server_exec.rs"]
+mod server_exec;
 #[cfg(test)]
 #[path = "server_golden_tests.rs"]
 mod server_golden_tests;
@@ -459,16 +399,37 @@ mod server_list_agents_tests;
 #[path = "server_list_tests.rs"]
 mod server_list_tests;
 #[cfg(test)]
+#[path = "server_model_more_tests.rs"]
+mod server_model_more_tests;
+#[cfg(test)]
+#[path = "server_model_tests.rs"]
+mod server_model_tests;
+#[cfg(test)]
+#[path = "server_orchestration_tests.rs"]
+mod server_orchestration_tests;
+#[cfg(test)]
 #[path = "server_project_tests.rs"]
 mod server_project_tests;
 #[cfg(test)]
 #[path = "server_questions_tests.rs"]
 mod server_questions_tests;
+#[path = "server_recover.rs"]
+mod server_recover;
+#[cfg(test)]
+#[path = "server_recovery_tests.rs"]
+mod server_recovery_tests;
 #[cfg(test)]
 #[path = "server_register_tests.rs"]
 mod server_register_tests;
 #[path = "server_reply.rs"]
 mod server_reply;
+#[path = "server_routing.rs"]
+mod server_routing;
+#[path = "server_wait.rs"]
+mod server_wait;
+use server_routing::{
+    ExplicitBackend, configured_backends, explicit_resolution, stored_context_backend,
+};
 #[cfg(test)]
 #[path = "server_reply_tests.rs"]
 mod server_reply_tests;
@@ -487,6 +448,11 @@ mod server_tasks;
 #[cfg(test)]
 #[path = "server_touch_session_tests.rs"]
 mod server_touch_session_tests;
+#[path = "server_views.rs"]
+mod server_views;
+#[cfg(test)]
+#[path = "server_workflow_tests.rs"]
+mod server_workflow_tests;
 
 #[cfg(test)]
 pub(crate) use server_catalog::tool_names;

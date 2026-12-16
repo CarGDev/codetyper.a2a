@@ -78,6 +78,18 @@ pub trait Backend: Send + Sync {
     /// A new session for `agent` in `dir`; returns its id. The dispatcher registers it.
     fn create_session(&self, agent: &str, dir: &str) -> R<String>;
 
+    /// The exact tools a session of `agent` is allowed to call, when the runtime fixes that list itself (a headless
+    /// Claude turn runs with an allow-list). `None`: the runtime does not tell.
+    fn granted_tools(&self, _agent: &str, _dir: Option<&str>) -> Option<Vec<String>> {
+        None
+    }
+
+    /// The text the session's last turn ended with, when that turn ended after `since_ms` and the runtime can show
+    /// it. `None` (the default) means "cannot tell", never "said nothing".
+    fn last_reply(&self, _session: &str, _since_ms: i64) -> Option<String> {
+        None
+    }
+
     /// Ids of sessions running a turn right now.
     fn active_ids(&self) -> R<HashSet<String>>;
 
@@ -261,6 +273,10 @@ impl Backend for OpencodeBackend {
 
     fn failure_since(&self, session: &str, since_ms: i64) -> Option<String> {
         opencode::failure_since(session, since_ms)
+    }
+
+    fn last_reply(&self, session: &str, since_ms: i64) -> Option<String> {
+        opencode::last_reply(session, since_ms)
     }
 
     /// Any agent opencode knows (not only the installed template files). If the opencode agent list

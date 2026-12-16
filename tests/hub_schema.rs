@@ -1,4 +1,4 @@
-//! The hub database migrates from the original (v1) schema to a2a_hub.dbml (v9) without losing rows.
+//! The hub database migrates from the original (v1) schema to a2a_hub.dbml (v10) without losing rows.
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -71,12 +71,12 @@ fn one(c: &rusqlite::Connection, sql: &str) -> String {
 }
 
 #[test]
-fn fresh_database_is_v9_with_every_table() {
+fn fresh_database_is_v10_with_every_table() {
     let d = tmp("fresh");
     let db = d.join("hub.db");
     open_via_oc(&db);
     let c = rusqlite::Connection::open(&db).unwrap();
-    assert_eq!(one(&c, "PRAGMA user_version"), "9");
+    assert_eq!(one(&c, "PRAGMA user_version"), "10");
     for t in [
         "agents",
         "contexts",
@@ -87,6 +87,10 @@ fn fresh_database_is_v9_with_every_table() {
         "events",
         "task_deps",
         "task_questions",
+        "task_executions",
+        "task_reports",
+        "instructions",
+        "agent_capabilities",
     ] {
         assert_eq!(
             one(
@@ -176,7 +180,7 @@ fn v1_database_is_migrated_and_keeps_its_rows() {
     open_via_oc(&db);
     open_via_oc(&db); // idempotent
     let c = rusqlite::Connection::open(&db).unwrap();
-    assert_eq!(one(&c, "PRAGMA user_version"), "9");
+    assert_eq!(one(&c, "PRAGMA user_version"), "10");
     assert!(
         d.join("hub.db.bak-v1").exists(),
         "a backup of the v1 file is kept"
@@ -239,12 +243,13 @@ fn v5_database_drops_derived_claude_rows_and_their_offsets_and_keeps_the_rest() 
     {
         let c = rusqlite::Connection::open(&db).unwrap();
         c.execute_batch(
-            "ALTER TABLE events DROP COLUMN tokens_cache_read; ALTER TABLE events DROP COLUMN tokens_cache_write;
+            "DROP TRIGGER IF EXISTS trg_events_usage; DROP TRIGGER IF EXISTS trg_events_ai;
+             ALTER TABLE events DROP COLUMN tokens_cache_read; ALTER TABLE events DROP COLUMN tokens_cache_write;
              INSERT INTO events (ts, kind, tokens_in, tokens_out, source, ref) VALUES ('t','usage',9,1,'claude-code','m1');
              INSERT INTO events (ts, kind, tokens_in, tokens_out, source, ref) VALUES ('t','usage',5,1,NULL,NULL);
              INSERT INTO events (ts, kind, tokens_in, tokens_out, source, ref) VALUES ('t','usage',6,1,'other','x');
-             INSERT INTO ingest_offsets VALUES ('claude-code','/p/a.jsonl',100,'t');
-             INSERT INTO ingest_offsets VALUES ('other','/p/b',7,'t');
+             INSERT INTO ingest_offsets (source, path, byte_offset, updated_at) VALUES ('claude-code','/p/a.jsonl',100,'t');
+             INSERT INTO ingest_offsets (source, path, byte_offset, updated_at) VALUES ('other','/p/b',7,'t');
              PRAGMA user_version = 5;",
         )
         .unwrap();
@@ -252,7 +257,7 @@ fn v5_database_drops_derived_claude_rows_and_their_offsets_and_keeps_the_rest() 
     open_via_oc(&db);
     open_via_oc(&db); // idempotent
     let c = rusqlite::Connection::open(&db).unwrap();
-    assert_eq!(one(&c, "PRAGMA user_version"), "9");
+    assert_eq!(one(&c, "PRAGMA user_version"), "10");
     assert!(
         d.join("hub.db.bak-v5").exists(),
         "a backup of the v5 file is kept"

@@ -20,6 +20,17 @@ opencode window.
 | `heartbeat_task`          | claiming owner only: renew the lease of a working task (about every 15 s); nothing else changes, not even `version` or `updated_at` |
 | `update_task`             | assignee only: ask a question, finish, attach an artifact; optional `expectedVersion`; while the task stays `submitted`/`working` it also renews the lease, and it clears it when the task waits or ends |
 | `cancel_task`             | requester or assignee                                                                        |
+| `get_current_task`        | lost track? returns your open task, its execution, the requester, the whole brief, added requirements, any open question, and the tasks you delegated |
+| `report_task_result`      | assignee only: finish or block with a typed result (`outcome`, `summary`, `files`, `evidence`, `blockers` with a failure `code`, `artifacts`, `sideEffects`); the hub routes it and decides any recovery. `taskId` is optional when you have one open task |
+| `ask_question`            | assignee only: a structured question (`options`, `recommendedOptionId`, `category`); parks the task; the answer arrives as a new prompt |
+| `answer_question`         | requester only: `answer` and/or `optionId`; `action: escalate \| cancel`; a question whose authority is `human` needs `userConfirmed: true` |
+| `get_questions`           | questions whole, by `questionId` or filter (`agent` = requester, `taskId`, `contextId`, `state`)  |
+| `retry_task` / `reassign_task` | requester only: reopen a failed or stuck task as a new execution attempt (same task, brief, requirements, history). Budgeted; after reported side effects pass `inspected: true` |
+| `ack_event`               | requester only: confirm a notification (`eventId` of an inbox notice, or `taskId`); optional `resolution` |
+| `verify_task`             | requester only: settle the acceptance criteria of a task in `verifying` (`results: [{criterionId, status: passed \| failed \| waived, evidence}]`); the assignee can never verify its own work |
+| `create_checkpoint`       | requester or assignee: save `summary`, `completedSteps`, `remainingSteps`, `evidence`; `get_current_task` returns the newest |
+| `publish_artifact` / `get_artifact` | assignee: publish a version of a named artifact (earlier versions stay) / read the list, the current version or a given `version` |
+| `wait_for_answer` / `wait_for_tasks` | wait, bounded (`timeoutSecs`, default 20, at most 50), for an answer / for tasks you sent; a timeout is a normal reply and loses nothing |
 
 The tool list grows over time (for example `heartbeat_task`): do not assume a fixed number of tools.
 
@@ -32,10 +43,60 @@ neither `version` nor `updated_at`, so a watcher keyed on those does not see a r
 
 ## Task lifecycle
 
-`submitted` -> `working` -> `completed` | `failed` | `rejected` | `canceled`.
-Paused: `input-required`, `auth-required`. Terminal states are immutable; to continue, create a
-new task with `referenceTaskIds`. A requester reply on an `input-required` task sets it back to
-`submitted`.
+`submitted` -> `working` -> `completed` | `failed` | `rejected` | `canceled`; a task with acceptance criteria
+passes through `verifying` before `completed`.
+Paused: `input-required`, `auth-required`. `completed` and `canceled` are final; to continue, create a
+new task with `referenceTaskIds`. A `failed` or `rejected` task can be reopened by its requester with
+`retry_task` or `reassign_task`, and by the hub's recovery policy. A requester reply on an `input-required`
+task sets it back to `submitted`.
+
+### Executions
+
+A task is the logical unit and keeps its id; each attempt at it is an execution (`get_task view=execution`).
+A retry or a reassignment opens a new attempt. Only the current attempt may change the task: an `executionId`
+that is no longer current is refused (`stale execution`), so a replaced worker cannot overwrite newer work.
+You never have to remember an id: `get_current_task {agent}` returns them.
+
+### Reporting a result
+
+`report_task_result` is the way to finish. `outcome` is `completed`, `failed`, `blocked`, `input_required` or
+`canceled`. A `failed` or `blocked` result needs at least one blocker with a `code`:
+`REQUIRED_CAPABILITY_UNAVAILABLE`, `SESSION_DISCONNECTED`, `LEASE_EXPIRED`, `MODEL_RATE_LIMITED`,
+`MODEL_CONTEXT_EXHAUSTED`, `TOOL_TEMPORARILY_UNAVAILABLE`, `PERMISSION_DENIED`, `REQUIREMENTS_AMBIGUOUS`,
+`DEPENDENCY_NOT_READY`, `VALIDATION_FAILED`, `USER_DECISION_REQUIRED`, `UNKNOWN_SIDE_EFFECTS`,
+`UNRECOVERABLE_ERROR`. The code decides what the hub does next; say `sideEffects: {occurred: false}` when the
+attempt changed nothing, or nothing is retried automatically. Evidence is recorded as your claim. `update_task`
+with a text report still works.
+
+### Acceptance criteria and verification
+
+A task created with `acceptanceCriteria` (texts, or `{text, kind, check}`) is not done because its assignee says
+so. When it is reported completed it goes to `verifying`; the requester checks each criterion (itself, or through a
+reviewer it delegates to) and records the verdicts with `verify_task`. All passed or waived: `completed`. A failed
+one: the task comes back to the assignee as a new attempt with the failed criteria spelled out (`repair_required`),
+a bounded number of times, then it fails. While a task is `verifying` its assignee cannot change it.
+
+### Checkpoints
+
+On long work, save where you are with `create_checkpoint` (what is done, what is left, the evidence). After a
+compaction, a retry or a reassignment, `get_current_task` gives the next session that checkpoint, so it resumes
+instead of starting over. A checkpoint is your own account; the brief and the requirements stay authoritative.
+
+### Requirements and capabilities
+
+The brief is the first message of the task and is never cut in `get_task view=requirements`. The requester adds
+a requirement with `send_message {taskId, requirement: true}` (or `{contextId, requirement: true}` for every task
+of a context); it survives retries and reassignment. A new task may carry `requiredCapabilities` (for example
+`browser.navigate`, or a tool id); the hub refuses an assignee known not to have one (`capabilityPolicy`:
+`strict`, `prefer`, `auto`). Report what your session can call with `register_agent {availableTools}`.
+
+### Reading a task
+
+`get_task {id, view}`: `summary` (state, routing, execution, result, pending questions and the actions you may
+take), `requirements`, `result`, `questions`, `execution`, `history` (paged with `cursor`), `message` (one message
+whole), `artifacts`, `dependencies`, `criteria`, `tree` (the tasks of the context), `trace` (what happened, in
+order), `full`. Pass `agent` with your name: a requester that reads its own task has received its
+notification.
 
 ## Dependencies (`blockedBy`)
 
@@ -149,7 +210,7 @@ the same owner and not group/world-writable. Any other state of an existing list
 an absent list is the legacy open mode whatever the folder looks like. `codetypera2a identity status` and `doctor` report
 this without printing key bytes.
 
-**Not enabled in 3.0.x.** The write side exists and is tested, but the CLI refuses `--yes` (`CREDENTIAL_MINTER_AVAILABLE` is
+**Not enabled in 4.0.x.** The write side exists and is tested, but the CLI refuses `--yes` (`CREDENTIAL_MINTER_AVAILABLE` is
 false in the code) because nothing mints credentials yet: with a list and no credential every hub connection is
 `Enforced(None)` and the orchestrator's own hub could not create tasks. An existing list (from an earlier build) is
 reported by `identity status` and `doctor`; `identity disable --yes` removes it, which re-opens the legacy mode by design,

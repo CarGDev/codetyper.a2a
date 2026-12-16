@@ -46,7 +46,8 @@ fn e<E: ToString>(err: E) -> String {
     err.to_string()
 }
 
-const WAKE_REQUESTER: [&str; 5] = [
+const WAKE_REQUESTER: [&str; 6] = [
+    "verifying",
     "input-required",
     "auth-required",
     "completed",
@@ -284,7 +285,14 @@ impl Dispatcher {
             .map(|b| b.active_ids())
             .collect();
         match asked {
-            Ok(sets) => self.active = (Some(Instant::now()), sets.into_iter().flatten().collect()),
+            Ok(sets) => {
+                let mut busy: HashSet<String> = sets.into_iter().flatten().collect();
+                // an interactive Claude session has no pid file: its pane says whether a turn is running
+                if needed.contains("claude") {
+                    busy.extend(super::wake_busy::sessions(&paths::claude_runs_dir()));
+                }
+                self.active = (Some(Instant::now()), busy);
+            }
             Err(err) => log(&format!("active lookup failed: {}", first_line(&err))),
         }
         self.active.1.clone()
@@ -356,6 +364,8 @@ mod requester_tests;
 
 #[path = "delivery_budget.rs"]
 mod delivery_budget;
+#[path = "followup.rs"]
+mod followup;
 #[path = "hops.rs"]
 mod hops;
 #[path = "lease_sweep.rs"]
@@ -371,6 +381,8 @@ mod pending;
 mod pending_flow;
 #[path = "posting.rs"]
 mod posting;
+#[path = "prompts.rs"]
+mod prompts;
 #[path = "release.rs"]
 mod release;
 #[path = "reopen.rs"]
@@ -383,12 +395,16 @@ mod sessions;
 mod stall;
 #[path = "tick_stages.rs"]
 mod tick_stages;
+#[path = "turn_inspect.rs"]
+mod turn_inspect;
 #[path = "usage_feed.rs"]
 mod usage_feed;
+#[path = "verify_run.rs"]
+mod verify_run;
 use delivery_budget::{Claim, error_class, session_class};
 pub use lifecycle::{
     ensure_running, ensure_running_supervised, ensure_status_window, log_path, pid_is_dispatcher,
-    run, stop_all,
+    registered, run, stop_all,
 };
 use nudges::{status_message_id, status_text};
 

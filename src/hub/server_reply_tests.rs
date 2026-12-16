@@ -97,6 +97,7 @@ fn the_requester_inbox_lists_notices_and_artifact_sizes() {
         [
             "artifacts",
             "contextId",
+            "eventId",
             "from",
             "id",
             "state",

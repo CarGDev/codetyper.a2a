@@ -1,6 +1,7 @@
 //! Claude Code `settings.json`: the footer status line and the SubagentStart / SubagentStop hooks that
 //! feed it (`oc statusline`), the UserPromptSubmit hook that hands finished a2a results to the prompt and
-//! the SessionStart hook that starts the dispatcher and the tmux status window. Only what is absent is added: a status line or hook the user has stays,
+//! the SessionStart hook that starts the dispatcher and the tmux status window, and the PermissionRequest hook that
+//! records a permission request of a working session in the hub (it decides nothing). Only what is absent is added: a status line or hook the user has stays,
 //! the file is backed up before its first change, and our own entries are found by their command.
 use serde_json::{Value, json};
 use std::path::Path;
@@ -8,11 +9,12 @@ use std::path::Path;
 const STATUSLINE_MARK: &str = "oc statusline";
 const HOOK_MARK: &str = "oc statusline --hook";
 /// (event, hook argument)
-const HOOKS: [(&str, &str); 4] = [
+const HOOKS: [(&str, &str); 5] = [
     ("SubagentStart", "start"),
     ("SubagentStop", "stop"),
     ("UserPromptSubmit", "inbox"),
     ("SessionStart", "ensure"),
+    ("PermissionRequest", "permission"),
 ];
 
 /// `'...'` safe for `sh -c`; the settings command runs through a shell.

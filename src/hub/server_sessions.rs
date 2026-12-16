@@ -1,5 +1,6 @@
 //! Agent registration, listing and session lookups.
 use super::*;
+use sha2::{Digest, Sha256};
 
 impl Hub {
     /// Explicit caller sessions are authoritative. NULL is the legacy OpenCode backend.
@@ -107,8 +108,40 @@ impl Hub {
                 "INSERT INTO agents (name, card, status, created_at, updated_at) VALUES (?, ?, 'active', ?, ?) ON CONFLICT(name) DO UPDATE SET card = excluded.card, status = 'active', updated_at = excluded.updated_at",
                 params![name, card.to_string(), ts, ts],
             ))?;
+            let skills: Vec<String> = card["skills"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|v| v.as_str().map(String::from))
+                .collect();
+            // a registered card is a configuration too: its skills belong to a version of the agent
+            if !skills.is_empty() {
+                let card_checksum: String = Sha256::digest(card.to_string().as_bytes())
+                    .iter()
+                    .take(16)
+                    .map(|b| format!("{b:02x}"))
+                    .collect();
+                crate::store::agents::record(
+                    &self.conn,
+                    name,
+                    &crate::store::agents::Configuration {
+                        description: card["description"].as_str().unwrap_or(""),
+                        system_prompt: None,
+                        model: None,
+                        source_path: None,
+                        checksum: &card_checksum,
+                        skills: &skills,
+                    },
+                )?;
+            }
             if let Some((sid, dir)) = registration {
                 self.record_session(name, sid, dir, &ts)?;
+            }
+            if let Some(Value::Array(tools)) = a.get("availableTools") {
+                // a session's own statement of what it can call; without a session it cannot be dated to one
+                let tools: Vec<String> = tools.iter().filter_map(|t| t.as_str().map(String::from)).collect();
+                let backend = identity.is_claude().then_some("claude");
+                crate::hub::capabilities::store_report(&self.conn, name, session.unwrap_or("unknown-session"), backend, &tools)?;
             }
             Ok(card)
         })?;
@@ -212,6 +245,29 @@ impl Hub {
             let q = q.to_lowercase();
             cards.retain(|c| c.to_string().to_lowercase().contains(&q));
         }
+        let required = crate::hub::capabilities::requested(a.get("requiredCapabilities"))?;
+        if !required.is_empty() {
+            use crate::hub::capabilities as caps;
+            for card in cards.iter_mut() {
+                let statuses = caps::evaluate(
+                    &self.conn,
+                    card["name"].as_str().unwrap_or_default(),
+                    &required,
+                )?;
+                card["capabilityCheck"] = caps::to_json(&statuses);
+                card["compatible"] = json!(match (
+                    caps::blocking(&statuses).is_empty(),
+                    caps::qualifies(&statuses, false)
+                ) {
+                    (false, _) => "no",
+                    (true, true) => "yes",
+                    (true, false) => "unknown",
+                });
+            }
+            if truthy_bool(a, "compatibleOnly") {
+                cards.retain(|c| c["compatible"] == "yes");
+            }
+        }
         Ok(json!({ "agents": cards }))
     }
 }
@@ -224,6 +280,7 @@ pub(super) fn seed_agent_cards(conn: &Connection, dir: &Path) {
     let fence = Regex::new(r"(?m)^---\s*$").unwrap();
     let desc_re = Regex::new(r"(?m)^description:\s*(.*)$").unwrap();
     let mode_re = Regex::new(r"(?m)^mode:\s*(.*)$").unwrap();
+    let model_re = Regex::new(r"(?m)^model:\s*(.*)$").unwrap();
     let quotes = Regex::new(r#"^['"]|['"]$"#).unwrap();
     let mut names: Vec<(String, std::path::PathBuf)> = rd
         .flatten()
@@ -249,6 +306,35 @@ pub(super) fn seed_agent_cards(conn: &Connection, dir: &Path) {
         let _ = conn.execute(
             "INSERT OR IGNORE INTO agents (name, card, status, created_at, updated_at) VALUES (?, ?, 'active', ?, ?)",
             params![name, card.to_string(), now(), now()],
+        );
+        // which version of the agent's file an execution ran under, and what that file allows or forbids
+        let checksum: String = Sha256::digest(text.as_bytes())
+            .iter()
+            .take(16)
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        let _ = conn.execute(
+            "UPDATE agents SET card = json_set(card, '$.checksum', ?) WHERE name = ? AND COALESCE(json_extract(card, '$.checksum'), '') != ?",
+            params![checksum, name, checksum],
+        );
+        let _ = crate::hub::capabilities::store_declared(
+            conn,
+            &name,
+            &crate::hub::capabilities::declared_in(head),
+        );
+        let body = fence.splitn(&text, 3).nth(2).unwrap_or("");
+        let model = model_re.captures(head).map(|c| c[1].trim().to_string());
+        let _ = crate::store::agents::record(
+            conn,
+            &name,
+            &crate::store::agents::Configuration {
+                description: &description,
+                system_prompt: Some(body.trim()),
+                model: model.as_deref(),
+                source_path: path.to_str(),
+                checksum: &checksum,
+                skills: &[],
+            },
         );
     }
 }

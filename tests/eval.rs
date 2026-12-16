@@ -2,10 +2,11 @@
 use std::process::Command;
 
 const BIN: &str = env!("CARGO_BIN_EXE_codetypera2a");
-const NAMES: [&str; 5] = [
+const NAMES: [&str; 6] = [
     "routing",
     "hop-cap",
     "no-duplicate-nudges",
+    "orchestration",
     "reviewer-seeded-bug",
     "reviewer-live",
 ];
@@ -22,7 +23,7 @@ fn eval(args: &[&str]) -> (i32, String) {
 fn eval_passes_every_scenario() {
     let (code, out) = eval(&[]);
     assert_eq!(code, 0, "eval must exit 0:\n{out}");
-    for name in &NAMES[..4] {
+    for name in &NAMES[..5] {
         assert!(
             out.lines()
                 .any(|l| l.starts_with("PASS") && l.contains(name)),

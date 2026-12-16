@@ -4,6 +4,100 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project aims to follow
 [Semantic Versioning](https://semver.org/).
 
+## [4.0.x] - unreleased
+
+The harness becomes the owner of operational state: a model no longer has to remember its task, its requester, an
+open question, its progress or how to recover a failure. Hub schema v10 (additive; the v9 file is kept as
+`hub.db.bak-v9`). Design, gap analysis, limits and runbook: [docs/orchestration/](docs/orchestration/README.md).
+
+### Added
+
+- **Three layers.** The MCP tools, the CLI and the dispatcher's follow-up stages call a domain API (`src/domain`:
+  typed commands and queries), which asks a persistence API (`src/store`: repositories, one transaction manager,
+  typed errors and ids) for every read and write. The new tool handlers hold no SQL, and a test keeps direct SQL
+  in the older handlers and the dispatcher from growing.
+- **The normalized model.** v10 holds the whole target schema: workspaces, agent versions and skills, messages and
+  message parts, subscriptions, delivery attempts and receipts, versioned artifacts, report rows, decisions,
+  context summaries, model usage, tool executions, execution attempts, checkpoints and task criteria. The JSON
+  columns stay the write path of every existing writer; triggers mirror them into rows, so nothing can drift and
+  nothing is dropped.
+- **Execution attempts.** A task keeps its id, requester, history and artifacts for life; each attempt at it is a
+  row of `task_executions`. A retry, a reassignment or a repair opens a new attempt and the old one can no longer
+  change the task (`stale execution`).
+- **`a2a_get_current_task`**: an agent that lost its context gets back its task, execution, requester, the whole
+  brief, every requirement, the acceptance criteria, the decisions of the context, its last checkpoint and any
+  open question, plus the tasks it delegated. Several open tasks are listed, never guessed between.
+- **`a2a_report_task_result`**: a typed result (outcome, summary, files, evidence, blockers with a failure code,
+  artifacts, side effects). The hub stores it, changes the state, routes it to the requester and decides any
+  recovery in one transaction. The same outcome reported twice is one completion. `a2a_update_task` keeps working.
+- **Task contracts and verification.** `a2a_send_message {acceptanceCriteria}` gives a task criteria. A completed
+  result then goes to `verifying`, not `completed`; `a2a_verify_task` (requester only, never the assignee) settles
+  each criterion as passed, failed or waived. A failed one sends the task back for repair (`A2A_MAX_REPAIRS`,
+  default 2), then fails it. With `A2A_VERIFY_COMMANDS=1` the dispatcher runs a criterion's `check` command itself
+  and records its exit code; off by default.
+- **Checkpoints.** `a2a_create_checkpoint` saves the steps done, the steps left and the evidence; a new attempt or
+  a session after compaction resumes from it.
+- **Questions as records**: `a2a_ask_question`, `a2a_answer_question` (answer, escalate, cancel),
+  `a2a_get_questions`, `a2a_wait_for_answer`. A question is stored whole, deduplicated and tied to the execution
+  that asked. The hub decides who may answer: permission, scope and business decisions need the user. A question
+  nobody answers is handed to the user after `A2A_QUESTION_ESCALATE_SECS` (1800) and can expire
+  (`expiresInSecs`, `A2A_QUESTION_EXPIRE_SECS`). An answer is also a recorded decision of its context.
+- **Permission requests of Claude Code** reach the hub: `init --claude` installs a `PermissionRequest` hook that
+  records the request as a question for a person on the task the session works on. It decides nothing: Claude
+  Code prompts or denies exactly as before.
+- **`a2a_retry_task` / `a2a_reassign_task`**: a failed or stuck task is reopened in place. Budgets per task
+  (`A2A_MAX_RETRIES`, `A2A_MAX_REASSIGNMENTS`); refused after reported side effects until `inspected=true`.
+- **Automatic recovery** (`A2A_RECOVERY`) from a closed list of 13 failure codes, bounded by count, by age
+  (`A2A_RECOVERY_MAX_AGE_SECS`) and by recorded cost (`A2A_RECOVERY_MAX_COST_USD`). Never automatic: decisions for
+  people, unknown codes, side effects that occurred or are unknown.
+- **Capability-aware dispatch**: `a2a_send_message {requiredCapabilities, capabilityPolicy}` (`strict`, `prefer`,
+  `auto`). Sources: the agent file's `tools:` block (a `false` entry always wins), the tool list a session reports
+  (`a2a_register_agent {availableTools}`), and for headless Claude turns the allow-list the turn runs with.
+- **Durable requirements** in four scopes (`workspace`, `context`, `agent`, `task`) with `supersedes` and
+  `expiresAt`; requester only.
+- **Versioned artifacts**: `a2a_publish_artifact` adds a version of a named artifact, `a2a_get_artifact` reads any
+  version with its checksum. An earlier version is never overwritten.
+- **`a2a_get_task` views**: `summary`, `requirements`, `result`, `questions`, `execution`, `history` (paged from
+  the message rows), `message`, `artifacts`, `dependencies`, `criteria`, `tree` (the context's tasks), `trace`
+  (events with what caused each, tool calls, usage), `full`.
+- `a2a_send_message` also takes `idempotencyKey` (the same request twice is one task), `deadlineAt` and
+  `optionalBlockedBy` (a dependency that only has to end). `a2a_wait_for_tasks` waits, bounded, for delegated work.
+- **Acknowledgment**: a delivered result is not a received one. Reading it, answering, retrying or
+  `a2a_ack_event` acknowledges; an unacknowledged result is sent again after `A2A_ACK_TIMEOUT_SECS` (300), at
+  most `A2A_ACK_REMINDERS` (2) times. Every delivery attempt and receipt is a row.
+- **Silent questions**: when a turn ends without a report, the dispatcher reads the last reply where the backend
+  shows it; a closing question for the reader parks the task on a `detected` question instead of failing it.
+- **Audit**: every hub tool call is a row (tool, task, execution, outcome, duration; never message text). Events
+  carry an id, the event that preceded them and an idempotency key.
+- Commands: `codetypera2a questions`, `codetypera2a metrics [--hours N]` (failures by code, recovery decisions,
+  delivery and answer latency, verification, per-agent first-attempt success, estimated and billed cost kept
+  apart), `codetypera2a backup` and `codetypera2a restore <file> [--yes]`.
+
+### Changed
+
+- **Wake-up prompts are written from the event** and hold only harness text, never what an agent wrote. A second
+  silent turn gets an execution checkpoint prompt instead of the same prompt again.
+- `failed` and `rejected` tasks can be reopened by `retry_task` / `reassign_task`. `completed` and `canceled` stay
+  final. Before, every terminal state was immutable.
+- A task with acceptance criteria that is reported completed through `a2a_update_task` is verified first as well.
+- On start, the dispatcher no longer marks an unread result of the last 24 hours as handled.
+- A long turn in an interactive Claude Code pane counts as running while the pane shows it, so its task is not
+  failed with `lease expired`.
+- A prompt typed into a Claude Code pane that does not fit 600 characters ends with an explicit cut marker.
+- `a2a_get_task` checks the caller's project under a signed credential, like the writing tools.
+- The report-back block of every worker template names `a2a_report_task_result`, `a2a_get_current_task` and
+  `a2a_ask_question`.
+
+### Known limits
+
+- Nothing here was run against live opencode or Claude Code sessions; it is covered by the test suite only.
+- opencode gives the hub no per-call session identity, and its permission prompts are not captured yet (that needs
+  a server-side plugin). Reading the last reply of an opencode session is unverified against a live opencode.
+- The older tool handlers and the dispatcher's delivery stages still run SQL directly; the legacy columns (the
+  JSON history and artifacts, agents keyed by name) are kept next to the normalized rows.
+- Not built: a daemon apart from the dispatcher, an HTTP API, a scheduler with resource limits, workspace
+  isolation, model routing, a tool gateway for non-hub tools. See docs/orchestration/20-known-limitations.md.
+
 ## [3.0.23] - 2026-12-15
 
 Fixes from the security scan and code review of 3.0.22. Upgrade from 3.0.22 is recommended.

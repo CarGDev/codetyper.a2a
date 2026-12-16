@@ -15,6 +15,7 @@ fn temp_db(name: &str) -> (std::path::PathBuf, std::path::PathBuf) {
 fn make_v7(path: &Path) {
     drop(open(path).unwrap());
     let conn = Connection::open(path).unwrap();
+    crate::hub::migrations_v10::strip_for_tests(&conn);
     conn.execute_batch(
         "DROP TABLE IF EXISTS task_questions; ALTER TABLE tasks DROP COLUMN size;
          DROP INDEX IF EXISTS idx_deps_dep; DROP INDEX IF EXISTS idx_tasks_release; DROP INDEX IF EXISTS idx_nudges_pending;
@@ -219,8 +220,8 @@ fn deleting_a_task_removes_its_dependencies_and_the_pair_is_unique() {
     let (dir, path) = temp_db("cascade");
     let conn = open(&path).unwrap();
     conn.execute_batch(
-        "INSERT INTO agents VALUES ('a','{}','active','t','t');
-         INSERT INTO contexts VALUES ('c','active',NULL,NULL,'t','t',NULL);
+        "INSERT INTO agents (name, card, status, created_at, updated_at) VALUES ('a','{}','active','t','t');
+         INSERT INTO contexts (id, state, created_at, updated_at) VALUES ('c','active','t','t');
          INSERT INTO tasks (id, context_id, from_agent, to_agent, history, artifacts, created_at, updated_at) VALUES ('t1','c','a','a','[]','[]','t','t');
          INSERT INTO tasks (id, context_id, from_agent, to_agent, history, artifacts, created_at, updated_at) VALUES ('t2','c','a','a','[]','[]','t','t');
          INSERT INTO task_deps (task_id, depends_on, created_at) VALUES ('t2','t1','t');",

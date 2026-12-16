@@ -32,7 +32,18 @@ COMMANDS:
                  the binary when cargo or brew owns it (and an oc link to it). Dry run unless --yes; --keep-binary keeps it
   reinstall      Same clean-up but keeps this binary, then runs init --yes and verifies: no dispatcher of this home, no
                  legacy database, empty database. Dry run unless --yes. Update the binary first: cargo install --path . --force
-  hub            Run the A2A hub (MCP server over stdio; register it in opencode.jsonc). send_message takes an optional
+  hub            Run the A2A hub (MCP server over stdio; register it in opencode.jsonc). The hub keeps the operational
+                 state so no model has to: get_current_task returns an agent's task, execution, requester, requirements,
+                 acceptance criteria and last checkpoint; report_task_result takes a typed result and routes it;
+                 ask_question / answer_question / get_questions / wait_for_answer carry structured questions;
+                 retry_task / reassign_task reopen a failed task as a new execution attempt without rebuilding it;
+                 verify_task settles the acceptance criteria of a task (state verifying) before it counts as done;
+                 create_checkpoint saves progress; publish_artifact / get_artifact version deliverables; ack_event
+                 confirms a notification; wait_for_tasks waits (bounded) for delegated work; get_task has views
+                 (summary, requirements, result, questions, execution, history, message, artifacts, dependencies,
+                 criteria, tree, trace). send_message takes requiredCapabilities (+ capabilityPolicy strict|prefer|auto),
+                 acceptanceCriteria, requirement=true (scope task|context|workspace|agent), idempotencyKey,
+                 deadlineAt, optionalBlockedBy, and an optional
                  blockedBy [task ids]: the task waits until they are completed and fails if one fails; `oc status`
                  shows such tasks as BLOCKED, and tasks the dispatcher could not deliver 3 times as DEAD-LETTER
   dispatcher     Run the dispatcher daemon that wakes sessions when the hub has work. Its task prompts ask for a
@@ -54,6 +65,16 @@ COMMANDS:
                  legacy trust again). Dry run unless --yes; never prints key bytes
   inbox          Read-only list of the tasks waiting for an agent (`inbox [--agent <name>] [--dir <folder>] [--as assignee|requester]
                  [--json] [--limit N]`): ids, states, ages and a short title only; the CLI twin of the a2a_inbox tool, for hosts that poll
+  metrics        Read-only figures from what the harness recorded: `metrics [--hours N] [--json]` (default 24 h):
+                 tasks and executions by state, failures by code, recovery decisions, silent turns, delivery and
+                 acknowledgment latency, questions and answer latency, verification, tool calls, tokens, and cost
+                 (estimated and billed kept apart; a figure no backend reported is shown as unavailable)
+  backup         Write a checked snapshot of the hub database: `backup [--to <dir>]`
+  restore        Put a snapshot back: `restore <file> [--yes]`. Dry run unless --yes; refuses while a dispatcher of
+                 this home runs; the replaced database is kept as <db>.replaced-<time>
+  questions      Read-only view of what the harness waits on: `questions [--all] [--task <id>] [--json]`. Open
+                 questions whole (who asked, on which task, who may decide, every option); --task adds that task's
+                 execution attempts (agent, state, why each ended). Answering stays with the requester
   check-models   Lint configured models against model-policy.json
   e2e-test       Run the hub end-to-end test
   eval           Replay deterministic scenarios (routing, hop cap, no duplicate nudges, seeded-bug
@@ -62,7 +83,7 @@ COMMANDS:
 
 INIT OPTIONS:
   --identity     Dry run of the opt-in caller identity (<runtime home>/auth/signing/orchestrator.key and auth/trusted-keys).
-                 NOT available in 3.0.x: --yes refuses until the release can mint the orchestrator's credential (U6).
+                 NOT available in 4.0.x: --yes refuses until the release can mint the orchestrator's credential (U6).
                  Stands alone (no other init option); `--dir` here is the runtime home. Never prints key bytes
   --claude       Set up Claude Code (agents, commands, MCP servers, a lean CLAUDE.md, the rdd-review skill). An
                  differing CLAUDE.md or skill is replaced after a timestamped backup
@@ -115,6 +136,24 @@ ENV:
   A2A_MAX_QUESTIONS    how often one task may ask its requester (input-required). Default 2, a task sent with
                  size trivial 1; 0 = no limit. A further question is refused: the agent assumes a safe default
                  and reports it as ASSUMED, or fails and lists what it needs
+  A2A_RECOVERY  0 = no automatic recovery; failures are only reported to the requester (default on)
+  A2A_MAX_RETRIES, A2A_MAX_REASSIGNMENTS  per-task budgets of retry_task / reassign_task and of automatic recovery
+                 (defaults 3 and 2); A2A_RETRY_BACKOFF_SECS the first wait before an automatic retry (default 30,
+                 doubled per retry, at most 900)
+  A2A_ACK_TIMEOUT_SECS  how long a delivered result may stay unacknowledged before it is sent again (default 300;
+                 0 = never); A2A_ACK_REMINDERS how often (default 2). Reading it (a2a_inbox, a2a_get_task with your
+                 agent name), answering, retrying or a2a_ack_event acknowledges
+  A2A_MAX_REPAIRS  how often a task whose result failed verification goes back to its assignee (default 2)
+  A2A_VERIFY_COMMANDS  1 = the dispatcher runs the check command of an acceptance criterion itself, in the task's
+                 folder, and records its exit code (off by default: criteria then wait for verify_task);
+                 A2A_VERIFY_TIMEOUT_SECS limits one command (default 600)
+  A2A_QUESTION_ESCALATE_SECS  an open question nobody answered for this long becomes the user's to decide and
+                 its requester is woken again (default 1800; 0 = never); A2A_QUESTION_EXPIRE_SECS ends the wait
+                 and fails the task (default 0 = never)
+  A2A_RECOVERY_MAX_AGE_SECS, A2A_RECOVERY_MAX_COST_USD  no automatic recovery for a task older than this
+                 (default 86400; 0 = no limit) or whose recorded model cost reached this (default 0 = no limit)
+  A2A_CAPABILITY_TTL_SECS  how long a session's reported tool list counts as current (default 86400);
+                 A2A_REQUIRE_VERIFIED_CAPABILITIES=1 makes automatic routing accept only reported capabilities
   DISPATCH_CLAUDE_STRICT_MCP  0 = do not pass --strict-mcp-config with a per-agent MCP file to headless Claude turns
   DISPATCH_CLAUDE_MAX_TURNS   --max-turns of a headless Claude turn (default 100; 0 = no flag)
   DISPATCH_CLAUDE_SESSION_PER_TASK  0 = one resumed Claude session per agent instead of one conversation per task

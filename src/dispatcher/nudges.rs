@@ -207,7 +207,7 @@ impl Dispatcher {
             .map(|b| b.as_ref())
             .unwrap_or_else(|| self.backend_for(target))
             .style();
-        let mut text = nudge_text(kind, t, &style);
+        let mut text = nudge_text(kind, t, &style, &self.event_facts(t));
         if kind == "assignee" {
             text.push_str(size_note(self.task_size(t).as_deref()));
         }
@@ -223,9 +223,11 @@ impl Dispatcher {
         match self.deliver_named(&send_backend, &session, target, directory, &text) {
             Ok(true) => {
                 self.finish_nudge(&key, "delivered", 0, None);
+                self.note_delivery(&key, &session, &send_backend);
                 if kind == "assignee" {
                     self.usage_baseline(t, target, &session);
                     self.start_lease_on_handover(t, &session);
+                    self.note_handover(t, &session, &send_backend);
                 }
                 self.event(t, "nudge_delivered", target, kind);
                 log(&format!(
@@ -405,58 +407,7 @@ pub(super) fn status_text(t: &TaskRow) -> String {
         .unwrap_or_default()
 }
 
-pub(super) fn nudge_text(kind: &str, t: &TaskRow, style: &backend::Style) -> String {
-    let p = style.tool_prefix;
-    if kind == "assignee" {
-        let proj = t
-            .directory
-            .as_deref()
-            .map(|d| format!(" (project {d})"))
-            .unwrap_or_default();
-        let dir = t
-            .directory
-            .as_deref()
-            .map(|d| format!(", directory:\"{d}\""))
-            .unwrap_or_default();
-        return format!(
-            "A2A: you are agent \"{to}\". Task {id} is waiting for you{proj}. Call {p}inbox {{agent:\"{to}\"{dir}}}, claim the task with {p}update_task state \"working\", do the work, then finish with {p}update_task state completed | input-required | failed and put the deliverable in an artifact. Your requester is \"{from}\": report ONLY with {p}update_task on this task, never by creating a new task. The only orchestrator is \"orchestrator\" (never \"gentle-orchestrator\"); do not send it work. Your lease is renewed while this turn runs: do not call {p}heartbeat_task.{tail}{note}",
-            tail = crate::dispatcher::report::assignee_tail(),
-            from = t.from_agent,
-            to = t.to_agent,
-            id = t.id,
-            note = style.assignee_note
-        );
-    }
-    if matches!(t.state.as_str(), "input-required" | "auth-required") {
-        return format!(
-            "A2A: task {id} that you sent to \"{to}\" is now {state}. Call {p}get_task {{id:\"{id}\"}} and pop the whole question up for the user now, with your interactive question tool (every option, the default, free text allowed), or in the chat when you have none. Send their reply, in their own words, with {p}send_message {{taskId}}; they never need a task id, an option number or a command.",
-            id = t.id,
-            to = t.to_agent,
-            state = t.state
-        );
-    }
-    format!(
-        "A2A: task {id} that you sent to \"{to}\" is now {state}. Call {p}get_task {{id:\"{id}\"}}, judge the result, then continue your plan, answer the question with {p}send_message {{taskId}}, or ask the user if it needs their decision.{tail}",
-        tail = crate::dispatcher::report::requester_tail(),
-        id = t.id,
-        to = t.to_agent,
-        state = t.state
-    )
-}
-
-/// What the requester's own estimate changes for the assignee. A task called trivial or small is itself the approved
-/// task, so a worker whose rules ask for plan, design and tasks documents does not stop to ask for them.
-pub(super) fn size_note(size: Option<&str>) -> &'static str {
-    match size {
-        Some("trivial") => {
-            " SIZE trivial: this message is the approved task. Change it directly: no plan.md, design.md or tasks.md, no new test unless one already covers it, run only the check that proves it. Ask nothing: take the obvious default and name it as ASSUMED. Report in 3 lines."
-        }
-        Some("small") => {
-            " SIZE small: this message is the approved task: no plan.md, design.md or tasks.md. One focused test and targeted checks only; ask only if nothing safe can be assumed."
-        }
-        _ => "",
-    }
-}
+pub(super) use super::prompts::{nudge_text, size_note};
 
 pub(super) const NUDGE_LEASE_MS: i64 = 60_000;
 

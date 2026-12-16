@@ -13,7 +13,7 @@
 
 <p>
 <a href="https://github.com/CarGDev/codetyper.a2a/releases"><img src="https://img.shields.io/github/v/release/CarGDev/codetyper.a2a?style=for-the-badge&label=release" alt="Latest release"></a>
-<img src="https://img.shields.io/badge/version-3.0.23-2ac3de?style=for-the-badge" alt="Version 3.0.23">
+<img src="https://img.shields.io/badge/version-4.0.x-2ac3de?style=for-the-badge" alt="Version 4.0.x">
 <img src="https://img.shields.io/badge/Rust-1.89%2B-f74c00?style=for-the-badge&logo=rust&logoColor=white" alt="Rust 1.89+">
 <img src="https://img.shields.io/badge/macOS%20%C2%B7%20Linux-7aa2f7?style=for-the-badge" alt="Platform">
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg?style=for-the-badge" alt="License: Apache 2.0"></a>
@@ -105,6 +105,17 @@ them to agents as MCP tools (`a2a_*`). This is the local, opencode-native versio
   tasks documents.
 - **Pending results.** A result is never dropped because nobody is listening: it waits in the hub until a
   requester session exists, then is delivered exactly once.
+- **The harness remembers, the model reasons.** A worker asks the hub what it is working on
+  (`a2a_get_current_task`) and reports a typed result (`a2a_report_task_result`); the hub routes it to whoever asked.
+  A question is a record with options and an authority (`a2a_ask_question`, `a2a_answer_question`), not a line in
+  a chat. `codetypera2a questions` shows what is pending, `codetypera2a metrics` what happened.
+- **Done means verified.** Give a task acceptance criteria and a completed result waits in `verifying` until
+  somebody other than its assignee settles each one (`a2a_verify_task`); a failed criterion sends it back for a
+  bounded repair. `a2a_create_checkpoint` lets the next session resume where the last one stopped.
+- **Recovery without rebuilding.** A failed task is retried or reassigned in place (`a2a_retry_task`,
+  `a2a_reassign_task`): same task, brief, requirements and history, a new execution attempt, a bounded budget.
+  A task can name the capabilities it needs (`requiredCapabilities`), and a reported mismatch goes to an agent
+  known to have them. The design and its limits: [docs/orchestration/](docs/orchestration/README.md).
 - **Budgets.** Each task gets 3 dispatch attempts; when they are spent it becomes `input-required` with a
   `dead_letter:` message, and your reply renews the budget.
 
@@ -122,7 +133,7 @@ The full guide, with every MCP server, is [docs/INSTALL.md](docs/INSTALL.md). Th
 
 ```sh
 brew install CarGDev/codetypera2a/codetypera2a      # Option A: Homebrew (the tap builds it)
-codetypera2a --version                                # codetypera2a 3.0.23
+codetypera2a --version                                # codetypera2a 4.0.x
 ```
 
 ```sh

@@ -250,7 +250,8 @@ fn a_task_wakes_the_agent_once_resumes_its_session_and_completes() {
     assert_eq!(argv.len(), 1, "{argv:?}");
     let line = &argv[0];
     assert!(
-        line.starts_with("-p A2A: you are agent \"mentor\"") && line.contains("mcp__a2a__inbox"),
+        line.starts_with("-p A2A: you are agent \"mentor\"")
+            && line.contains("mcp__a2a__get_current_task"),
         "{line}"
     );
     assert!(

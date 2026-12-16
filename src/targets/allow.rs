@@ -6,7 +6,7 @@
 //! it is left as it is so Claude behaviour stays byte-identical. New targets use `exact_ids` only.
 
 /// Every tool the hub serves (`hub::server::tool_names`), by bare name.
-pub const A2A_TOOLS: [&str; 10] = [
+pub const A2A_TOOLS: [&str; 24] = [
     "register_agent",
     "list_agents",
     "send_message",
@@ -17,6 +17,20 @@ pub const A2A_TOOLS: [&str; 10] = [
     "claim_task",
     "cancel_task",
     "heartbeat_task",
+    "get_current_task",
+    "report_task_result",
+    "ask_question",
+    "answer_question",
+    "get_questions",
+    "retry_task",
+    "reassign_task",
+    "ack_event",
+    "publish_artifact",
+    "get_artifact",
+    "wait_for_answer",
+    "wait_for_tasks",
+    "create_checkpoint",
+    "verify_task",
 ];
 
 /// Words that turn a permission entry into allow-everything, whatever the target calls the switch.

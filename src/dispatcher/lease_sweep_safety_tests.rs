@@ -109,7 +109,7 @@ fn the_assignee_prompt_spends_no_call_on_heartbeats_and_names_the_backends_tool(
             tool_prefix: prefix,
             assignee_note: "",
         };
-        let text = nudge_text("assignee", &task, &style);
+        let text = nudge_text("assignee", &task, &style, &Default::default());
         assert!(
             text.contains(&format!(
                 "Your lease is renewed while this turn runs: do not call {tool}."
@@ -139,7 +139,7 @@ fn a_question_wakes_the_requester_to_pop_it_up_for_the_user_at_once() {
         tool_prefix: "mcp__a2a__",
         assignee_note: "",
     };
-    let text = nudge_text("requester", &task, &style);
+    let text = nudge_text("requester", &task, &style, &Default::default());
     for needed in [
         "pop the whole question up for the user now",
         "interactive question tool",

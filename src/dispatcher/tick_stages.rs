@@ -86,10 +86,14 @@ impl Dispatcher {
     /// Runs every stage; only a stage's own failure is logged, never propagated.
     pub(super) fn tick(&mut self) -> R<()> {
         clear_project_cache();
-        let stages: [Stage; 8] = [
+        let stages: [Stage; 12] = [
             ("continue", |d| d.check_continue()),
             ("dependencies", |d| d.release_dependents()),
             ("assignee nudges", |d| d.nudge_assignees()),
+            ("recovery", |d| d.recover_failures()),
+            ("verification", |d| d.verify_results()),
+            ("questions", |d| d.follow_up_questions()),
+            ("unacknowledged results", |d| d.remind_unacknowledged()),
             ("pending requesters", |d| d.scan_pending_requesters()),
             ("requester nudges", |d| d.nudge_requesters()),
             ("failed turns", |d| d.check_failed_turns()),
@@ -169,10 +173,11 @@ impl Dispatcher {
         let submitted = db::tasks(
             &self.conn,
             &format!(
-                "WHERE state = 'submitted' AND to_agent != 'any' AND to_agent != from_agent AND NOT {} ORDER BY created_at",
+                "WHERE state = 'submitted' AND to_agent != 'any' AND to_agent != from_agent AND NOT {}
+                   AND (not_before IS NULL OR not_before <= ?) ORDER BY created_at",
                 crate::hub::server_deps::BLOCKED_SQL
             ),
-            &[],
+            &[&now()],
         )?;
         for t in submitted {
             let target = t.to_agent.clone();
@@ -208,7 +213,7 @@ impl Dispatcher {
         params.push(&since);
         let finished = db::tasks(
             &self.conn,
-            "WHERE state IN (?,?,?,?,?) AND updated_at > ? ORDER BY updated_at",
+            "WHERE state IN (?,?,?,?,?,?) AND updated_at > ? ORDER BY updated_at",
             &params,
         )?;
         for t in finished {

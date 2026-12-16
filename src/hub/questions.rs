@@ -60,14 +60,8 @@ fn shown(text: &str) -> String {
     }
 }
 
-/// Record that `agent` asks on `task_id`. Refused, with what to do instead, once the task has used its budget.
-pub fn ask(
-    conn: &Connection,
-    task_id: &str,
-    context_id: &str,
-    agent: &str,
-    question: &str,
-) -> Result<(), String> {
+/// Refused, with what to do instead, once the task has used its question budget.
+pub fn check_budget(conn: &Connection, task_id: &str) -> Result<(), String> {
     let asked: u32 = conn
         .query_row(
             "SELECT COUNT(*) FROM task_questions WHERE task_id = ?",
@@ -84,6 +78,18 @@ pub fn ask(
              default exists, finish with state failed and list exactly what you need."
         ));
     }
+    Ok(())
+}
+
+/// Record that `agent` asks on `task_id`. Refused once the task has used its budget.
+pub fn ask(
+    conn: &Connection,
+    task_id: &str,
+    context_id: &str,
+    agent: &str,
+    question: &str,
+) -> Result<(), String> {
+    check_budget(conn, task_id)?;
     conn.execute(
         "INSERT INTO task_questions (task_id, context_id, asked_by, question, asked_at) VALUES (?,?,?,?,?)",
         params![task_id, context_id, agent, stored(question), now()],
@@ -104,11 +110,25 @@ pub fn answer(conn: &Connection, task_id: &str, by: &str, text: &str) -> Result<
 
 /// The task ended: a question nobody answered is closed, not left open for ever.
 pub fn close(conn: &Connection, task_id: &str) -> Result<(), String> {
+    close_as(conn, task_id, "task-ended")
+}
+
+/// Close every open question of the task and say why (`task-ended`, `superseded`, `canceled`, `expired`).
+pub fn close_as(conn: &Connection, task_id: &str, resolution: &str) -> Result<(), String> {
     conn.execute(
-        "UPDATE task_questions SET state='closed', answered_at=? WHERE task_id=? AND state='open'",
-        params![now(), task_id],
+        "UPDATE task_questions SET state='closed', resolution=?, answered_at=? WHERE task_id=? AND state='open'",
+        params![resolution, now(), task_id],
     )
     .map(|_| ())
+    .map_err(|e| e.to_string())
+}
+
+/// The answer reached the execution that asked (its session was prompted again): the question is settled.
+pub fn mark_delivered(conn: &Connection, task_id: &str) -> Result<usize, String> {
+    conn.execute(
+        "UPDATE task_questions SET state='closed', resolution='delivered', delivered_at=? WHERE task_id=? AND state='answered'",
+        params![now(), task_id],
+    )
     .map_err(|e| e.to_string())
 }
 
@@ -150,6 +170,86 @@ pub fn checked_size(size: Option<&str>) -> Result<Option<&str>, String> {
         )),
     }
 }
+
+/// `A2A_QUESTION_ESCALATE_SECS`: an open question nobody answered for this long is handed to the user (default half
+/// an hour; `0` = never). `A2A_QUESTION_EXPIRE_SECS`: after this long it expires and its task fails with what it
+/// was waiting for (default `0` = never: a question waits as long as it takes).
+pub const ESCALATE_SECS_VAR: &str = "A2A_QUESTION_ESCALATE_SECS";
+pub const EXPIRE_SECS_VAR: &str = "A2A_QUESTION_EXPIRE_SECS";
+const DEFAULT_ESCALATE_SECS: i64 = 1800;
+
+fn secs(name: &str, default: i64) -> i64 {
+    std::env::var(name)
+        .ok()
+        .and_then(|v| v.trim().parse::<i64>().ok())
+        .filter(|n| *n >= 0)
+        .unwrap_or(default)
+}
+
+/// Open questions that are overdue for the user: marked escalated (once) and returned as `(question id, task id)`.
+pub fn escalate_overdue(conn: &Connection) -> Result<Vec<(i64, String)>, String> {
+    let after = secs(ESCALATE_SECS_VAR, DEFAULT_ESCALATE_SECS);
+    if after == 0 {
+        return Ok(Vec::new());
+    }
+    let before = super::db::iso_ago_ms(after * 1000);
+    let mut st = conn
+        .prepare("SELECT id, task_id FROM task_questions WHERE state = 'open' AND escalated_at IS NULL AND asked_at < ? ORDER BY id LIMIT 50")
+        .map_err(|e| e.to_string())?;
+    let due: Vec<(i64, String)> = st
+        .query_map([&before], |r| Ok((r.get(0)?, r.get(1)?)))
+        .map_err(|e| e.to_string())?
+        .flatten()
+        .collect();
+    drop(st);
+    for (id, _) in &due {
+        conn.execute(
+            "UPDATE task_questions SET authority = 'human', escalated_at = ? WHERE id = ? AND state = 'open'",
+            params![now(), id],
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    Ok(due)
+}
+
+/// Open questions past their own `expires_at`, or past the configured age: `(question id, task id, seconds waited)`.
+/// They are only listed here; closing one goes with failing its task, which the caller does in one step.
+pub fn overdue_for_expiry(conn: &Connection) -> Result<Vec<(i64, String, i64)>, String> {
+    let after = secs(EXPIRE_SECS_VAR, 0);
+    let ts = now();
+    let before = match after {
+        0 => String::new(),
+        n => super::db::iso_ago_ms(n * 1000),
+    };
+    let mut st = conn
+        .prepare(
+            "SELECT id, task_id, asked_at FROM task_questions WHERE state = 'open'
+               AND ((expires_at IS NOT NULL AND expires_at <= ?1) OR (?2 != '' AND asked_at < ?2)) ORDER BY id LIMIT 50",
+        )
+        .map_err(|e| e.to_string())?;
+    let due = st
+        .query_map(params![ts, before], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, String>(2)?,
+            ))
+        })
+        .map_err(|e| e.to_string())?
+        .flatten()
+        .map(|(id, task, asked)| {
+            (
+                id,
+                task,
+                (super::db::parse_ms(&ts) - super::db::parse_ms(&asked)).max(0) / 1000,
+            )
+        })
+        .collect();
+    Ok(due)
+}
+
+#[path = "question_broker.rs"]
+pub mod broker;
 
 #[cfg(test)]
 #[path = "questions_tests.rs"]

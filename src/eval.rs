@@ -41,6 +41,10 @@ const SCENARIOS: &[Scenario] = &[
         run: || checked(no_duplicate_nudges),
     },
     Scenario {
+        name: "orchestration",
+        run: || checked(orchestration::orchestration),
+    },
+    Scenario {
         name: "reviewer-seeded-bug",
         run: || checked(reviewer_seeded_bug),
     },
@@ -457,3 +461,6 @@ fn template_is_read_only(text: &str) -> Result<(), String> {
     }
     Ok(())
 }
+
+#[path = "eval_orchestration.rs"]
+mod orchestration;

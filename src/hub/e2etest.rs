@@ -95,8 +95,9 @@ pub fn run() -> i32 {
     );
     let tl = a.rpc("tools/list", json!({}));
     ok(
-        tl["result"]["tools"].as_array().map(Vec::len) == Some(10),
-        "tools/list = 10 tools",
+        tl["result"]["tools"].as_array().map(Vec::len)
+            == Some(crate::targets::allow::A2A_TOOLS.len()),
+        "tools/list = every tool of the allow list",
     );
     let agents_v = a.call("list_agents", json!({ "query": "debugger" })).1;
     ok(
@@ -240,6 +241,51 @@ pub fn run() -> i32 {
     ok(
         a.call("send_message", json!({ "from": "x" })).0,
         "validation error returned as isError",
+    );
+
+    // Across two processes: a worker that only knows its own name finds its task, asks, is answered, and its typed
+    // result reaches the requester without the worker ever naming one.
+    let sent = a.call("send_message", json!({ "from": "brain", "to": "qa-tester", "text": "check the login page", "contextId": "ctx2" })).1;
+    let mine = b
+        .call("get_current_task", json!({ "agent": "qa-tester" }))
+        .1;
+    ok(
+        mine["current"]["task"]["id"] == sent["id"] && mine["current"]["requester"] == "brain",
+        "a worker recovers its task and requester from the hub",
+    );
+    let asked = b.call("ask_question", json!({ "agent": "qa-tester", "question": "Staging or production?", "options": [{ "id": "staging", "label": "Staging" }] })).1;
+    ok(
+        asked["state"] == "input-required",
+        "a structured question parks the task",
+    );
+    let open = a.call("get_questions", json!({ "agent": "brain" })).1;
+    ok(
+        open["count"] == 1,
+        "the requester's process sees the pending question",
+    );
+    let answered = a.call("answer_question", json!({ "from": "brain", "questionId": open["questions"][0]["id"], "optionId": "staging" })).1;
+    ok(
+        answered["state"] == "submitted",
+        "the answer reopens the task for the asker",
+    );
+    let done = b
+        .call(
+            "report_task_result",
+            json!({ "agent": "qa-tester", "outcome": "completed", "summary": "login works" }),
+        )
+        .1;
+    ok(
+        done["state"] == "completed" && done["routedTo"] == "brain",
+        "a typed result is routed to the requester by the hub",
+    );
+    let notices = a
+        .call("inbox", json!({ "agent": "brain", "as": "requester" }))
+        .1;
+    ok(
+        notices["tasks"]
+            .as_array()
+            .is_some_and(|l| l.iter().any(|n| n["id"] == sent["id"])),
+        "the result is in the requester's inbox",
     );
 
     a.close();

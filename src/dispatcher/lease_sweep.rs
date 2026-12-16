@@ -147,6 +147,15 @@ impl Dispatcher {
             return Ok(SweepOutcome::Ignored);
         }
         let mid_turn = self.assignee_mid_turn(id, active)?;
+        // The turn is over and nothing was reported. If it ended on a question, the task waits for the answer
+        // instead of being sent again or failed. Looked up before any transaction: it may ask a backend.
+        if mid_turn.is_none()
+            && let Some(task) = db::task_by_id(&self.conn, id)?
+            && let Some(question) = self.detected_question(&task)
+        {
+            self.park_detected_question(&task, &question)?;
+            return Ok(SweepOutcome::Ignored);
+        }
         between_read_and_change();
         self.conn.execute_batch("BEGIN IMMEDIATE").map_err(e)?;
         match self.sweep_in_transaction(id, now_ms, mid_turn) {

@@ -4,6 +4,7 @@ mod cleanup;
 mod cli;
 mod dispatcher;
 mod doctor;
+mod domain;
 mod eval;
 mod eval_env;
 mod graph;
@@ -19,6 +20,7 @@ mod paths;
 mod policy_migrate;
 mod stale;
 mod stats_view;
+mod store;
 mod sys;
 mod targets;
 mod trace;
@@ -44,6 +46,10 @@ fn main() {
         Some("identity") => identity::run(rest),
         Some("usage") => usage::cmd::run(rest),
         Some("inbox") => inbox::run(rest),
+        Some("questions") => hub::operator_view::run(rest),
+        Some("metrics") => hub::operator_view::run_metrics(rest),
+        Some("backup") => hub::recovery_cli::run_backup(rest),
+        Some("restore") => hub::recovery_cli::run_restore(rest),
         Some("hub") => hub::server::run(),
         Some("dispatcher") => dispatcher::dispatcher::run(),
         Some("oc") => launcher::oc::run(rest),

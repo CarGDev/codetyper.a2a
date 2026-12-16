@@ -239,7 +239,8 @@ pub fn ensure_context(conn: &Connection, id: &str) -> rusqlite::Result<()> {
 }
 
 /// Best-effort trace event: its own errors are ignored so tracing can never break a tick or a tool
-/// call. Tokens and cost are only set by `record_usage`.
+/// call. Tokens and cost are only set by `record_usage`. The event is tied to the task's current execution
+/// attempt, so a task's history can be read per attempt.
 pub fn record_event(
     conn: &Connection,
     task_id: Option<&str>,
@@ -249,7 +250,8 @@ pub fn record_event(
     detail: Option<&str>,
 ) {
     let _ = conn.execute(
-        "INSERT INTO events (ts, task_id, context_id, kind, agent, detail) VALUES (?,?,?,?,?,?)",
+        "INSERT INTO events (ts, task_id, context_id, kind, agent, detail, execution_id)
+         VALUES (?1,?2,?3,?4,?5,?6,(SELECT current_execution_id FROM tasks WHERE id = ?2))",
         rusqlite::params![now(), task_id, context_id, kind, agent, detail],
     );
 }

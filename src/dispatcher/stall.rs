@@ -64,9 +64,18 @@ impl Dispatcher {
         Ok(())
     }
 
-    /// On start, treat every already-finished task as handled so old results never wake anyone.
+    /// On start, treat every already-finished task as handled so old results never wake anyone. A result the requester
+    /// has not read yet and that changed within the last day is not old: it finished while no dispatcher ran, and is
+    /// delivered like any other.
     pub(super) fn baseline(&self) -> R<()> {
-        let rows = db::tasks(&self.conn, "WHERE state IN (?,?,?,?,?)", &WAKE_REQUESTER)?;
+        let recent = iso_ago_ms(86_400_000);
+        let mut params: Vec<&str> = WAKE_REQUESTER.to_vec();
+        params.push(&recent);
+        let rows = db::tasks(
+            &self.conn,
+            "WHERE state IN (?,?,?,?,?,?) AND NOT (updated_at > ? AND (requester_seen_at IS NULL OR requester_seen_at < updated_at))",
+            &params,
+        )?;
         for t in &rows {
             self.conn
                 .execute(

@@ -23,6 +23,7 @@ fn add_task(conn: &Connection, id: &str, state: &str) {
 fn make_v6(path: &Path) {
     drop(open(path).unwrap());
     let conn = Connection::open(path).unwrap();
+    crate::hub::migrations_v10::strip_for_tests(&conn);
     conn.execute_batch(
         "DROP TABLE IF EXISTS task_questions; ALTER TABLE tasks DROP COLUMN size;
          DROP INDEX idx_deps_dep; DROP INDEX idx_tasks_release; DROP INDEX idx_nudges_pending;

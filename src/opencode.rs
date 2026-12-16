@@ -69,6 +69,8 @@ pub fn agents(dir: Option<&str>) -> Result<Vec<AgentInfo>, String> {
 
 mod pick;
 pub use pick::*;
+mod reply;
+pub use reply::last_reply;
 
 pub fn bin() -> String {
     std::env::var("OPENCODE_BIN").unwrap_or_else(|_| "opencode".into())
