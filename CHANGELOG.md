@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project aims to follow
 [Semantic Versioning](https://semver.org/).
 
-## [4.0.x] - unreleased
+## [4.0.1] - 2026-12-15
 
 The harness becomes the owner of operational state: a model no longer has to remember its task, its requester, an
 open question, its progress or how to recover a failure. Hub schema v10 (additive; the v9 file is kept as
