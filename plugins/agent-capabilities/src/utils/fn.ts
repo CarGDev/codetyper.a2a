@@ -1,10 +1,7 @@
 import { Effect, AgentInfo } from "../interfaces/types";
 import { TOOL_ALIAS } from "../constants";
 
-export const resolveEffect = (
-  agent: AgentInfo | undefined,
-  action: string,
-): Effect => {
+export const resolveEffect = (agent: AgentInfo | undefined, action: string): Effect => {
   let effect: Effect = "allow";
 
   if (agent?.tools) {

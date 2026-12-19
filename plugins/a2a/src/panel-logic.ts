@@ -3,25 +3,17 @@ import { OPEN, PALETTE, NAMED, INITIAL_STATE, cost } from "./constants/panel";
 
 export const isOpen = (t: Task): boolean => OPEN.includes(t.state);
 export const waiting = (s: Snapshot): Task[] =>
-  s.tasks.filter(
-    (t) => t.state === "input-required" || t.state === "auth-required",
-  );
-export const capped = (s: Snapshot): Task[] =>
-  s.tasks.filter((t) => t.hop_capped);
+  s.tasks.filter((t) => t.state === "input-required" || t.state === "auth-required");
+export const capped = (s: Snapshot): Task[] => s.tasks.filter((t) => t.hop_capped);
 
 /** Filled part and thin rule of the progress bar: `[full, rest]`, e.g. `["██████", "──────"]`. */
-export const barParts = (
-  done: number,
-  total: number,
-  width = 12,
-): [string, string] => {
+export const barParts = (done: number, total: number, width = 12): [string, string] => {
   if (total <= 0) return ["", "─".repeat(width)];
   const full = Math.min(width, Math.round((done / total) * width));
   return ["█".repeat(full), "─".repeat(width - full)];
 };
 
-export const bar = (done: number, total: number, width = 12): string =>
-  barParts(done, total, width).join("");
+export const bar = (done: number, total: number, width = 12): string => barParts(done, total, width).join("");
 
 /** The fewest log lines a running task shows, however small the terminal. */
 export const MIN_LOG_ROWS = 10;
@@ -30,8 +22,7 @@ const CHROME_ROWS = 4;
 export const logRows = (rows: number, running: number): number =>
   Math.max(MIN_LOG_ROWS, Math.floor(rows / Math.max(1, running)) - CHROME_ROWS);
 
-export const progressLabel = (done: number, total: number): string =>
-  `${done.toFixed(1)} / ${total}`;
+export const progressLabel = (done: number, total: number): string => `${done.toFixed(1)} / ${total}`;
 
 export const glyph = (state: string): string => {
   const hasState = Object.prototype.hasOwnProperty.call(INITIAL_STATE, state);
@@ -75,8 +66,7 @@ export const changes = (seen: Map<string, string>, s: Snapshot): Change[] => {
     if (!seeded || prev === key) continue;
     const [prevState, prevCap] = (prev ?? "|false").split("|");
     if (t.state !== prevState) {
-      if (t.state === "input-required" || t.state === "auth-required")
-        out.push({ kind: "input", task: t });
+      if (t.state === "input-required" || t.state === "auth-required") out.push({ kind: "input", task: t });
       else if (t.state === "completed") out.push({ kind: "done", task: t });
       else if (t.state === "failed") out.push({ kind: "failed", task: t });
     }

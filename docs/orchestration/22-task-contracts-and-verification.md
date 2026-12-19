@@ -95,14 +95,14 @@ stateDiagram-v2
 
 ## Failure scenarios
 
-| Scenario | Behavior |
-|---|---|
-| The assignee calls `verify_task` on its own task | Refused: "nobody verifies their own work". |
-| `verify_task` passes `status: "waived"`, `how` other than `review` | Refused: "only a reviewer may waive". |
-| A criterion fails repeatedly past `A2A_MAX_REPAIRS` | Fails with `VALIDATION_FAILED`, naming every failed criterion. |
-| The assignee tries `report_task_result` while `verifying` | Refused: "it cannot change until that is settled". |
-| A check command's folder is missing, or it hangs past the timeout | Fails with that reason; never hangs the tick. |
-| `acceptanceCriteria` has more than 50 entries | Refused outright when the task is created. |
+| Scenario                                                           | Behavior                                                       |
+| ------------------------------------------------------------------ | -------------------------------------------------------------- |
+| The assignee calls `verify_task` on its own task                   | Refused: "nobody verifies their own work".                     |
+| `verify_task` passes `status: "waived"`, `how` other than `review` | Refused: "only a reviewer may waive".                          |
+| A criterion fails repeatedly past `A2A_MAX_REPAIRS`                | Fails with `VALIDATION_FAILED`, naming every failed criterion. |
+| The assignee tries `report_task_result` while `verifying`          | Refused: "it cannot change until that is settled".             |
+| A check command's folder is missing, or it hangs past the timeout  | Fails with that reason; never hangs the tick.                  |
+| `acceptanceCriteria` has more than 50 entries                      | Refused outright when the task is created.                     |
 
 ## Verification
 

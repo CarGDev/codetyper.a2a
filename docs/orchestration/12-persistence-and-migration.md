@@ -208,15 +208,15 @@ silently stored.
 
 ## Failure scenarios
 
-| Scenario | Behavior |
-|---|---|
-| Two hub processes start against the same fresh v9 file | Only one runs the DDL; the other's re-read sees 10, no-op. |
-| A backup cannot be taken (disk full, permissions) | The migration does not start; the error is returned. |
-| The DDL fails partway (e.g., a column add errors) | `ROLLBACK`; the file stays at its pre-migration version. |
-| A file from a newer binary is opened by this one | Refused outright, no write attempted. |
-| `codetypera2a restore` run without `--yes` | Dry run: prints the plan, touches nothing, exit 0. |
-| `codetypera2a restore` run while a dispatcher is registered | Refused: "stop them first". |
-| A snapshot fails `PRAGMA integrity_check` | `backup` deletes it; `restore` refuses it before touching the live file. |
+| Scenario                                                    | Behavior                                                                 |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Two hub processes start against the same fresh v9 file      | Only one runs the DDL; the other's re-read sees 10, no-op.               |
+| A backup cannot be taken (disk full, permissions)           | The migration does not start; the error is returned.                     |
+| The DDL fails partway (e.g., a column add errors)           | `ROLLBACK`; the file stays at its pre-migration version.                 |
+| A file from a newer binary is opened by this one            | Refused outright, no write attempted.                                    |
+| `codetypera2a restore` run without `--yes`                  | Dry run: prints the plan, touches nothing, exit 0.                       |
+| `codetypera2a restore` run while a dispatcher is registered | Refused: "stop them first".                                              |
+| A snapshot fails `PRAGMA integrity_check`                   | `backup` deletes it; `restore` refuses it before touching the live file. |
 
 ## Verification
 

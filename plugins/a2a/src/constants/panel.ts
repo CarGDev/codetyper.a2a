@@ -19,16 +19,7 @@ export const NAMED: Record<string, string> = {
   info: "#7dcfff",
 };
 
-export const PALETTE = [
-  "#7aa2f7",
-  "#bb9af7",
-  "#2ac3de",
-  "#9ece6a",
-  "#e0af68",
-  "#f7768e",
-  "#7dcfff",
-  "#ff9e64",
-];
+export const PALETTE = ["#7aa2f7", "#bb9af7", "#2ac3de", "#9ece6a", "#e0af68", "#f7768e", "#7dcfff", "#ff9e64"];
 
 export const INITIAL_STATE = {
   submitted: "…",
@@ -41,5 +32,4 @@ export const INITIAL_STATE = {
   rejected: "–",
 };
 
-export const cost = (usd: number): string =>
-  `~$${usd.toFixed(usd >= 1 ? 2 : 4)}`;
+export const cost = (usd: number): string => `~$${usd.toFixed(usd >= 1 ? 2 : 4)}`;

@@ -35,7 +35,7 @@ recorded (`src/domain/commands.rs:365-372`).
 wrote it (`store::checkpoints::latest`, `src/store/checkpoints.rs:54-72`) — explicitly marked: `"the agent's own
 account of its progress; verify what matters before building on it"` (line 66). It also returns `decisions` — the
 context's answered questions for this requester, newest first (`store::checkpoints::decisions`, lines 75-93),
-joined so that only tasks of the *same requester* in the context are considered. Both ride along on the same
+joined so that only tasks of the _same requester_ in the context are considered. Both ride along on the same
 `get_current_task` call an agent makes to recover after any gap in its own memory, next to the brief,
 requirements, acceptance criteria and published artifacts.
 
@@ -64,7 +64,7 @@ sequenceDiagram
 ## Implementation details
 
 - `execution_checkpoints.completed_steps`/`remaining_steps`/`evidence` are stored as JSON with a `CHECK
-  (json_valid(...))` constraint (`src/hub/migrations_v10_model.rs:264-276`), so a malformed list can never be
+(json_valid(...))` constraint (`src/hub/migrations_v10_model.rs:264-276`), so a malformed list can never be
   written, only refused.
 - `UNIQUE (task_id, sequence)` on `execution_checkpoints` makes the sequence number a real, collision-free
   ordering, not just a convention.
@@ -73,12 +73,12 @@ sequenceDiagram
 
 ## Failure scenarios
 
-| Scenario | Behavior |
-|---|---|
-| A non-requester, non-assignee calls `create_checkpoint` | Refused: "only the requester or assignee may checkpoint". |
-| `completedSteps`/`remainingSteps`/`evidence` is not a list | Refused by name, before any write. |
-| A task has no checkpoint yet | `get_current_task`'s `checkpoint` field is `null`; nothing else changes. |
-| Two checkpoints are saved for the same task in quick succession | Each gets its own `sequence`; newest wins. |
+| Scenario                                                        | Behavior                                                                 |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| A non-requester, non-assignee calls `create_checkpoint`         | Refused: "only the requester or assignee may checkpoint".                |
+| `completedSteps`/`remainingSteps`/`evidence` is not a list      | Refused by name, before any write.                                       |
+| A task has no checkpoint yet                                    | `get_current_task`'s `checkpoint` field is `null`; nothing else changes. |
+| Two checkpoints are saved for the same task in quick succession | Each gets its own `sequence`; newest wins.                               |
 
 ## Verification
 

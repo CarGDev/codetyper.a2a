@@ -104,13 +104,13 @@ sequenceDiagram
 
 ## Failure scenarios
 
-| Scenario | Behavior |
-|---|---|
-| Non-requester tries `send_message {requirement:true}` | Refused: "only the requester may add a requirement". |
-| `supersedes` names another author's requirement | Refused: "is not a requirement of yours" (`requirements.rs:70`). |
-| Two or more open tasks, `get_current_task` with no `taskId` | `selectionRequired: true`, both listed; no guess made. |
-| Empty requirement text | Refused: "a requirement needs text" (`requirements.rs:41-43`). |
-| A `workspace` requirement with no `directory` | Refused: "needs 'directory'" (`requirements.rs:47`). |
+| Scenario                                                    | Behavior                                                         |
+| ----------------------------------------------------------- | ---------------------------------------------------------------- |
+| Non-requester tries `send_message {requirement:true}`       | Refused: "only the requester may add a requirement".             |
+| `supersedes` names another author's requirement             | Refused: "is not a requirement of yours" (`requirements.rs:70`). |
+| Two or more open tasks, `get_current_task` with no `taskId` | `selectionRequired: true`, both listed; no guess made.           |
+| Empty requirement text                                      | Refused: "a requirement needs text" (`requirements.rs:41-43`).   |
+| A `workspace` requirement with no `directory`               | Refused: "needs 'directory'" (`requirements.rs:47`).             |
 
 ## Verification
 

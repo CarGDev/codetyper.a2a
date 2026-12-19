@@ -67,6 +67,7 @@ Where `{app}` is the application or system name.
 Use **Mermaid syntax for every diagram**.
 
 The document must contain:
+
 1. Executive summary.
 2. System context.
 3. Architecture overview.
@@ -88,6 +89,7 @@ Never replace required diagrams with prose alone.
 ## 1. Understand the System
 
 Identify:
+
 - Business goals and functional requirements.
 - Users, external actors, and integrations.
 - Existing architecture, components, and dependencies.
@@ -104,6 +106,7 @@ Do not invent requirements or claim unverified infrastructure details are confir
 ## 2. Select an Appropriate Architecture
 
 Evaluate applicable patterns:
+
 - Modular monolith.
 - Layered or hexagonal architecture.
 - Microservices.
@@ -136,6 +139,7 @@ Document interfaces and ownership conceptually, without implementation code.
 Create all five core diagrams below and additional diagrams where relevant.
 
 Each diagram requires a concise explanation of:
+
 - **Overview:** What it represents.
 - **Components:** Major elements and responsibilities.
 - **Relationships:** Interactions and dependencies.
@@ -151,6 +155,7 @@ Keep diagrams readable and explanations focused.
 ## 1. System Context
 
 Show:
+
 - System boundary.
 - Users and external actors.
 - External services and systems.
@@ -161,6 +166,7 @@ Explain the system's role in its broader ecosystem.
 ## 2. Component Architecture
 
 Show:
+
 - Major modules and services.
 - Responsibilities and ownership.
 - Dependencies and communication patterns.
@@ -171,6 +177,7 @@ Explain why components are separated and how they collaborate.
 ## 3. Deployment Architecture
 
 Show:
+
 - Logical and physical deployment topology.
 - Compute, containers, databases, queues, gateways, and other infrastructure.
 - Development, staging, and production environments.
@@ -182,6 +189,7 @@ Explain infrastructure choices and operational implications.
 ## 4. Data Flow
 
 Show:
+
 - Data sources and destinations.
 - Processing and transformation stages.
 - Storage systems.
@@ -193,6 +201,7 @@ Explain data lifecycle, integrity, and protection.
 ## 5. Sequence Diagram
 
 Show critical user journeys and system workflows:
+
 - Participants.
 - Request/response interactions.
 - Operation ordering.
@@ -204,6 +213,7 @@ Explain how the components cooperate to complete each workflow.
 ## Additional Diagrams
 
 Include when relevant:
+
 - ERD for persistent data models.
 - State diagrams for stateful workflows.
 - Network topology diagrams.
@@ -235,6 +245,7 @@ For complex systems, document both the initial and target architectures.
 ## Migration Path
 
 Explain:
+
 - Intermediate milestones.
 - Dependencies and sequencing.
 - Data and infrastructure migrations.
@@ -326,6 +337,7 @@ For A2A-related designs:
 - Consider concurrency, replay, and stale-lease failure scenarios.
 
 For every trust boundary, document:
+
 1. Who may cross it.
 2. What data crosses it.
 3. Required validation and authorization.
@@ -334,6 +346,7 @@ For every trust boundary, document:
 # Implementation Planning
 
 When proposing downstream work units, specify:
+
 - Scope and dependencies.
 - Expected files or components.
 - Interfaces and contracts.
@@ -343,6 +356,7 @@ When proposing downstream work units, specify:
 - Expected quality evidence.
 
 Require appropriate:
+
 - Formatter.
 - Linter.
 - Type checker.
@@ -500,7 +514,9 @@ Follow applicable OWASP recommendations and the security practices of the langua
 <!-- engineering-rules:end -->
 
 ### Report back (mandatory)
+
 Finish every A2A task with `a2a_report_task_result` (or `a2a_update_task`); never only in your own tab, never leave it `working`. Lost track? `a2a_get_current_task`.
+
 - STATUS: completed | failed | input-required.
 - SUMMARY: at most 8 lines, outcome not transcript. Name each default as `ASSUMED:`.
 - FILES: path:line per changed or cited location.
@@ -508,4 +524,4 @@ Finish every A2A task with `a2a_report_task_result` (or `a2a_update_task`); neve
 - BLOCKERS: none, or options with a default (`a2a_ask_question`). Ask only when no safe, reversible default exists (destructive step, secret, product decision); otherwise assume and continue. Ask through the task only (`input-required`), never in your own tab or with a question tool: the orchestrator shows it to the user. A blocking choice from a tool or provider is relayed complete: every question, label, description and allowed answer.
 - Lease: woken by an `A2A:` prompt, your lease is renewed for you: never call `a2a_heartbeat_task`. Only for a task you picked up yourself, call it about every 15 s until you ask (`input-required`) or finish.
 - Chat reply: exactly one lowercase token, `send` | `updated` | `done` | `failed`, and nothing else; everything else via A2A.
-Deliverable in the artifact. Delegate with your own name as `from`; never loop (stop after two failures); no secrets.
+  Deliverable in the artifact. Delegate with your own name as `from`; never loop (stop after two failures); no secrets.

@@ -12,6 +12,7 @@ Otherwise, check the current project first; if none found and I haven't
 specified scope, ask whether I want you to also scan other projects.
 
 For each plan found under `.opencode/plans/*/`, report:
+
 - Plan slug
 - Which artifact files exist (explore/proposal/spec/design/tasks)
 - Current phase: name of the next phase not yet produced, or, if

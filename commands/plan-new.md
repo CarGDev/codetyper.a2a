@@ -12,6 +12,7 @@ first token/path identifies the project, the rest is the description). If
 it's ambiguous which project is meant, ask before proceeding.
 
 Then:
+
 1. Derive a short kebab-case plan slug from the description.
 2. Confirm with me: project, plan slug, and a one-line restatement of the
    task, before creating any files.

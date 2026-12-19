@@ -12,6 +12,7 @@ plan slug. If only a project is given and it has more than one plan under
 `.opencode/plans/`, list them and ask which one to resume.
 
 Then:
+
 1. Read whatever files already exist under `.opencode/plans/<slug>/`.
 2. Show me a short summary of what's already done and which phase comes
    next.

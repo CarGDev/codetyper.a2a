@@ -1,11 +1,31 @@
 import { expect, test } from "bun:test";
-import { bar, logRows, barParts, progressLabel, changes, cost, frontmatterColor, hashColor, statusLine, tokens } from "../plugins/a2a/src/panel-logic";
+import {
+  bar,
+  logRows,
+  barParts,
+  progressLabel,
+  changes,
+  cost,
+  frontmatterColor,
+  hashColor,
+  statusLine,
+  tokens,
+} from "../plugins/a2a/src/panel-logic";
 import { EMPTY } from "../plugins/a2a/src/constants/panel";
 import { type Snapshot, type Task } from "../plugins/a2a/src/interfaces/panel.interface";
 
 const task = (o: Partial<Task>): Task => ({
-  id: "t1", short: "t1", context: "c", from: "orchestrator", to: "mentor", state: "working",
-  updated_at: "", directory: null, question: null, hop_capped: false, ...o,
+  id: "t1",
+  short: "t1",
+  context: "c",
+  from: "orchestrator",
+  to: "mentor",
+  state: "working",
+  updated_at: "",
+  directory: null,
+  question: null,
+  hop_capped: false,
+  ...o,
 });
 const snap = (...tasks: Task[]): Snapshot => ({ ...EMPTY, tasks });
 
@@ -47,7 +67,7 @@ test("a hop cap is reported once", () => {
 });
 
 test("agent colours: frontmatter first, hash otherwise", () => {
-  expect(frontmatterColor("---\ncolor: \"#112233\"\nmode: x\n---\nbody")).toBe("#112233");
+  expect(frontmatterColor('---\ncolor: "#112233"\nmode: x\n---\nbody')).toBe("#112233");
   expect(frontmatterColor("---\ncolor: accent\n---\n")).toBe("#2ac3de");
   expect(frontmatterColor("---\nmode: x\n---\n")).toBeUndefined();
   expect(hashColor("mentor")).toBe(hashColor("mentor"));
@@ -55,11 +75,13 @@ test("agent colours: frontmatter first, hash otherwise", () => {
 });
 
 test("status line", () => {
-  const s: Snapshot = { ...snap(task({}), task({ id: "t2", state: "completed" })), dispatcher: true,
-    today: { tokens_in: 1_000_000, tokens_out: 500_000, cost_usd: 0 } };
+  const s: Snapshot = {
+    ...snap(task({}), task({ id: "t2", state: "completed" })),
+    dispatcher: true,
+    today: { tokens_in: 1_000_000, tokens_out: 500_000, cost_usd: 0 },
+  };
   expect(statusLine(s)).toBe("a2a ● 1 open · ~$0.0000 · 1.5M tok today");
 });
-
 
 test("statusLine adds the number of results waiting for a session only when there are some", () => {
   const base: Snapshot = { ...EMPTY, dispatcher: true };

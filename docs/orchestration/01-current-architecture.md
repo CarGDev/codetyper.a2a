@@ -93,32 +93,32 @@ triggers that mirror the JSON columns into the normalized rows, plus backfill). 
 version, additive only. The 24 MCP tools below are the hub's whole tool-dispatch surface; the allow-list in
 `src/targets/allow.rs:9-34` is tied to the hub's own catalog by a test, so a target can never grant more.
 
-| Tool | Handler file |
-|---|---|
-| register_agent | `src/hub/server_sessions.rs` |
-| list_agents | `src/hub/server_sessions.rs` |
-| send_message | `src/hub/server_send.rs` |
-| inbox | `src/hub/server_tasks.rs` |
-| get_task | `src/hub/server_tasks.rs` (views via `src/hub/server_views.rs`) |
-| list_tasks | `src/hub/server_tasks.rs` |
-| update_task | `src/hub/server_tasks.rs` |
-| claim_task | `src/hub/server_tasks.rs` |
-| heartbeat_task | `src/hub/server_lease.rs` |
-| cancel_task | `src/hub/server_tasks.rs` |
-| get_current_task | `src/hub/server_exec.rs` |
-| report_task_result | `src/hub/server_exec.rs` |
-| ask_question | `src/hub/server_ask.rs` |
-| answer_question | `src/hub/server_ask.rs` |
-| get_questions | `src/hub/server_ask.rs` |
-| retry_task | `src/hub/server_recover.rs` |
-| reassign_task | `src/hub/server_recover.rs` |
-| ack_event | `src/hub/server_recover.rs` |
-| publish_artifact | `src/hub/server_artifacts.rs` |
-| get_artifact | `src/hub/server_artifacts.rs` |
-| wait_for_answer | `src/hub/server_wait.rs` |
-| wait_for_tasks | `src/hub/server_wait.rs` |
-| create_checkpoint | `src/hub/server_exec.rs` |
-| verify_task | `src/hub/server_exec.rs` |
+| Tool               | Handler file                                                    |
+| ------------------ | --------------------------------------------------------------- |
+| register_agent     | `src/hub/server_sessions.rs`                                    |
+| list_agents        | `src/hub/server_sessions.rs`                                    |
+| send_message       | `src/hub/server_send.rs`                                        |
+| inbox              | `src/hub/server_tasks.rs`                                       |
+| get_task           | `src/hub/server_tasks.rs` (views via `src/hub/server_views.rs`) |
+| list_tasks         | `src/hub/server_tasks.rs`                                       |
+| update_task        | `src/hub/server_tasks.rs`                                       |
+| claim_task         | `src/hub/server_tasks.rs`                                       |
+| heartbeat_task     | `src/hub/server_lease.rs`                                       |
+| cancel_task        | `src/hub/server_tasks.rs`                                       |
+| get_current_task   | `src/hub/server_exec.rs`                                        |
+| report_task_result | `src/hub/server_exec.rs`                                        |
+| ask_question       | `src/hub/server_ask.rs`                                         |
+| answer_question    | `src/hub/server_ask.rs`                                         |
+| get_questions      | `src/hub/server_ask.rs`                                         |
+| retry_task         | `src/hub/server_recover.rs`                                     |
+| reassign_task      | `src/hub/server_recover.rs`                                     |
+| ack_event          | `src/hub/server_recover.rs`                                     |
+| publish_artifact   | `src/hub/server_artifacts.rs`                                   |
+| get_artifact       | `src/hub/server_artifacts.rs`                                   |
+| wait_for_answer    | `src/hub/server_wait.rs`                                        |
+| wait_for_tasks     | `src/hub/server_wait.rs`                                        |
+| create_checkpoint  | `src/hub/server_exec.rs`                                        |
+| verify_task        | `src/hub/server_exec.rs`                                        |
 
 ## Failure scenarios
 

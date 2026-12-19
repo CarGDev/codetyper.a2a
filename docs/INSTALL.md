@@ -7,26 +7,26 @@ One guide for the binary and every MCP server it uses. Commands here exist in th
 This tool lets a team of AI agents hand work to each other, in opencode or Claude Code, through a small local hub.
 Each agent runs in its own session and results come back to the session that asked.
 
-| Component | What it is |
-| --- | --- |
-| `a2a` hub | An MCP server (`codetypera2a hub`) that stores tasks, messages and leases in a local SQLite file |
-| dispatcher | A background process that wakes the agent that has work; started by the hub or by `oc` |
-| `oc` launcher | `oc` runs opencode with the dispatcher alongside (`oc status`, `oc stop`, `oc continue`, ...) |
-| panels plugin | The opencode plugin that opens one tab per agent |
-| agents | 22 agent templates (`orchestrator`, `brain`, `plan`, `architect`, `build`, ...) |
-| commands | Slash commands `/plan-new`, `/plan-continue`, `/plan-status`, `/a2a-answer`, `/a2a-continue`, `/a2a-cancel` |
+| Component     | What it is                                                                                                  |
+| ------------- | ----------------------------------------------------------------------------------------------------------- |
+| `a2a` hub     | An MCP server (`codetypera2a hub`) that stores tasks, messages and leases in a local SQLite file            |
+| dispatcher    | A background process that wakes the agent that has work; started by the hub or by `oc`                      |
+| `oc` launcher | `oc` runs opencode with the dispatcher alongside (`oc status`, `oc stop`, `oc continue`, ...)               |
+| panels plugin | The opencode plugin that opens one tab per agent                                                            |
+| agents        | 22 agent templates (`orchestrator`, `brain`, `plan`, `architect`, `build`, ...)                             |
+| commands      | Slash commands `/plan-new`, `/plan-continue`, `/plan-status`, `/a2a-answer`, `/a2a-continue`, `/a2a-cancel` |
 
 ## 2. Requirements
 
-| Need | Detail |
-| --- | --- |
-| OS | macOS or Linux (Windows is not supported) |
-| Rust | Rust 1.89 or newer (edition 2024) to build from source; Homebrew installs it for you. SQLite is bundled |
-| tmux | Required by opencode mode: one tab per agent and the `a2a-status` window. `brew install tmux` |
-| opencode | v2 (developed against 2.0.32), `opencode --version` |
-| Claude Code | Optional, instead of or next to opencode (tested with 2.1.310) |
-| node and `npx` | Needed for `playwright` and for `npx ctx7 setup` |
-| Homebrew | Optional; the easiest install on macOS and Linux |
+| Need           | Detail                                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------- |
+| OS             | macOS or Linux (Windows is not supported)                                                               |
+| Rust           | Rust 1.89 or newer (edition 2024) to build from source; Homebrew installs it for you. SQLite is bundled |
+| tmux           | Required by opencode mode: one tab per agent and the `a2a-status` window. `brew install tmux`           |
+| opencode       | v2 (developed against 2.0.32), `opencode --version`                                                     |
+| Claude Code    | Optional, instead of or next to opencode (tested with 2.1.310)                                          |
+| node and `npx` | Needed for `playwright` and for `npx ctx7 setup`                                                        |
+| Homebrew       | Optional; the easiest install on macOS and Linux                                                        |
 
 ## 3. Install the binary
 
@@ -57,19 +57,19 @@ codetypera2a init
 On a terminal `init` shows a screen listing the tools it knows (space toggles, `a` all, enter confirms, esc cancels).
 Without a terminal, or with `--yes`, it sets up the tools it detects (opencode when it finds none).
 
-| Flag | Effect |
-| --- | --- |
-| `--opencode` / `--claude` / `--all` | Skip the screen and set up that tool (or both) |
-| `--yes` | No screen: use the detected tools |
-| `--shell` | Also add `alias opencode='oc'` to your shell rc file (optional) |
-| `--tools` | First run the companions' own opencode setup (`engram setup opencode`, `codegraph install`) when installed |
-| `--no-link` | Do not create the `oc` symlink next to the binary |
-| `--dir <path>` | Use another opencode config folder (`$OPENCODE_CONFIG_DIR` works too) |
-| `--claude-dir <path>` | Use another Claude Code config folder (start Claude Code with `CLAUDE_CONFIG_DIR` set to it) |
-| `--no-default-agent` | Do not make the orchestrator the default agent (section 8) |
-| `--no-models` | Skip the model check and the model-choice screen |
-| `--md-only` | Refresh only the agent, command and protocol markdown (same as the `update` command) |
-| `--force` | Also replace `a2a/model-policy.json` (everything else shipped is replaced by plain `init` too) |
+| Flag                                | Effect                                                                                                     |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `--opencode` / `--claude` / `--all` | Skip the screen and set up that tool (or both)                                                             |
+| `--yes`                             | No screen: use the detected tools                                                                          |
+| `--shell`                           | Also add `alias opencode='oc'` to your shell rc file (optional)                                            |
+| `--tools`                           | First run the companions' own opencode setup (`engram setup opencode`, `codegraph install`) when installed |
+| `--no-link`                         | Do not create the `oc` symlink next to the binary                                                          |
+| `--dir <path>`                      | Use another opencode config folder (`$OPENCODE_CONFIG_DIR` works too)                                      |
+| `--claude-dir <path>`               | Use another Claude Code config folder (start Claude Code with `CLAUDE_CONFIG_DIR` set to it)               |
+| `--no-default-agent`                | Do not make the orchestrator the default agent (section 8)                                                 |
+| `--no-models`                       | Skip the model check and the model-choice screen                                                           |
+| `--md-only`                         | Refresh only the agent, command and protocol markdown (same as the `update` command)                       |
+| `--force`                           | Also replace `a2a/model-policy.json` (everything else shipped is replaced by plain `init` too)             |
 
 **opencode** writes to `~/.config/opencode`: `agents/`, `commands/`, the plugin under `plugins/`, `a2a/PROTOCOL.md`,
 `a2a/model-policy.json`, `a2a/codetypera2a.path`, and the MCP entries in `opencode.jsonc`. Every shipped file that
@@ -124,14 +124,14 @@ Which agents should it set up?
 when it finds none) is set up completely, with nothing left to run by hand. `--claude` or `--opencode` limit it to
 one tool and give the same result as picking only that tool on the screen; `--all` does both.
 
-| For Claude Code it installs               | Where                                                                 |
-| ----------------------------------------- | --------------------------------------------------------------------- |
-| the agents, converted (`agents/`)         | `~/.claude/agents/<name>.md` (model tier, tool list and color translated; `mode`, `steps` and `permission` have no Claude Code equivalent and are dropped) |
-| a lean `CLAUDE.md` (about 3 kB: authorization, blocking choices, A2A coordination and reports, RDD pointer, Engram, safety, language) | `~/.claude/CLAUDE.md`. A differing file (yours, edited or managed by gentle-ai) is replaced after a backup `CLAUDE.md.bak-<UTC timestamp>`; a symlink is never replaced. `uninstall` removes it only when unchanged |
-| the `rdd-review` skill (about 3 kB, loaded on demand when a gentle-ai review is due; also installed for opencode under `~/.config/opencode/skills/rdd-review/`) | `~/.claude/skills/rdd-review/SKILL.md`, with the same backup rules as `CLAUDE.md`, in opencode too. `uninstall` removes only unchanged copies (and the folder when empty); skills of yours are never touched |
-| slash commands, converted (`commands/`)   | `~/.claude/commands/` (`/plan-new`, `/plan-continue`, `/plan-status`, `/a2a-answer`, `/a2a-continue`, `/a2a-cancel`; opencode's `agent:` becomes "delegate to that subagent") |
-| MCP servers `a2a`, `codegraph`, `context7`, `engram`, `playwright` | `~/.claude.json` (`mcpServers`, the user scope `claude mcp add --scope user` writes; backup `~/.claude.json.bak-<UTC>`; `a2a` is replaced by this release's entry, other existing entries are never overwritten) |
-| a footer status line and four hooks (`SubagentStart`, `SubagentStop`, `UserPromptSubmit`, `SessionStart`) | `~/.claude/settings.json` (`statusLine`, `hooks`; backup `settings.json.bak-a2a`; only added when absent, your own status line and hooks are kept) |
+| For Claude Code it installs                                                                                                                                     | Where                                                                                                                                                                                                               |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| the agents, converted (`agents/`)                                                                                                                               | `~/.claude/agents/<name>.md` (model tier, tool list and color translated; `mode`, `steps` and `permission` have no Claude Code equivalent and are dropped)                                                          |
+| a lean `CLAUDE.md` (about 3 kB: authorization, blocking choices, A2A coordination and reports, RDD pointer, Engram, safety, language)                           | `~/.claude/CLAUDE.md`. A differing file (yours, edited or managed by gentle-ai) is replaced after a backup `CLAUDE.md.bak-<UTC timestamp>`; a symlink is never replaced. `uninstall` removes it only when unchanged |
+| the `rdd-review` skill (about 3 kB, loaded on demand when a gentle-ai review is due; also installed for opencode under `~/.config/opencode/skills/rdd-review/`) | `~/.claude/skills/rdd-review/SKILL.md`, with the same backup rules as `CLAUDE.md`, in opencode too. `uninstall` removes only unchanged copies (and the folder when empty); skills of yours are never touched        |
+| slash commands, converted (`commands/`)                                                                                                                         | `~/.claude/commands/` (`/plan-new`, `/plan-continue`, `/plan-status`, `/a2a-answer`, `/a2a-continue`, `/a2a-cancel`; opencode's `agent:` becomes "delegate to that subagent")                                       |
+| MCP servers `a2a`, `codegraph`, `context7`, `engram`, `playwright`                                                                                              | `~/.claude.json` (`mcpServers`, the user scope `claude mcp add --scope user` writes; backup `~/.claude.json.bak-<UTC>`; `a2a` is replaced by this release's entry, other existing entries are never overwritten)    |
+| a footer status line and four hooks (`SubagentStart`, `SubagentStop`, `UserPromptSubmit`, `SessionStart`)                                                       | `~/.claude/settings.json` (`statusLine`, `hooks`; backup `settings.json.bak-a2a`; only added when absent, your own status line and hooks are kept)                                                                  |
 
 The footer reads like `a2a ● · 2 tasks: orchestrator>coder, coder>tester · 1 subagent: Explore`: whether the
 dispatcher is up, the hub tasks in flight (from/to) and the subagents Claude Code is running right now. It is
@@ -227,13 +227,13 @@ codetypera2a init --no-ollama                                    # skip the disc
 
 `init` registers these five. `a2a` is required; the others are optional companions.
 
-| Server | Purpose | Used by | Install | Registered as | Check |
-| --- | --- | --- | --- | --- | --- |
-| `a2a` | Task hub, messages, leases | every agent | comes with the binary | local `[codetypera2a, hub]` | `a2a_list_agents` in a session |
-| `codegraph` | Code index and call paths | orchestrator, brain, mentor, plan, architect, build, code-debugger, api-design-architect, react-frontend-expert, typescript-mcp-expert, software-architecture-expert, test-case-generator, owasp-guardian, security-scanner, code-reviewer | install script or npm (section 6) | local `codegraph serve --mcp` | `codegraph --version`, then `codegraph init` in a project |
-| `engram` | Memory that survives sessions | orchestrator, brain, mentor, plan | `brew install gentleman-programming/tap/engram` | local `engram mcp --tools=agent` | `engram --version` |
-| `context7` | Up-to-date library docs | plan, architect, build, code-debugger, api-design-architect, react-frontend-expert, typescript-mcp-expert, software-architecture-expert, test-case-generator, playwright-tester, doc-lookup | remote, nothing to install | remote `https://mcp.context7.com/mcp` | ask an agent for a library's docs |
-| `playwright` | Browser automation | agents with browser tools (templates enable it) | `npx` fetches it | local `npx -y @playwright/mcp@latest` | needs `node` and `npx` on `PATH` |
+| Server       | Purpose                       | Used by                                                                                                                                                                                                                                    | Install                                         | Registered as                         | Check                                                     |
+| ------------ | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------- | ------------------------------------- | --------------------------------------------------------- |
+| `a2a`        | Task hub, messages, leases    | every agent                                                                                                                                                                                                                                | comes with the binary                           | local `[codetypera2a, hub]`           | `a2a_list_agents` in a session                            |
+| `codegraph`  | Code index and call paths     | orchestrator, brain, mentor, plan, architect, build, code-debugger, api-design-architect, react-frontend-expert, typescript-mcp-expert, software-architecture-expert, test-case-generator, owasp-guardian, security-scanner, code-reviewer | install script or npm (section 6)               | local `codegraph serve --mcp`         | `codegraph --version`, then `codegraph init` in a project |
+| `engram`     | Memory that survives sessions | orchestrator, brain, mentor, plan                                                                                                                                                                                                          | `brew install gentleman-programming/tap/engram` | local `engram mcp --tools=agent`      | `engram --version`                                        |
+| `context7`   | Up-to-date library docs       | plan, architect, build, code-debugger, api-design-architect, react-frontend-expert, typescript-mcp-expert, software-architecture-expert, test-case-generator, playwright-tester, doc-lookup                                                | remote, nothing to install                      | remote `https://mcp.context7.com/mcp` | ask an agent for a library's docs                         |
+| `playwright` | Browser automation            | agents with browser tools (templates enable it)                                                                                                                                                                                            | `npx` fetches it                                | local `npx -y @playwright/mcp@latest` | needs `node` and `npx` on `PATH`                          |
 
 The "Used by" column follows `src/targets/companions.rs`: every other agent (for example `pr-reviewer`, `test-runner`,
 `git-historian`, `summarizer`) gets none of the three, and an agent you add yourself keeps all three.
@@ -299,7 +299,7 @@ it later, edit `default_agent` in `opencode.jsonc`, or start Claude Code with `c
 
 `codetypera2a usage` is a read-only meter of the tokens opencode reported for one provider this cycle (not Copilot billing
 credits). It is off by default; turn it on with `codetypera2a usage --set enabled=true --set budget=30000` (settings live in
-`<runtime-home>/usage.json`, the ledger in `<runtime-home>/usage/`). `usage --json` prints a stable object for scripts. The dispatcher feeds the ledger from the hub's live opencode sessions only; usage a session had before the meter first saw it is not counted. The opencode footer (the same line as the a2a status) appends the meter after ` · `, refreshed every 30 s (one `usage --json` call at a time, 3 s timeout; the last good value is kept for 5 minutes, then hidden); it shows tokens, never credits.
+`<runtime-home>/usage.json`, the ledger in `<runtime-home>/usage/`). `usage --json` prints a stable object for scripts. The dispatcher feeds the ledger from the hub's live opencode sessions only; usage a session had before the meter first saw it is not counted. The opencode footer (the same line as the a2a status) appends the meter after `·`, refreshed every 30 s (one `usage --json` call at a time, 3 s timeout; the last good value is kept for 5 minutes, then hidden); it shows tokens, never credits.
 
 ## 8c. Caller identity (opt-in)
 
@@ -316,19 +316,19 @@ is a fail-open window by design).
 A claimed task has a lease. The dispatcher renews it while the agent's turn runs; an agent that picked a task up itself calls `a2a_heartbeat_task` about every 15 s. When the lease runs out the dispatcher
 sends the task once more and then fails it with `lease expired`. Set these in the environment the dispatcher starts in:
 
-| Variable | Meaning |
-| --- | --- |
-| `DISPATCH_LEASE_SECS` | Lease length in seconds; default 60; `0` only turns the sweep off |
-| `DISPATCH_LEASE_MAX_AGE_SECS` | How long a running turn may keep a task alive; default 6 lease lengths, at least 1 hour |
-| `DISPATCH_RETRY_BASE_MS` | Base delay of delivery retries (3 attempts per task; 5 s, then 30 s) |
-| `DISPATCH_MAX_HOPS` | Agent-to-agent wake-ups per context before it pauses (default 40) |
-| `DISPATCH_POLL_MS` | Poll interval (default 3000) |
-| `DISPATCH_PENDING_MAX_AGE_SECS` | How long a result waits for a session (default 7 days) |
-| `DISPATCH_BACKEND`, `DISPATCH_BACKEND_<AGENT>` | `opencode` (default) or `claude`, for all agents or one |
-| `DISPATCH_CLAUDE_MAX_TURNS` | `--max-turns` of a headless Claude turn (default 100, `0` = no flag) |
-| `DISPATCH_CLAUDE_STRICT_MCP` | `0` turns off the minimal per-turn MCP file |
-| `DISPATCH_CLAUDE_SESSION_PER_TASK` | `0` goes back to one Claude session per agent |
-| `A2A_DB` | Path of the hub database |
+| Variable                                       | Meaning                                                                                 |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `DISPATCH_LEASE_SECS`                          | Lease length in seconds; default 60; `0` only turns the sweep off                       |
+| `DISPATCH_LEASE_MAX_AGE_SECS`                  | How long a running turn may keep a task alive; default 6 lease lengths, at least 1 hour |
+| `DISPATCH_RETRY_BASE_MS`                       | Base delay of delivery retries (3 attempts per task; 5 s, then 30 s)                    |
+| `DISPATCH_MAX_HOPS`                            | Agent-to-agent wake-ups per context before it pauses (default 40)                       |
+| `DISPATCH_POLL_MS`                             | Poll interval (default 3000)                                                            |
+| `DISPATCH_PENDING_MAX_AGE_SECS`                | How long a result waits for a session (default 7 days)                                  |
+| `DISPATCH_BACKEND`, `DISPATCH_BACKEND_<AGENT>` | `opencode` (default) or `claude`, for all agents or one                                 |
+| `DISPATCH_CLAUDE_MAX_TURNS`                    | `--max-turns` of a headless Claude turn (default 100, `0` = no flag)                    |
+| `DISPATCH_CLAUDE_STRICT_MCP`                   | `0` turns off the minimal per-turn MCP file                                             |
+| `DISPATCH_CLAUDE_SESSION_PER_TASK`             | `0` goes back to one Claude session per agent                                           |
+| `A2A_DB`                                       | Path of the hub database                                                                |
 
 ## 10. VS Code and other targets
 
@@ -397,17 +397,17 @@ the agent and command files `init` wrote to `~/.claude/{agents,commands}`, and t
 
 ## 12. Troubleshooting
 
-| Symptom | What to do |
-| --- | --- |
-| `oc` or the plugin refuses to start | tmux is missing or you are outside it: `brew install tmux`, then run inside a `tmux` session |
-| An MCP server does not show up | Re-run `codetypera2a init`, restart opencode; for `engram` and `codegraph` check `engram --version` and `codegraph --version` |
-| The a2a path is stale after moving the binary | `codetypera2a init` or any `oc` run repairs it |
+| Symptom                                                                        | What to do                                                                                                                             |
+| ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `oc` or the plugin refuses to start                                            | tmux is missing or you are outside it: `brew install tmux`, then run inside a `tmux` session                                           |
+| An MCP server does not show up                                                 | Re-run `codetypera2a init`, restart opencode; for `engram` and `codegraph` check `engram --version` and `codegraph --version`          |
+| The a2a path is stale after moving the binary                                  | `codetypera2a init` or any `oc` run repairs it                                                                                         |
 | Results do not come back to an opencode tab that uses Claude Code as its model | Fixed in 3.0.23: upgrade, run `codetypera2a init`, restart opencode and let the orchestrator register again (its next message does it) |
-| An agent's question is waiting | Answer in the orchestrator chat in your own words; it pops the question up itself. `/a2a-answer <text>` does the same |
-| A worker tab shows `orchestrator` as its agent | A tab switched by a version before 3.0.22: close it. It is no longer used, and its agent gets a new tab on its next task |
-| A task fails with `question budget spent` | The agent asked more than `A2A_MAX_QUESTIONS` times (default 2): give the missing decision in a new task, or raise the variable |
-| You want to see who is doing what | `oc graph` (agents, sessions, tasks and attachments as a live graph; `?` lists the keys) |
-| Work stops with a hop cap message | Reply "continue" on the task or run `oc continue <contextId>` |
-| Tasks fail with `lease expired` | Check the dispatcher is running (`oc status`; a self-polling agent must call `a2a_heartbeat_task`), or raise `DISPATCH_LEASE_SECS` |
-| Dispatcher not running | `oc status`; start it with `oc`, or open opencode: the a2a server starts it. `oc stop` stops it |
-| Something else looks wrong | `codetypera2a doctor` |
+| An agent's question is waiting                                                 | Answer in the orchestrator chat in your own words; it pops the question up itself. `/a2a-answer <text>` does the same                  |
+| A worker tab shows `orchestrator` as its agent                                 | A tab switched by a version before 3.0.22: close it. It is no longer used, and its agent gets a new tab on its next task               |
+| A task fails with `question budget spent`                                      | The agent asked more than `A2A_MAX_QUESTIONS` times (default 2): give the missing decision in a new task, or raise the variable        |
+| You want to see who is doing what                                              | `oc graph` (agents, sessions, tasks and attachments as a live graph; `?` lists the keys)                                               |
+| Work stops with a hop cap message                                              | Reply "continue" on the task or run `oc continue <contextId>`                                                                          |
+| Tasks fail with `lease expired`                                                | Check the dispatcher is running (`oc status`; a self-polling agent must call `a2a_heartbeat_task`), or raise `DISPATCH_LEASE_SECS`     |
+| Dispatcher not running                                                         | `oc status`; start it with `oc`, or open opencode: the a2a server starts it. `oc stop` stops it                                        |
+| Something else looks wrong                                                     | `codetypera2a doctor`                                                                                                                  |

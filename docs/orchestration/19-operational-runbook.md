@@ -115,16 +115,16 @@ are a single match in `src/main.rs:49-59`.
 
 ## Failure scenarios
 
-| Scenario | Behavior |
-|---|---|
-| `oc trace` given a task id prefix that matches no task | Fails with a named error. |
-| `retry_task` called after the retry budget is spent | Refused: "the retry budget of task {id} is spent". |
-| `retry_task`/`reassign_task` called after uninspected side effects | Refused until `inspected=true`. |
-| `send_message {capabilityPolicy: "strict"}` to an agent lacking a capability | Refused before any task is created. |
-| `verify_task` called by the task's own assignee | Refused (document 14). |
-| `codetypera2a restore` without `--yes` | Dry run; prints the plan, touches nothing. |
-| `codetypera2a restore` while a dispatcher is registered | Refused: stop everything with `oc stop` first. |
-| `codetypera2a metrics --hours 0` or `--hours 100000` | Refused with a usage message, exit code 2. |
+| Scenario                                                                     | Behavior                                           |
+| ---------------------------------------------------------------------------- | -------------------------------------------------- |
+| `oc trace` given a task id prefix that matches no task                       | Fails with a named error.                          |
+| `retry_task` called after the retry budget is spent                          | Refused: "the retry budget of task {id} is spent". |
+| `retry_task`/`reassign_task` called after uninspected side effects           | Refused until `inspected=true`.                    |
+| `send_message {capabilityPolicy: "strict"}` to an agent lacking a capability | Refused before any task is created.                |
+| `verify_task` called by the task's own assignee                              | Refused (document 14).                             |
+| `codetypera2a restore` without `--yes`                                       | Dry run; prints the plan, touches nothing.         |
+| `codetypera2a restore` while a dispatcher is registered                      | Refused: stop everything with `oc stop` first.     |
+| `codetypera2a metrics --hours 0` or `--hours 100000`                         | Refused with a usage message, exit code 2.         |
 
 ## Verification
 
@@ -143,7 +143,7 @@ Each entry: variable — default — meaning — source.
 - `A2A_RETRY_BACKOFF_SECS` — 30 — base delay, doubled per retry, capped at 900s; every budget above capped at
   20 — `recovery.rs:10, 18, 21, 23`.
 - `A2A_RECOVERY_MAX_AGE_SECS` — 86400 (0=off) — no auto recovery for a task older than this — `recovery.rs:12,
-  19`.
+19`.
 - `A2A_RECOVERY_MAX_COST_USD` — 0 (off) — no auto recovery once the task's model cost reached this (USD) —
   `recovery.rs:14, 90-91`.
 - `A2A_ACK_TIMEOUT_SECS` — 300 (0=never) — how long a delivered, unacknowledged result waits before resend —

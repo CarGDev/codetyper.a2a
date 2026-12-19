@@ -16,25 +16,25 @@ the dispatcher stays the same when a backend changes.
 
 ### The `Backend` trait (`src/dispatcher/backend.rs:58-148`)
 
-| Method | Purpose | Default |
-|---|---|---|
-| `name` | `"opencode"` or `"claude"`, used in `DISPATCH_BACKEND` and messages | required |
-| `stored_name` | what `sessions.backend` holds (`None` = NULL = opencode) | `None` |
-| `style` | tool prefix (`a2a_` vs `mcp__a2a__`) and an extra assignee note | required |
-| `session_state` | is a registered session still usable | required |
-| `runs_other_agent` | does the runtime report a different agent running in this session | `false` |
-| `create_session` | open a new session for an agent in a directory | required |
-| `granted_tools` | the tools a session may call, when the runtime fixes that list itself | `None` ("cannot tell") |
-| `last_reply` | the text the session's last turn ended with, since a given time | `None` ("cannot tell") |
-| `active_ids` | sessions running a turn right now | required |
-| `send` / `send_for_task` | wake a session; `Ok(false)` = mid-turn, try later | required / defaults to `send` |
-| `usage` | cumulative token usage, or `None` if this backend cannot be charged | required |
-| `failure_since` | the error the session's last turn ended with | required |
-| `agent_known` | does the runtime know this agent name | required |
-| `request_tab` | show the session to the user, where the runtime has a place for it | no-op |
-| `interrupt` | stop the running turn | required |
-| `sent_from` | the usable session a task was sent from, if the runtime can tell | `None` |
-| `session_matches` | validate an explicit requester session against project and agent | `true` |
+| Method                   | Purpose                                                               | Default                       |
+| ------------------------ | --------------------------------------------------------------------- | ----------------------------- |
+| `name`                   | `"opencode"` or `"claude"`, used in `DISPATCH_BACKEND` and messages   | required                      |
+| `stored_name`            | what `sessions.backend` holds (`None` = NULL = opencode)              | `None`                        |
+| `style`                  | tool prefix (`a2a_` vs `mcp__a2a__`) and an extra assignee note       | required                      |
+| `session_state`          | is a registered session still usable                                  | required                      |
+| `runs_other_agent`       | does the runtime report a different agent running in this session     | `false`                       |
+| `create_session`         | open a new session for an agent in a directory                        | required                      |
+| `granted_tools`          | the tools a session may call, when the runtime fixes that list itself | `None` ("cannot tell")        |
+| `last_reply`             | the text the session's last turn ended with, since a given time       | `None` ("cannot tell")        |
+| `active_ids`             | sessions running a turn right now                                     | required                      |
+| `send` / `send_for_task` | wake a session; `Ok(false)` = mid-turn, try later                     | required / defaults to `send` |
+| `usage`                  | cumulative token usage, or `None` if this backend cannot be charged   | required                      |
+| `failure_since`          | the error the session's last turn ended with                          | required                      |
+| `agent_known`            | does the runtime know this agent name                                 | required                      |
+| `request_tab`            | show the session to the user, where the runtime has a place for it    | no-op                         |
+| `interrupt`              | stop the running turn                                                 | required                      |
+| `sent_from`              | the usable session a task was sent from, if the runtime can tell      | `None`                        |
+| `session_matches`        | validate an explicit requester session against project and agent      | `true`                        |
 
 ### OpencodeBackend
 
@@ -79,12 +79,12 @@ string, not a real Claude Code UI.
 
 ### What is still unsupported, and the fallback
 
-| Gap | Why | Fallback |
-|---|---|---|
-| Native question events | no plugin or headless Claude emits one | turn inspector parks a `detected` question |
-| Permission prompts, Claude Code | a headless turn cannot ask interactively | `PermissionRequest` hook asks (doc 07) |
-| Permission prompts, opencode | no server-side permission plugin ships here | none: one open backend integration |
-| opencode capability self-report | no session reports `availableTools` on its own | none: needs `register_agent` |
+| Gap                             | Why                                            | Fallback                                   |
+| ------------------------------- | ---------------------------------------------- | ------------------------------------------ |
+| Native question events          | no plugin or headless Claude emits one         | turn inspector parks a `detected` question |
+| Permission prompts, Claude Code | a headless turn cannot ask interactively       | `PermissionRequest` hook asks (doc 07)     |
+| Permission prompts, opencode    | no server-side permission plugin ships here    | none: one open backend integration         |
+| opencode capability self-report | no session reports `availableTools` on its own | none: needs `register_agent`               |
 
 ## Diagram
 

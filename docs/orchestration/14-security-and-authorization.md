@@ -95,7 +95,7 @@ redacts credential-looking strings (named keys like `token=`/`secret=`, `bearer`
 blobs 32+ characters long) before text is stored or rendered. It runs on: report text (`src/hub/results.rs:41-47`,
 the `text()` helper used by every field of a report); question text, context and answers
 (`src/hub/question_broker.rs:48`); the permission hook's rendering of a tool's input
-(`src/launcher/permission_hook.rs:51`); the output of a `verify_task` check command, as its *evidence*
+(`src/launcher/permission_hook.rs:51`); the output of a `verify_task` check command, as its _evidence_
 (`dispatcher::verify_run::tail`, `src/dispatcher/verify_run.rs:10-17`); `codetypera2a questions`' and
 `codetypera2a metrics`' terminal output (`src/hub/operator_view.rs:97, 113, 200, 207`); and the audit trail's
 stored `error` text (`src/hub/server_audit.rs:62`).
@@ -129,7 +129,7 @@ flowchart TD
 
 ## Implementation details
 
-- `Gate::may_act_as_requester` additionally requires, under `Enforced`, that the authenticated caller *is* the
+- `Gate::may_act_as_requester` additionally requires, under `Enforced`, that the authenticated caller _is_ the
   requester it claims to act as — a second check beyond the plain `from == requester` comparison every tool
   already makes.
 - `Gate::bind_agent` is what lets a credentialed caller's `agent` argument be checked against the credential
@@ -142,15 +142,15 @@ flowchart TD
 
 ## Failure scenarios
 
-| Scenario | Behavior |
-|---|---|
-| Assignee tries `answer_question` on its own task | Refused: only the requester may answer. |
-| The assignee calls `verify_task` on its own task | Refused: "nobody verifies their own work" (`verification.rs`). |
-| `answer_question` on a `human`-authority question, no `userConfirmed=true` | Refused: "put it to the user first". |
-| Agent file denies a capability a session later reports having | `Status::Denied` wins regardless. |
-| A report's `files[].path` contains `../etc/passwd` | Refused before storage. |
-| `A2A_VERIFY_COMMANDS` unset, criterion has a `check` | Dispatcher runs nothing; waits for `verify_task`. |
-| A credential's primary session has ended | `Gate::current` fails closed: "primary session could not be validated". |
+| Scenario                                                                   | Behavior                                                                |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Assignee tries `answer_question` on its own task                           | Refused: only the requester may answer.                                 |
+| The assignee calls `verify_task` on its own task                           | Refused: "nobody verifies their own work" (`verification.rs`).          |
+| `answer_question` on a `human`-authority question, no `userConfirmed=true` | Refused: "put it to the user first".                                    |
+| Agent file denies a capability a session later reports having              | `Status::Denied` wins regardless.                                       |
+| A report's `files[].path` contains `../etc/passwd`                         | Refused before storage.                                                 |
+| `A2A_VERIFY_COMMANDS` unset, criterion has a `check`                       | Dispatcher runs nothing; waits for `verify_task`.                       |
+| A credential's primary session has ended                                   | `Gate::current` fails closed: "primary session could not be validated". |
 
 ## Verification
 

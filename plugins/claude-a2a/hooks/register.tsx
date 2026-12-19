@@ -1,18 +1,7 @@
 import { atom, read, update } from "claude-code";
 import type { EngineInterface, Register } from "claude-code";
 
-import {
-  EMPTY,
-  clip,
-  isWaiting,
-  lastOf,
-  logRows,
-  parse,
-  sorted,
-  style,
-  summary,
-  viewArg,
-} from "./model";
+import { EMPTY, clip, isWaiting, lastOf, logRows, parse, sorted, style, summary, viewArg } from "./model";
 
 const PANE = "a2a";
 const POLL_MS = 1000;
@@ -65,11 +54,7 @@ async function answer($: Dollar, exe: string, task: string, text: string) {
   const out = await $.process.run(oc(exe, "answer", task, text), {
     timeoutMs: 15000,
   });
-  $.ui.toast(
-    out.exitCode === 0
-      ? out.stdout.trim()
-      : `answer failed: ${clip(out.stderr, 80)}`,
-  );
+  $.ui.toast(out.exitCode === 0 ? out.stdout.trim() : `answer failed: ${clip(out.stderr, 80)}`);
   await poll($, exe);
 }
 
@@ -78,8 +63,7 @@ export const register: Register = (on, options) => {
   on("session.start", async ($, e, next) => {
     await $.command.register({
       name: "a2a",
-      description:
-        "Show or hide the A2A pane (tasks, live logs, questions); compact or verbose",
+      description: "Show or hide the A2A pane (tasks, live logs, questions); compact or verbose",
       argumentHint: "[compact|verbose]",
     });
     $.clock.every(POLL_MS, () => poll($, exe));
@@ -130,9 +114,7 @@ export const register: Register = (on, options) => {
           {s.isDispatcherUp ? "● dispatcher running" : "○ dispatcher stopped"}
         </Text>
         {s.error && <Text color="warning">{clip(s.error, width)}</Text>}
-        {s.tasks.length === 0 && (
-          <Text dimColor>No tasks in the last hour.</Text>
-        )}
+        {s.tasks.length === 0 && <Text dimColor>No tasks in the last hour.</Text>}
         {sorted(s.tasks)
           .slice(0, room)
           .map((t) => {
@@ -141,9 +123,7 @@ export const register: Register = (on, options) => {
             return (
               <Box flexDirection="column" marginTop={1}>
                 <Text color={st.color}>
-                  {st.symbol} {t.short}{" "}
-                  {clip(`${t.from} -> ${t.to}`, width - 12)}{" "}
-                  <Text dimColor>{t.state}</Text>
+                  {st.symbol} {t.short} {clip(`${t.from} -> ${t.to}`, width - 12)} <Text dimColor>{t.state}</Text>
                 </Text>
                 {lastOf(s.messages, t.id, LINES_PER_TASK).map((m) => (
                   <Text dimColor>
@@ -158,12 +138,7 @@ export const register: Register = (on, options) => {
                   </Text>
                 ))}
                 {isWaiting(t) && t.question && (
-                  <Box
-                    flexDirection="column"
-                    borderStyle="round"
-                    borderColor="error"
-                    paddingX={1}
-                  >
+                  <Box flexDirection="column" borderStyle="round" borderColor="error" paddingX={1}>
                     <Text bold color="error">
                       Waiting for you
                     </Text>
@@ -182,9 +157,7 @@ export const register: Register = (on, options) => {
                         key={`${t.id}-in`}
                         placeholder={`answer ${t.short}…`}
                         submitLabel="Send"
-                        onSubmit={(text: string) =>
-                          text.trim() ? answer($, exe, t.id, text) : undefined
-                        }
+                        onSubmit={(text: string) => (text.trim() ? answer($, exe, t.id, text) : undefined)}
                       />
                     )}
                     <Text dimColor>or: oc answer {t.short} &lt;text&gt;</Text>
@@ -200,9 +173,7 @@ export const register: Register = (on, options) => {
   // Fallback: a one-line band above the prompt while the pane is not placed (narrow terminal or closed).
   on("ui.render", { component: "AbovePrompt" }, async ($, e, next) => {
     const line = summary(await read($, snapshot));
-    const isPlaced = (await $.ui.panes()).some(
-      (p) => p.id === PANE && p.isPlaced,
-    );
+    const isPlaced = (await $.ui.panes()).some((p) => p.id === PANE && p.isPlaced);
     if (e.props.hasSurvey || isPlaced || !line) return next(e);
     const { Box, Text } = $.ui.resolve(e);
 

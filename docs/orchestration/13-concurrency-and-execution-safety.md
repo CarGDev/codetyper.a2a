@@ -69,7 +69,7 @@ no-op, a different one is refused, `src/domain/commands_questions.rs:184-192`) a
 
 **The same-millisecond acknowledgment rule.** `store::notifications::acknowledge` (`src/store/notifications.rs:
 18-39`) takes a `Seen` of `Read` or `Acted`. `Seen::Acted` — an action that itself changes the task (a reply, an
-answer, a retry, a reassign) — only ever settles the *notification* (`nudges.acknowledged_at`/`resolved_at`); it
+answer, a retry, a reassign) — only ever settles the _notification_ (`nudges.acknowledged_at`/`resolved_at`); it
 never touches `tasks.requester_seen_at`. Only `Seen::Read` (an actual read of the task, via `inbox`, `get_task`
 under the requester's own name, or `ack_event`) advances `requester_seen_at` (lines 25-29), so a brand-new result
 delivered in the same millisecond as the requester's own action can never be mistaken for one already read.
@@ -83,14 +83,14 @@ caller waiting for an answer never holds a lock the rest of the system needs. A 
 
 **Check commands run outside transactions.** `domain::verification::run_checks` (`src/domain/verification.rs:
 259-277`) lists pending check commands, then runs each (`dispatcher::verify_run::run`, which may take up to
-`A2A_VERIFY_TIMEOUT_SECS`, default 600 s) with an explicit comment that this happens *outside any transaction*
+`A2A_VERIFY_TIMEOUT_SECS`, default 600 s) with an explicit comment that this happens _outside any transaction_
 ("a command may take minutes", line 262); only the verdict itself, once the command has returned, is written
 inside a short `store::transaction` (lines 265-275).
 
 **SQLite single-writer notes.** The hub relies on SQLite's WAL mode and `BEGIN IMMEDIATE` to serialize writers; a
 second writer blocks (subject to `busy_timeout`, then `store::transaction`'s own bounded retries) rather than
 racing. No transaction is held open across a call into a backend either: the lease sweep looks up whether an
-assignee's session is mid-turn *before* opening its transaction (`sweep_task_hooked`,
+assignee's session is mid-turn _before_ opening its transaction (`sweep_task_hooked`,
 `src/dispatcher/lease_sweep.rs:136-171`, the `between_read_and_change()` hook at line 159, called before
 `BEGIN IMMEDIATE` at line 160), because that lookup may itself call out to a backend.
 
@@ -118,7 +118,7 @@ sequenceDiagram
   partway through a handler always rolls back.
 - `sweep_task` runs the same pattern for the dispatcher's own lease sweep: read outside a transaction, decide,
   then one task's `BEGIN IMMEDIATE` ... `COMMIT`/`ROLLBACK` for the change (`src/dispatcher/lease_sweep.rs:
-  122-171`); this predates `store::transaction` and still opens the transaction directly (counted by
+122-171`); this predates `store::transaction` and still opens the transaction directly (counted by
   `direct_sql_does_not_spread`, document 21).
 - `executions::open_next` and `check_fence` do not themselves open a transaction; they are called from inside the
   caller's own transaction, so the release of the old attempt and the insert of the new one are atomic with the

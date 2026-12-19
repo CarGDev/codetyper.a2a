@@ -47,15 +47,11 @@ const WARN = "#e0af68";
 
 const oc = (args: string[]): Promise<{ ok: boolean; out: string }> =>
   new Promise((resolve) => {
-    execFile(
-      a2aBin(),
-      ["oc", ...args],
-      { timeout: 8000 },
-      (err, stdout, stderr) =>
-        resolve({
-          ok: !err,
-          out: String(err ? stderr || err.message : stdout).trim(),
-        }),
+    execFile(a2aBin(), ["oc", ...args], { timeout: 8000 }, (err, stdout, stderr) =>
+      resolve({
+        ok: !err,
+        out: String(err ? stderr || err.message : stdout).trim(),
+      }),
     );
   });
 
@@ -87,9 +83,7 @@ const agentColor = (name: string): string => {
   let c = colors.get(name);
   if (!c) {
     try {
-      c = frontmatterColor(
-        fs.readFileSync(path.join(configDir(), "agents", `${name}.md`), "utf8"),
-      );
+      c = frontmatterColor(fs.readFileSync(path.join(configDir(), "agents", `${name}.md`), "utf8"));
     } catch {
       // no agent file: hash below
     }
@@ -105,12 +99,7 @@ export function install(context: any): () => void {
   const seen = new Map<string, string>();
   let busy = false;
 
-  const notify = (
-    title: string,
-    message: string,
-    sound: "question" | "done" | "error",
-    variant: string,
-  ) => {
+  const notify = (title: string, message: string, sound: "question" | "done" | "error", variant: string) => {
     try {
       context.ui.toast.show({ title, message, variant, duration: 6000 });
       void context.attention.notify({
@@ -141,17 +130,9 @@ export function install(context: any): () => void {
             "question",
             "warning",
           );
-        else if (c.kind === "done")
-          notify("a2a: done", `${who} completed`, "done", "success");
-        else if (c.kind === "failed")
-          notify("a2a: failed", `${who} failed`, "error", "error");
-        else
-          notify(
-            "a2a: hop cap",
-            `${c.task.context} hit the hop cap. Run /a2a-continue`,
-            "question",
-            "warning",
-          );
+        else if (c.kind === "done") notify("a2a: done", `${who} completed`, "done", "success");
+        else if (c.kind === "failed") notify("a2a: failed", `${who} failed`, "error", "error");
+        else notify("a2a: hop cap", `${c.task.context} hit the hop cap. Run /a2a-continue`, "question", "warning");
       }
     } catch {
       // bad JSON or a transient failure: try again on the next tick
@@ -171,20 +152,14 @@ export function install(context: any): () => void {
     schedule = startRun(schedule, now);
     const raw = await usageJson();
     const view = viewOf(raw);
-    schedule =
-      raw === null
-        ? onFailure(schedule)
-        : onSuccess(schedule, Date.now(), view);
+    schedule = raw === null ? onFailure(schedule) : onSuccess(schedule, Date.now(), view);
     setMeter(current(schedule, Date.now()));
   };
   void pollUsage();
   const usageTimer = setInterval(() => void pollUsage(), 5000);
 
   // ---- commands ---------------------------------------------------------------------------------
-  const pick = async (
-    title: string,
-    tasks: Task[],
-  ): Promise<Task | undefined> => {
+  const pick = async (title: string, tasks: Task[]): Promise<Task | undefined> => {
     if (tasks.length <= 1) return tasks[0];
     const id = await context.ui.dialog.select({
       title,
@@ -275,32 +250,21 @@ export function install(context: any): () => void {
   // ---- views ------------------------------------------------------------------------------------
   const Sidebar = () => {
     const rows = () => snap().tasks.slice(-8);
-    const perTask = () =>
-      logRows(
-        process.stdout.rows ?? 24,
-        snap().tasks.filter((t) => t.log?.length).length,
-      );
+    const perTask = () => logRows(process.stdout.rows ?? 24, snap().tasks.filter((t) => t.log?.length).length);
     return (
       <Show when={snap().tasks.length > 0}>
         <box flexDirection="column">
           <text fg={MUTED}>a2a</text>
           <text>
-            <span fg="#9a9a9a">
-              {barParts(snap().progress.done, snap().progress.total)[0]}
-            </span>
-            <span fg={MUTED}>
-              {barParts(snap().progress.done, snap().progress.total)[1]}
-            </span>{" "}
-            <span fg={MUTED}>
-              {progressLabel(snap().progress.done, snap().progress.total)}
-            </span>
+            <span fg="#9a9a9a">{barParts(snap().progress.done, snap().progress.total)[0]}</span>
+            <span fg={MUTED}>{barParts(snap().progress.done, snap().progress.total)[1]}</span>{" "}
+            <span fg={MUTED}>{progressLabel(snap().progress.done, snap().progress.total)}</span>
           </text>
           <For each={rows()}>
             {(t) => (
               <box flexDirection="column">
                 <text fg={STATE_COLOR[t.state] ?? MUTED}>
-                  {glyph(t.state)} <span fg={agentColor(t.to)}>{t.to}</span>{" "}
-                  {t.short}
+                  {glyph(t.state)} <span fg={agentColor(t.to)}>{t.to}</span> {t.short}
                   {t.hop_capped ? " ⚠ hop cap" : ""}
                 </text>
                 <For each={(t.log ?? []).slice(-perTask())}>
@@ -337,17 +301,13 @@ export function install(context: any): () => void {
         <text fg={WARN}>
           ⚠ a2a:
           {w().length ? ` ${w().length} task(s) need you (reply in the orchestrator chat)` : ""}
-          {c().length
-            ? ` ${c().length} context(s) hit the hop cap (/a2a-continue)`
-            : ""}
+          {c().length ? ` ${c().length} context(s) hit the hop cap (/a2a-continue)` : ""}
         </text>
       </Show>
     );
   };
 
-  const Footer = () => (
-    <text fg={MUTED}>{withFooter(statusLine(snap()), meter())}</text>
-  );
+  const Footer = () => <text fg={MUTED}>{withFooter(statusLine(snap()), meter())}</text>;
 
   // keymap.layer belongs to the component that calls it, so it lives in one mounted at the app root
   const Commands = () => {

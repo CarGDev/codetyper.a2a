@@ -28,14 +28,14 @@ pub struct Policy {
 }
 ```
 
-| Variable | Default | Cap | Meaning |
-|---|---|---|---|
-| `A2A_RECOVERY` | on | — | `0`/`off`/`false` switches every automatic action off; failures are only reported |
-| `A2A_MAX_RETRIES` | 3 | 20 (`BUDGET_CEILING`) | retries one task may spend |
-| `A2A_MAX_REASSIGNMENTS` | 2 | 20 | reassignments one task may spend |
-| `A2A_RETRY_BACKOFF_SECS` | 30 | 900 (`MAX_BACKOFF_SECS`) | base wait before the first automatic retry |
-| `A2A_RECOVERY_MAX_AGE_SECS` | 86400 | — (`0` = off) | no automatic recovery once the task is this old |
-| `A2A_RECOVERY_MAX_COST_USD` | 0 (off) | — | no automatic recovery once the task's recorded model cost reaches this |
+| Variable                    | Default | Cap                      | Meaning                                                                           |
+| --------------------------- | ------- | ------------------------ | --------------------------------------------------------------------------------- |
+| `A2A_RECOVERY`              | on      | —                        | `0`/`off`/`false` switches every automatic action off; failures are only reported |
+| `A2A_MAX_RETRIES`           | 3       | 20 (`BUDGET_CEILING`)    | retries one task may spend                                                        |
+| `A2A_MAX_REASSIGNMENTS`     | 2       | 20                       | reassignments one task may spend                                                  |
+| `A2A_RETRY_BACKOFF_SECS`    | 30      | 900 (`MAX_BACKOFF_SECS`) | base wait before the first automatic retry                                        |
+| `A2A_RECOVERY_MAX_AGE_SECS` | 86400   | — (`0` = off)            | no automatic recovery once the task is this old                                   |
+| `A2A_RECOVERY_MAX_COST_USD` | 0 (off) | —                        | no automatic recovery once the task's recorded model cost reaches this            |
 
 Backoff doubles per retry already made, capped at 900 s: `backoff_for(n) = min(base * 2^min(n,10), 900)`. An
 unreadable or out-of-range value falls back to the default or is clamped, never rejected outright. The cost

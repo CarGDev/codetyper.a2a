@@ -5,10 +5,10 @@
 Security fixes go into the latest release. Older releases are not patched; upgrade with
 `brew update && brew upgrade codetypera2a`, or rebuild from `master`.
 
-| Version | Supported |
-| ------- | --------- |
-| latest release (currently 3.0.23) | yes |
-| older releases (1.x and earlier) | no |
+| Version                           | Supported |
+| --------------------------------- | --------- |
+| latest release (currently 3.0.23) | yes       |
+| older releases (1.x and earlier)  | no        |
 
 ## Reporting a vulnerability
 
@@ -49,7 +49,7 @@ Out of scope: problems in opencode itself, in the model providers, or in the com
   `.claude.json.bak-a2a` next to it first. Close Claude Code before running it, since Claude Code rewrites that file
   too. Agents installed into `~/.claude/agents` run with your Claude Code permissions, like any subagent.
 - `init --claude` runs `claude plugin marketplace add <claude dir>/a2a-marketplace` and `claude plugin install
-  a2a-pane@codetypera2a` (and `update`) by itself, with `CLAUDE_CONFIG_DIR` set to the dir it writes to. The plugin is
+a2a-pane@codetypera2a` (and `update`) by itself, with `CLAUDE_CONFIG_DIR` set to the dir it writes to. The plugin is
   the embedded pane mod, read from that local folder; it runs `<binary> oc status --json`, `oc messages --json` and, when you press an answer button, `oc answer`, and nothing else. The
   `SessionStart` hook starts `oc ensure` (dispatcher and tmux status window) when a session starts inside tmux.
   `init` records hashes of the files it wrote in `<claude dir>/.a2a-manifest.json` and replaces only files that still

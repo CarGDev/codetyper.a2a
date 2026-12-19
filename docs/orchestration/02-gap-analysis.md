@@ -17,26 +17,26 @@ later reviewer trust the rest of this documentation set.
 Status values used below: Already implemented correctly, Implemented partially, Implemented incorrectly, Missing,
 Unsupported by the current backend, Requires additional investigation.
 
-| # | Problem | Status before | Status now |
-|---|---|---|---|
-| 1 | Workers finish without notifying the orchestrator | Implemented partially | Implemented |
-| 2 | Agents lose the requester reference after compaction | Missing | Implemented |
-| 3 | Questions asked in plain language without the A2A mechanism | Implemented partially | Implemented |
-| 4 | Native model questions and permission requests undetected | Unsupported | Partially addressed (Claude Code) |
-| 5 | Agents idle while tasks stay active | Implemented partially | Implemented |
-| 6 | Generic notification prompts | Implemented partially | Implemented |
-| 7 | Task responses truncate requirements/blockers | Implemented incorrectly | Implemented |
-| 8 | Tasks assigned to agents lacking tools | Missing | Implemented |
-| 9 | Failed tasks need manual reconstruction | Missing | Implemented |
-| 10 | Later requirements lost on reassignment | Missing | Implemented |
-| 11 | Delivery vs acknowledgment vs resolution not distinguished | Missing | Implemented |
-| 12 | Session termination makes unresolved communications inaccessible | Implemented partially | Implemented |
-| 13 | Task identity and execution attempts not separated | Missing | Implemented, extended with repair |
-| 14 | Structured information embedded in natural language | Implemented incorrectly | Implemented, extended |
-| 15 | Concurrent agents create duplicate executions/deliveries | Implemented partially | Implemented |
-| 16 | Sensitive information exposed through history/notifications/logs | Needs investigation | Needs investigation |
-| 17 | Recovery not deterministic or configurable | Missing | Implemented, with time/cost budgets |
-| 18 | Parent tasks forget delegated work | Missing | Implemented |
+| #   | Problem                                                          | Status before           | Status now                          |
+| --- | ---------------------------------------------------------------- | ----------------------- | ----------------------------------- |
+| 1   | Workers finish without notifying the orchestrator                | Implemented partially   | Implemented                         |
+| 2   | Agents lose the requester reference after compaction             | Missing                 | Implemented                         |
+| 3   | Questions asked in plain language without the A2A mechanism      | Implemented partially   | Implemented                         |
+| 4   | Native model questions and permission requests undetected        | Unsupported             | Partially addressed (Claude Code)   |
+| 5   | Agents idle while tasks stay active                              | Implemented partially   | Implemented                         |
+| 6   | Generic notification prompts                                     | Implemented partially   | Implemented                         |
+| 7   | Task responses truncate requirements/blockers                    | Implemented incorrectly | Implemented                         |
+| 8   | Tasks assigned to agents lacking tools                           | Missing                 | Implemented                         |
+| 9   | Failed tasks need manual reconstruction                          | Missing                 | Implemented                         |
+| 10  | Later requirements lost on reassignment                          | Missing                 | Implemented                         |
+| 11  | Delivery vs acknowledgment vs resolution not distinguished       | Missing                 | Implemented                         |
+| 12  | Session termination makes unresolved communications inaccessible | Implemented partially   | Implemented                         |
+| 13  | Task identity and execution attempts not separated               | Missing                 | Implemented, extended with repair   |
+| 14  | Structured information embedded in natural language              | Implemented incorrectly | Implemented, extended               |
+| 15  | Concurrent agents create duplicate executions/deliveries         | Implemented partially   | Implemented                         |
+| 16  | Sensitive information exposed through history/notifications/logs | Needs investigation     | Needs investigation                 |
+| 17  | Recovery not deterministic or configurable                       | Missing                 | Implemented, with time/cost budgets |
+| 18  | Parent tasks forget delegated work                               | Missing                 | Implemented                         |
 
 Evidence, risk and what was done, per problem (unchanged items are summarized; items 4, 7, 13, 14 and 16 are
 updated to the current code):

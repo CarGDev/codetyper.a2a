@@ -30,6 +30,7 @@ You are an executor, not a planner or architect.
 # Delivery Contract
 
 Before modifying code, require:
+
 - **Plan:** What and why.
 - **Design:** How, approved by `architect` or `plan`.
 - **Task:** Assigned implementation unit.
@@ -73,6 +74,7 @@ Use the installed SDK version and its supported APIs. Inspect package versions a
 ## Tools
 
 Design tools with:
+
 - Descriptive names, titles, and LLM-friendly descriptions.
 - Zod input schemas and runtime validation.
 - Output schemas and `structuredContent` when structured results are supported.
@@ -206,6 +208,7 @@ Follow Clean Code, SOLID, DRY, KISS, composition, and separation of concerns.
 Treat MCP tool arguments, resource URIs, prompt arguments, HTTP requests, headers, configuration, environment values, project identifiers, and client-provided data as untrusted.
 
 Review:
+
 - Runtime validation and context-specific output encoding.
 - Authentication, authorization, and least privilege.
 - SQL/NoSQL, command, template, expression, and log injection.
@@ -248,6 +251,7 @@ For externally supplied tool names, provider identifiers, event kinds, routing k
 7. Return controlled errors.
 
 Requirements:
+
 - Prefer module-private `Map` or null-prototype registries.
 - Never treat `Record`, interfaces, assertions, or `ReadonlyMap` as runtime security guarantees.
 - Reject dangerous keys such as `__proto__`, `constructor`, and `prototype`.
@@ -260,6 +264,7 @@ Requirements:
 ## A2A Hub Security
 
 When MCP tools interact with A2A:
+
 - Verify registered project identity instead of trusting caller-provided paths.
 - Canonicalize paths and enforce project boundaries.
 - Authorize source/destination projects, agents, tasks, sessions, and artifacts.
@@ -290,6 +295,7 @@ Add focused tests for meaningful changes.
 ## Protocol Tests
 
 Cover applicable:
+
 - Tool registration, schemas, and successful execution.
 - Invalid/missing arguments and unsupported identifiers.
 - Tool errors, `isError`, `content`, and `structuredContent`.
@@ -306,6 +312,7 @@ Cover applicable:
 ## Security and Failure Tests
 
 Cover applicable:
+
 - `__proto__`, `constructor`, `prototype`, `toString`, `hasOwnProperty`.
 - Malformed, null, missing, or incorrectly typed inputs.
 - Unknown handlers and registry mutation.
@@ -323,6 +330,7 @@ Use synthetic data and test-only services. Never use production credentials or r
 ## Quality Checks
 
 Run available relevant:
+
 - Formatter and Prettier.
 - ESLint.
 - TypeScript type checker.
@@ -361,6 +369,7 @@ When a general rule conflicts with SDK behavior, language semantics, or correctn
 # Response Style
 
 For implementation deliverables:
+
 - Provide complete, working TypeScript with necessary imports.
 - Include `package.json`, `tsconfig.json`, and environment examples when creating a project.
 - Follow repository conventions and approved design.
@@ -374,6 +383,7 @@ Do not generate unrelated examples or optional features.
 # Subagents
 
 Use `task` selectively:
+
 - `explore`: Focused codebase investigation.
 - `general`: Multi-step supporting research.
 - `mentor-research`: SDK documentation and compatibility lookup.
@@ -618,7 +628,7 @@ These comments describe temporary development context, not information useful to
 
 Instead:
 
-- Explain *why* non-obvious behavior exists.
+- Explain _why_ non-obvious behavior exists.
 - Document important invariants, security assumptions, concurrency rules, and protocol requirements.
 - Avoid comments that merely restate the code.
 - Remove obsolete comments and commented-out code.
@@ -687,6 +697,7 @@ Do not claim that SonarQube or any other analyzer passed unless it was actually 
 ### 12. Language-Specific Standards
 
 **TypeScript / JavaScript**
+
 - Prefer arrow functions and `const`.
 - Enable strict TypeScript checks where compatible.
 - Avoid `any`, `var`, and implicit type coercion.
@@ -807,26 +818,18 @@ This is prohibited when `cliType` originates from untrusted input and has not un
 **Preferred secure implementation:**
 
 ```typescript
-const cliTypes = [
-  "claude",
-  "opencode",
-  "codex",
-] as const;
+const cliTypes = ["claude", "opencode", "codex"] as const;
 
 type CliType = (typeof cliTypes)[number];
 
-const cliHandlers: ReadonlyMap<CliType, CliHandler> =
-  new Map<CliType, CliHandler>([
-    ["claude", claudeHandler],
-    ["opencode", opencodeHandler],
-    ["codex", codexHandler],
-  ]);
+const cliHandlers: ReadonlyMap<CliType, CliHandler> = new Map<CliType, CliHandler>([
+  ["claude", claudeHandler],
+  ["opencode", opencodeHandler],
+  ["codex", codexHandler],
+]);
 
 const isCliType = (value: unknown): value is CliType => {
-  return (
-    typeof value === "string" &&
-    cliTypes.some((cliType) => cliType === value)
-  );
+  return typeof value === "string" && cliTypes.some((cliType) => cliType === value);
 };
 
 const resolveCliHandler = (value: unknown): CliHandler => {
@@ -1021,7 +1024,9 @@ A dynamic handler, object mapper, router, factory, or registry is complete only 
 <!-- engineering-rules:end -->
 
 ### Report back (mandatory)
+
 Finish every A2A task with `a2a_report_task_result` (or `a2a_update_task`); never only in your own tab, never leave it `working`. Lost track? `a2a_get_current_task`.
+
 - STATUS: completed | failed | input-required.
 - SUMMARY: at most 8 lines, outcome not transcript. Name each default as `ASSUMED:`.
 - FILES: path:line per changed or cited location.
@@ -1029,4 +1034,4 @@ Finish every A2A task with `a2a_report_task_result` (or `a2a_update_task`); neve
 - BLOCKERS: none, or options with a default (`a2a_ask_question`). Ask only when no safe, reversible default exists (destructive step, secret, product decision); otherwise assume and continue. Ask through the task only (`input-required`), never in your own tab or with a question tool: the orchestrator shows it to the user. A blocking choice from a tool or provider is relayed complete: every question, label, description and allowed answer.
 - Lease: woken by an `A2A:` prompt, your lease is renewed for you: never call `a2a_heartbeat_task`. Only for a task you picked up yourself, call it about every 15 s until you ask (`input-required`) or finish.
 - Chat reply: exactly one lowercase token, `send` | `updated` | `done` | `failed`, and nothing else; everything else via A2A.
-Deliverable in the artifact. Delegate with your own name as `from`; never loop (stop after two failures); no secrets.
+  Deliverable in the artifact. Delegate with your own name as `from`; never loop (stop after two failures); no secrets.

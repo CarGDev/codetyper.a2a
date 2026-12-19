@@ -15,7 +15,7 @@ Arguments: `$ARGUMENTS`
      `a2a_send_message {from:"orchestrator", taskId:"<id>", text:"<the user's words, VERBATIM>"}`.
    - Several are waiting: send it to the task it names or clearly answers; if that is not clear, show the questions
      and ask which one it is for.
-   A requester reply re-opens the task for its agent.
+     A requester reply re-opens the task for its agent.
 3. With no `$ARGUMENTS`: show each waiting task with its whole question, every option and the suggested default,
    then stop. The user may reply in plain text.
 

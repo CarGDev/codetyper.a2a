@@ -10,9 +10,7 @@ export default Plugin.define({
     const dispose = context.ui.slot({
       append: "sidebar.content",
       render: ({ sessionID }: any) => {
-        const agentID = createMemo(
-          () => context.data.session.get(sessionID)?.agent,
-        );
+        const agentID = createMemo(() => context.data.session.get(sessionID)?.agent);
 
         const [agent] = createResource(agentID, async (id) => {
           const result = await context.client.agent.get({ agentID: id });
@@ -30,8 +28,7 @@ export default Plugin.define({
                 <For each={ACTIONS}>
                   {(item) => (
                     <text>
-                      {EFFECT_MARK[resolveEffect(a(), item.action)]}{" "}
-                      {item.label}
+                      {EFFECT_MARK[resolveEffect(a(), item.action)]} {item.label}
                     </text>
                   )}
                 </For>

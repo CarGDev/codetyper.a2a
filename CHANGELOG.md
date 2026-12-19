@@ -404,7 +404,7 @@ The harness asks less, spends less on small work and keeps every tab with the ag
   builds warn about it. Plugin registration waits until every runtime package is on disk, and `opencode.jsonc` is
   replaced atomically.
 - `init` installs the plugin's dependencies with `npm ci --omit=dev` (fallback `bun install --frozen-lockfile
-  --production`), skips the install when they are present, and adds the absolute plugin path to the `plugins` array
+--production`), skips the install when they are present, and adds the absolute plugin path to the `plugins` array
   of `opencode.jsonc` (backup `opencode.jsonc.bak-a2a`). A file with comments is left untouched and the snippet is
   printed. When both package managers fail, nothing is registered and the manual command is printed.
 
@@ -438,7 +438,7 @@ The harness asks less, spends less on small work and keeps every tab with the ag
   half-done state without regenerating, refuses a full list (`identity reissue`) and refuses symlinked or loosely
   permissioned folders. `identity reissue <agent> [--yes]` rotates a key (previous kid kept as the second key, old key
   backed up 0600, at most 5 backups) and `identity disable [--yes]` moves the list away (legacy trust; `init --identity
-  --yes` rebuilds it from the kept keys). All writers take `auth/.lock`; key buffers are zeroed after use; nothing but key
+--yes` rebuilds it from the kept keys). All writers take `auth/.lock`; key buffers are zeroed after use; nothing but key
   ids is ever printed. New direct dependency `sha2` (already in the lock through ed25519-dalek; lock change: one line in
   the package's dependency list). Minting credentials (U6) is not part of this: with a list but no minted credential
   every connection is `Enforced(None)`.
@@ -515,7 +515,7 @@ The harness asks less, spends less on small work and keeps every tab with the ag
   `codetypera2a usage --json` defensively (odd input hides the meter, an error shows a fixed `usage: settings invalid`, a
   ledger warning adds a fixed marker, text cut to 60 chars with control characters and ANSI removed) and schedules the call:
   at most one process in flight, one call per 30 s, 3 s timeout (killed), last good value kept 5 minutes. `panels.tsx` appends
-  it after the existing status with ` · `. README, INSTALL and SECURITY describe it (tokens, not credits; hub-registered
+  it after the existing status with `·`. README, INSTALL and SECURITY describe it (tokens, not credits; hub-registered
   sessions only; first-sighting rule; opencode only). `tests/plugin_usage.rs` pins the wiring and that no network or auth read exists.
 
 - **Token meter dispatcher feed (item 2, U4).** A new tick stage, `usage feed` (`src/dispatcher/usage_feed.rs`), feeds the
@@ -548,13 +548,13 @@ The harness asks less, spends less on small work and keeps every tab with the ag
   reported for one provider in the current cycle: `usage [--json] [--set key=value]`. Text: the meter line, `level:`
   and the line "counts tokens reported by opencode for provider <p>; these are not Copilot billing credits"; `--json` is a
   stable object (`enabled, provider, budgetTokens, resetDay, warnAt, alertAt, cycleStart, nextReset, usedTokens, level, text,
-  hidden, warn, error`) that also answers, with `error`, when the settings file is bad (exit 1). Settings are in
+hidden, warn, error`) that also answers, with `error`, when the settings file is bad (exit 1). Settings are in
   `<runtime-home>/usage.json` (read with a 64 KiB cap, strict JSON, no repeated or unknown keys, validated; a symlink is
   refused; a missing file is the defaults, the meter off). `--set budget|reset_day|enabled|provider|warn_at|alert_at=VALUE`
   (each key once) validates the whole new setting, then writes atomically with mode 0600 after a `usage.json.bak-<UTC>` copy;
   an invalid value is exit 2 and nothing is written. The read path never creates a file or folder, never quarantines
   (corrupt lines are only counted and shown as a warning) and waits at most 2 s for the ledger lock (`ledger is busy, try
-  again`). The local UTC offset is read once from the system (`TZ` honoured); `A2A_USAGE_NOW` replaces the clock for tests.
+again`). The local UTC offset is read once from the system (`TZ` honoured); `A2A_USAGE_NOW` replaces the clock for tests.
   `doctor` gains `usage-meter` (appended last; PASS off/on, WARN for an invalid settings file). Nothing feeds the ledger yet.
 
 - **Policy migration, last re-check findings (U6c).** The automatic additions are now an explicit allow-list
@@ -792,7 +792,7 @@ The harness asks less, spends less on small work and keeps every tab with the ag
   defaults. The size table of `tests/agents_slim.rs` was re-baselined for `summarizer` (3,947 to 3,970) and `doc-lookup`
   (3,566 to 3,585) because their `tools` maps gained the off lines.
 - **Dependencies and dead letters are visible and explained (U6).** `oc status` already prints `BLOCKED: n task(s)
-  waiting for dependencies, oldest ...`, `DEAD-LETTER` and `DELIVERY RETRIES`; `help` and `oc --help` now say so, and
+waiting for dependencies, oldest ...`, `DEAD-LETTER` and `DELIVERY RETRIES`; `help` and `oc --help` now say so, and
   `help` names `send_message`'s `blockedBy`. The orchestrator template (only that one) gains a three-bullet block: how
   to create dependent tasks with `blockedBy`, that an `input-required` task with a `dead_letter:` message means delivery
   failed 3 times and the orchestrator replies on it to retry (or cancels it), and that a lease re-dispatch is automatic.
@@ -805,14 +805,14 @@ The harness asks less, spends less on small work and keeps every tab with the ag
   is now ended by the age of its streak (35 minutes) instead of being reclaimed for ever; a failed history note writes
   a fixed phrase into the event, not the raw error; the retry-delay comment states its real cap. Documented (and
   tested): the lease retry is one per task lifetime, a requester reply renews the delivery budget but not that retry.
-- **Review fixes for the delivery budget (U5b).** *A lease re-dispatch is no longer a unit:* before, one lease expiry
+- **Review fixes for the delivery budget (U5b).** _A lease re-dispatch is no longer a unit:_ before, one lease expiry
   cost two units (the re-dispatch and the delivery after it), so a task with two deliveries used could be dead-lettered
   "after 3 attempts" with the third prompt never sent. A unit is now exactly one claimed delivery; the re-dispatch only
-  needs one to be left, the "retry once" rule is unchanged, and a task never gets more than 3 prompts. *Busy sessions:*
+  needs one to be left, the "retry once" rule is unchanged, and a task never gets more than 3 prompts. _Busy sessions:_
   a busy assignee session is looked at again after 5 s, 10 s, ... up to 60 s (it was every tick), writes one `busy` event
   per 10 minutes, never changes the count, and after 30 minutes of it the nudge ends as a dead letter (`session busy`).
-  *No raw error text:* events, task messages and `last_error` of both assignee and requester wake-ups now carry fixed
-  reason classes only (the raw text stays in the dispatcher log). *Dead letter:* the text says "after 3 delivery
+  _No raw error text:_ events, task messages and `last_error` of both assignee and requester wake-ups now carry fixed
+  reason classes only (the raw text stays in the dispatcher log). _Dead letter:_ the text says "after 3 delivery
   attempts (some may not have been confirmed)" (a dispatcher that dies between claim and send leaves a unit spent);
   the `dead_letter` event is written before the message, once per nudge, so it exists even when a damaged history
   keeps the message from being posted. `DISPATCH_RETRY_BASE_MS` is clamped to one hour and the time arithmetic cannot
@@ -831,19 +831,19 @@ The harness asks less, spends less on small work and keeps every tab with the ag
   more then failed with the requester woken once; a heartbeating agent is never touched across three lease lengths; a
   hop-capped context fails at expiry without a second send; a question is never swept; a mid-turn session keeps the task
   until the cap and is then failed as stalled. Earlier entries below that name 600 s describe the interim default.
-- **Review fixes for the dependency release and the tick (R4).** *Hub:* the cycle/depth walk of `blockedBy` treats every
+- **Review fixes for the dependency release and the tick (R4).** _Hub:_ the cycle/depth walk of `blockedBy` treats every
   task the caller may not see as a leaf, so the depth, size or cycles of a hidden graph cannot be learned even through a
-  visible dependency; `is_blocked` only applies to open tasks, so a finished blocked task answers "terminal". *Release
-  stage:* the SQL for waiting, ready, orphaned and self-dependent tasks lives in one place (`hub/server_deps.rs`); a
+  visible dependency; `is_blocked` only applies to open tasks, so a finished blocked task answers "terminal". _Release
+  stage:_ the SQL for waiting, ready, orphaned and self-dependent tasks lives in one place (`hub/server_deps.rs`); a
   waiting task whose dependency rows are all gone is released explicitly (`dep_released`, detail `no dependencies
-  left`), a stored self-dependency fails the task as `invalid dependency` (`dep_invalid`), a task somebody already
-  claimed is never released or failed, and a failed context lookup is an error instead of a blank. *Tick:* if the
+left`), a stored self-dependency fails the task as `invalid dependency` (`dep_invalid`), a task somebody already
+  claimed is never released or failed, and a failed context lookup is an error instead of a blank. _Tick:_ if the
   rollback after a caught panic fails, the error is reported and the connection is replaced so later stages keep
-  working. *Tests:* the spawn helpers of `trace`, `eval`, `dispatcher_once`, `claude_dispatcher` and `oc_cancel` start
+  working. _Tests:_ the spawn helpers of `trace`, `eval`, `dispatcher_once`, `claude_dispatcher` and `oc_cancel` start
   the child from an empty environment (a `CLAUDE_BIN`, `DISPATCH_BACKEND*` or credential variable in the developer's
   shell no longer reaches it; shared helper `tests/common::isolate`, checked by `tests/spawn_env.rs`); the release race
   test now makes two threads attempt every row together.
-- **Delivery retries rewritten around one shared dispatch budget (U5).** *Behaviour change:* a wake-up of an assignee
+- **Delivery retries rewritten around one shared dispatch budget (U5).** _Behaviour change:_ a wake-up of an assignee
   is now tried at most 3 times, 5 s and then 30 s apart (it was 5 attempts, 5 s x3 growing to 2 min; `DISPATCH_RETRY_BASE_MS`
   still scales the schedule, default 5000). The attempt is counted in `tasks.dispatch_attempts` in the same immediate
   transaction that claims the nudge (a lost race or a failed claim counts nothing; a busy session gives the attempt
@@ -854,18 +854,18 @@ The harness asks less, spends less on small work and keeps every tab with the ag
   event, and the requester decides; only a requester's reply on the task (hub reply path) resets the budget to 0.
   Requester wake-ups and the pending flow keep their own rules (`REQUESTER_MAX_ATTEMPTS`) and never touch the count.
   `oc status` adds `DEAD-LETTER` and `DELIVERY RETRIES` counts. New file `dispatcher/delivery_budget.rs`.
-- **Review fixes for `blockedBy` and the tick (R3).** *Hub:* `update_task` refuses a task that waits for its
+- **Review fixes for `blockedBy` and the tick (R3).** _Hub:_ `update_task` refuses a task that waits for its
   dependencies (it could be moved to `working` or completed before they finish); `blockedBy` on a reply is an error;
   creation now checks that every listed id exists and is visible (one identical error) BEFORE walking the stored graph,
   so the depth or size of a graph the caller may not see is never reported; a database error while reading edges or a
   task fails the creation with a generic internal error (nothing written) instead of passing the check, and the
   blocked guards fail closed; top-level `blockedBy: null` falls through to `data.blockedBy`; `annotate` is one indexed
   query of at most 20 rows. The visibility rule is documented as who may CREATE dependents, not as a read boundary
-  (the hub has no caller identity on reads); real read scoping waits for the identity hardening unit. *Dispatcher:* a
+  (the hub has no caller identity on reads); real read scoping waits for the identity hardening unit. _Dispatcher:_ a
   panic in a stage or in one nudge is caught, logged (once a minute) and the rest of the tick still runs, with any open
   transaction rolled back (the release has no `panic = "abort"`); the blocked-task log memory is keyed per database.
   `retry.rs` no longer overflows for `i64::MIN` and takes its text from `MAX_DISPATCH_ATTEMPTS`; `deps.rs` messages come
-  from `MAX_DEPS` and `MAX_DEPTH`. *Tests:* one failing and one panicking test per tick stage; `tests/trace.rs` and
+  from `MAX_DEPS` and `MAX_DEPTH`. _Tests:_ one failing and one panicking test per tick stage; `tests/trace.rs` and
   `oc eval` run with a `PATH` that holds only their opencode stub (checked), so no real opencode, claude or tmux is reachable.
 - **Dependency release and failure propagation (U4).** A new `dependencies` stage at the start of every tick
   (`dispatcher/release.rs`): a waiting task whose dependencies are all `completed` is released once (compare-and-set
@@ -885,11 +885,11 @@ The harness asks less, spends less on small work and keeps every tab with the ag
   `get_task` and `list_tasks` add `blockedBy` and `dependencyState` (`waiting`|`ready`|`none`). A blocked task is not
   listed in an assignee's `inbox`, cannot be claimed, and gets no assignee nudge from the dispatcher (named once in the
   log); requester nudges and the lease sweep are unchanged. Releasing a task when its dependencies finish is not
-  wired yet, so for now a blocked task waits. New file `hub/server_deps.rs`. *Tests:* `tests/trace.rs` and the `oc eval`
+  wired yet, so for now a blocked task waits. New file `hub/server_deps.rs`. _Tests:_ `tests/trace.rs` and the `oc eval`
   scenarios no longer use a fixed `/tmp/projx` (they create a project folder inside their own temporary folder) and set
   `HOME`, `CLAUDE_CONFIG_DIR` and `OPENCODE_CONFIG_DIR` to it, so they never read the real agent files; the eval waits
   allow 30 s instead of 10 s under load.
-- **Review fixes for the reopen step and the Claude token work (Dde).** *Pending rows:* every write to a pending
+- **Review fixes for the reopen step and the Claude token work (Dde).** _Pending rows:_ every write to a pending
   requester row is now guarded by its status, so a row that was ended (given up, or cancelled with `oc cancel`) can
   neither be spent for a reopen nor be put back to `pending`, and a row that is no longer live writes no event or note.
   A missing or unusable project folder now backs off 15 s, 30 s, 60 s, ... (it was a fixed 15 s), its `no_session` and
@@ -899,7 +899,7 @@ The harness asks less, spends less on small work and keeps every tab with the ag
   (`oc open-project` no longer resolves it again). The rule that the post-reopen wait outlasts the opener is a
   compile-time check in the product code (`reopen_flow.rs`, against `OPEN_TIMEOUT_MS`), not only in tests. A failed
   deferral of a broken row is logged (once a minute) instead of dropped. The reopen code moved to
-  `dispatcher/reopen_flow.rs` (`pending_flow.rs` is 284 lines). *Claude backend:* the session meta fails closed (a
+  `dispatcher/reopen_flow.rs` (`pending_flow.rs` is 284 lines). _Claude backend:_ the session meta fails closed (a
   lock that cannot be taken is an error the wake reports, never an unlocked read or write), is written through a
   temporary file and a rename, and the `.lock` files of sessions that are gone or untouched for 7 days are removed; a
   task whose conversation transcripts were lost is never sent back to the agent's shared session (after 8 replacements
@@ -914,7 +914,7 @@ The harness asks less, spends less on small work and keeps every tab with the ag
   modules, not wired yet: `dispatcher/retry.rs` (a budget of 3 dispatch attempts per task shared by deliveries and lease
   re-dispatches, backoff 5 s then 30 s, then a dead letter; waiting for a requester never spends it) and `hub/deps.rs`
   (dependency checks: no self-dependency, no duplicates, at most 20 dependencies, no cycle, chains of at most 50 levels).
-- **Review fixes for the Claude token work and the idle tab (TK1b).** *Claude backend:* a finished turn now writes the
+- **Review fixes for the Claude token work and the idle tab (TK1b).** _Claude backend:_ a finished turn now writes the
   session's meta file before its pid file goes (a wake that comes in between sees the run as busy instead of reading an
   old list), and the meta is read and updated under a per-session lock (`<session>.lock`). A remembered per-task
   conversation is resumed only while its transcript is still on disk; if Claude Code removed it the task gets the next
@@ -925,7 +925,7 @@ The harness asks less, spends less on small work and keeps every tab with the ag
   a hash of the full agent name (`a.b` and `a_b` no longer delete each other's file) and `.tmp` leftovers older than an
   hour are removed. With `DISPATCH_CLAUDE_MAX_TURNS=0` the turn-limit message names no number. The agent-file allow list
   methods moved to `dispatcher/claude_allowed.rs` and the meta handling to `claude_meta.rs`
-  (`claude_backend.rs` is 425 lines). *Idle tab and status:* a `time.updated` in the future is not recent; when the
+  (`claude_backend.rs` is 425 lines). _Idle tab and status:_ a `time.updated` in the future is not recent; when the
   session list of a folder comes back full (25) and no tab matched, one stderr line says a tab beyond it may be missed;
   `oc status` prints only the dispatcher's own pending reasons (anything else is `other`, control characters never
   reach the terminal) and ignores an unparseable `pending_since` when it computes the oldest age.
@@ -967,7 +967,7 @@ The harness asks less, spends less on small work and keeps every tab with the ag
   environment without credentials and a 90 s limit. Once per row (compare-and-set on `reopen_attempts`), at most 3 per
   folder per hour (counted from `reopen` events, which are written before the spawn so a crash cannot loop), never when
   the context is at its hop cap, when two sessions make the target ambiguous, for Claude results (reason `reopen not
-  available for claude`) or for a requester other than the orchestrator, and not if a session appears right before the
+available for claude`) or for a requester other than the orchestrator, and not if a session appears right before the
   spawn. A failed start is a `reopen_failed` event and is not retried. 30 s later the row is delivered, or ends as dead
   with `reopen did not produce a session`, the event `pending_gave_up` and a note in the task history. `DISPATCH_REOPEN=0`
   turns it off (reason `reopen disabled`). New code is in `dispatcher/reopen.rs` and `pending_flow.rs`.
@@ -1246,7 +1246,7 @@ visible, and `init` sets everything up in one command.
   an input that run `oc answer`), a one-line band above the prompt when the pane is not placed, and `/a2a` to toggle
   it. `init --claude` writes it to a local marketplace folder (`<claude dir>/a2a-marketplace/`) and enables it itself
   by running `claude plugin marketplace add` and `claude plugin install a2a-pane@codetypera2a --scope user --config
-  exe=<binary>` (skipped when done, `claude plugin update` when the version changed, a failure is one line with the
+exe=<binary>` (skipped when done, `claude plugin update` when the version changed, a failure is one line with the
   manual commands).
 - **`init` is one command that finishes the job.** Plain `codetypera2a init` (screen, `--yes`, no terminal) gives
   the same complete Claude Code setup as `init --claude`; `--claude` / `--opencode` only limit it. Reruns refresh

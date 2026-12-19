@@ -14,23 +14,23 @@ looks identical to any other failure until the agent reports it could not do the
 
 ### Sources (`src/hub/capabilities.rs:1-9`), never merged into one claim
 
-| Source | Where it comes from | Code |
-|---|---|---|
-| declared / denied | the `tools:` block of an agent file's frontmatter, read at hub start | `server_sessions.rs` |
-| reported | the tool list a session sends with `register_agent {availableTools}` | `capabilities.rs::store_report` |
-| reported (automatic, headless Claude only) | the allow-list a headless turn ran with | `Backend::granted_tools` |
-| (absent) | nobody declared, denied or reported it | status `unknown` |
+| Source                                     | Where it comes from                                                  | Code                            |
+| ------------------------------------------ | -------------------------------------------------------------------- | ------------------------------- |
+| declared / denied                          | the `tools:` block of an agent file's frontmatter, read at hub start | `server_sessions.rs`            |
+| reported                                   | the tool list a session sends with `register_agent {availableTools}` | `capabilities.rs::store_report` |
+| reported (automatic, headless Claude only) | the allow-list a headless turn ran with                              | `Backend::granted_tools`        |
+| (absent)                                   | nobody declared, denied or reported it                               | status `unknown`                |
 
 ### Status (`capabilities.rs:27-59`)
 
-| Status | Meaning | Blocks a strict assignment |
-|---|---|---|
-| Verified | a fresh session report lists it | no |
-| Declared | the agent's file allows it; no session confirmed it | no (unless `A2A_REQUIRE_VERIFIED_CAPABILITIES=1`) |
-| Stale | only a report older than `A2A_CAPABILITY_TTL_SECS` (default 86400 s) lists it | no |
-| Unknown | nothing is known either way | no |
-| Unavailable | a fresh session report exists and does not list it | yes |
-| Denied | the agent's file forbids it | yes |
+| Status      | Meaning                                                                       | Blocks a strict assignment                        |
+| ----------- | ----------------------------------------------------------------------------- | ------------------------------------------------- |
+| Verified    | a fresh session report lists it                                               | no                                                |
+| Declared    | the agent's file allows it; no session confirmed it                           | no (unless `A2A_REQUIRE_VERIFIED_CAPABILITIES=1`) |
+| Stale       | only a report older than `A2A_CAPABILITY_TTL_SECS` (default 86400 s) lists it | no                                                |
+| Unknown     | nothing is known either way                                                   | no                                                |
+| Unavailable | a fresh session report exists and does not list it                            | yes                                               |
+| Denied      | the agent's file forbids it                                                   | yes                                               |
 
 Denied always wins over availability: a tool being available is not the same as having permission to use it.
 
@@ -46,11 +46,11 @@ id, in either spelling).
 
 ### Policies on `send_message` (`capabilities.rs:22`, enforced in `recover_ops.rs` and the send path)
 
-| Policy | Behavior |
-|---|---|
+| Policy           | Behavior                                                                                       |
+| ---------------- | ---------------------------------------------------------------------------------------------- |
 | strict (default) | refuses an agent known to lack a required capability; creates no task; names compatible agents |
-| auto | the hub picks a qualifying agent itself; `to` may be omitted |
-| prefer | only reports the check; the named agent is used regardless |
+| auto             | the hub picks a qualifying agent itself; `to` may be omitted                                   |
+| prefer           | only reports the check; the named agent is used regardless                                     |
 
 `A2A_REQUIRE_VERIFIED_CAPABILITIES=1` makes `qualifies` require `Verified` status for automatic routing;
 `Declared` alone is then not enough.

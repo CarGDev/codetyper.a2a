@@ -13,11 +13,7 @@ import { spawn } from "node:child_process";
 import { a2aBin, tabsFile } from "./src/runtime-home.ts";
 
 const sameProject = (dir: string, cwd: string): boolean => {
-  return (
-    cwd === dir ||
-    cwd.startsWith(dir + path.sep) ||
-    dir.startsWith(cwd + path.sep)
-  );
+  return cwd === dir || cwd.startsWith(dir + path.sep) || dir.startsWith(cwd + path.sep);
 };
 
 export default Plugin.define({
@@ -28,11 +24,10 @@ export default Plugin.define({
     try {
       // `--client` counts this TUI as a running opencode; the cleanup below ends everything when the
       // last one exits
-      const child = spawn(
-        a2aBin(),
-        ["oc", "ensure", "--client", String(process.pid)],
-        { stdio: "ignore", detached: true },
-      );
+      const child = spawn(a2aBin(), ["oc", "ensure", "--client", String(process.pid)], {
+        stdio: "ignore",
+        detached: true,
+      });
       child.on("error", () => {});
       child.unref();
     } catch {
@@ -96,11 +91,7 @@ export default Plugin.define({
           } catch {
             continue;
           }
-          if (
-            !msg.sessionID ||
-            !msg.directory ||
-            !sameProject(String(msg.directory), process.cwd())
-          ) {
+          if (!msg.sessionID || !msg.directory || !sameProject(String(msg.directory), process.cwd())) {
             continue;
           }
           context.ui.tabs.open(msg.sessionID);
@@ -126,11 +117,10 @@ export default Plugin.define({
       // opencode is closing: cancel open tasks, stop running turns and the dispatcher, unless another
       // opencode is still running (A2A_KEEP_RUNNING=1 keeps everything)
       try {
-        const child = spawn(
-          a2aBin(),
-          ["oc", "shutdown", "--client", String(process.pid)],
-          { stdio: "ignore", detached: true },
-        );
+        const child = spawn(a2aBin(), ["oc", "shutdown", "--client", String(process.pid)], {
+          stdio: "ignore",
+          detached: true,
+        });
         child.on("error", () => {});
         child.unref();
       } catch {

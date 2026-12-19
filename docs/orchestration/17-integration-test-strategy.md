@@ -138,7 +138,7 @@ flowchart TD
 - `tests/claude_dispatcher.rs` is the one test file in this list that drives an actual headless `claude -p`
   process (via a stubbed CLI script), so it is the closest thing to an end-to-end backend test in the suite.
 - `src/store/tests.rs`'s `direct_sql_does_not_spread` is a ratchet, not a scenario test: it fails the build if the
-  amount of direct SQL in legacy hub handlers or the dispatcher goes *up*, which is how the persistence-layering
+  amount of direct SQL in legacy hub handlers or the dispatcher goes _up_, which is how the persistence-layering
   migration (document 21) is kept from regressing silently.
 
 ## Failure scenarios
@@ -162,7 +162,7 @@ Full suite at the time of writing: 49 test binaries, 1,522 tests, 0 failed (`car
   interactive Claude Code session.
 - A dispatcher process crash occurring exactly between the lease sweep's pre-transaction backend lookup
   (`sweep_task_hooked`'s `between_read_and_change()` hook, `src/dispatcher/lease_sweep.rs:159`) and its
-  `BEGIN IMMEDIATE` — the hook lets a test land *something* in that window, but not a real process kill.
+  `BEGIN IMMEDIATE` — the hook lets a test land _something_ in that window, but not a real process kill.
 - The database reported as "temporarily busy" (`SQLITE_BUSY`) under real multi-process contention — tests exercise
   the SQL logic directly, not concurrent OS processes racing against `busy_timeout`.
 - The opencode last-reply shape (`src/opencode/reply.rs`) against a live opencode server: unit-tested against

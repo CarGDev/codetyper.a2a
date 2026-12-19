@@ -1,13 +1,6 @@
 import { expect, test } from "claude-code/testing";
 
-import {
-  clip,
-  logRows,
-  parse,
-  sorted,
-  summary,
-  viewArg,
-} from "./hooks/model";
+import { clip, logRows, parse, sorted, summary, viewArg } from "./hooks/model";
 
 const task = (short: string, state: string) => ({
   id: short,
@@ -63,10 +56,6 @@ test("running tasks share the rows, never under ten each, and /a2a takes two vie
   expect(logRows(60, 2)).toBe(26);
   expect(logRows(20, 4)).toBe(10);
   expect(logRows(60, 0)).toBe(56);
-  expect([viewArg(""), viewArg(" compact "), viewArg("verbose")]).toEqual([
-    "toggle",
-    "compact",
-    "verbose",
-  ]);
+  expect([viewArg(""), viewArg(" compact "), viewArg("verbose")]).toEqual(["toggle", "compact", "verbose"]);
   expect(viewArg("__proto__")).toBeNull();
 });

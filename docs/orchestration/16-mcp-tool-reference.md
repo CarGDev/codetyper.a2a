@@ -120,16 +120,16 @@ their state), `tree` (the whole context, nested under parents), `trace` (the wor
 
 See document 14 for the authorization checks each tool enforces. In addition:
 
-| Scenario | Behavior |
-|---|---|
-| `report_task_result {outcome: "completed", blockers: [...]}` | Refused: "a completed result has no blockers". |
-| `report_task_result {outcome: "failed", blockers: []}` | Refused: needs at least one blocker with a code. |
-| `report_task_result {outcome: "input_required"}` with no `question`/decision blocker | Refused. |
-| A list argument (`files`, `evidence`, `blockers`, `artifacts`) over 200 entries | Refused, never truncated. |
-| `ask_question` with the same question text already open on the task | Same `questionId`, `duplicate: true`. |
-| `send_message` with an `idempotencyKey` already used by the same `from` | Returns the existing task, `duplicate`. |
-| `verify_task` called by the task's own assignee | Refused: "nobody verifies their own work" (document 14). |
-| `wait_for_answer`/`wait_for_tasks` with `timeoutSecs` past the maximum | Clamped to 50 s, not refused. |
+| Scenario                                                                             | Behavior                                                 |
+| ------------------------------------------------------------------------------------ | -------------------------------------------------------- |
+| `report_task_result {outcome: "completed", blockers: [...]}`                         | Refused: "a completed result has no blockers".           |
+| `report_task_result {outcome: "failed", blockers: []}`                               | Refused: needs at least one blocker with a code.         |
+| `report_task_result {outcome: "input_required"}` with no `question`/decision blocker | Refused.                                                 |
+| A list argument (`files`, `evidence`, `blockers`, `artifacts`) over 200 entries      | Refused, never truncated.                                |
+| `ask_question` with the same question text already open on the task                  | Same `questionId`, `duplicate: true`.                    |
+| `send_message` with an `idempotencyKey` already used by the same `from`              | Returns the existing task, `duplicate`.                  |
+| `verify_task` called by the task's own assignee                                      | Refused: "nobody verifies their own work" (document 14). |
+| `wait_for_answer`/`wait_for_tasks` with `timeoutSecs` past the maximum               | Clamped to 50 s, not refused.                            |
 
 ## Verification
 
@@ -153,11 +153,11 @@ See document 14 for the authorization checks each tool enforces. In addition:
 `update_task` with a free-text `STATUS:`/`SUMMARY:` message in its `text` field still works unchanged. The mapping
 to the typed tool:
 
-| Legacy `update_task` usage | Equivalent `report_task_result` |
-|---|---|
-| `state: "completed"`, `text: "STATUS: completed\nSUMMARY: ..."` | `outcome: "completed"`, `summary` |
-| `state: "failed"`, `text: "STATUS: failed\n...\nBLOCKERS:\n- CODE: ..."` | `outcome: "failed"`, `blockers: [...]` |
-| `state: "input-required"`, `text` holding a question | `outcome: "input_required"`, `question` |
+| Legacy `update_task` usage                                               | Equivalent `report_task_result`         |
+| ------------------------------------------------------------------------ | --------------------------------------- |
+| `state: "completed"`, `text: "STATUS: completed\nSUMMARY: ..."`          | `outcome: "completed"`, `summary`       |
+| `state: "failed"`, `text: "STATUS: failed\n...\nBLOCKERS:\n- CODE: ..."` | `outcome: "failed"`, `blockers: [...]`  |
+| `state: "input-required"`, `text` holding a question                     | `outcome: "input_required"`, `question` |
 
 `report_task_result` is preferred because it is structured (a failure's code decides recovery automatically,
 document 13), validated, and redacted (document 14), and it is the only path that moves a task into `verifying`

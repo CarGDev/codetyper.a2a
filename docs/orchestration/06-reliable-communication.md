@@ -117,7 +117,7 @@ stateDiagram-v2
 
 - The nudge key is `<task id>:<status message id>:<kind>`, so a new status message on the same task is a new,
   distinct nudge rather than a retry of the old one; `delivery_attempts`/`message_receipts` inherit that key.
-- `remind_unacknowledged` only re-arms the nudge of the task's *current* message: an older, superseded
+- `remind_unacknowledged` only re-arms the nudge of the task's _current_ message: an older, superseded
   notification is never resent.
 - A requester nudge that keeps running out of claims (not just failing delivery) is given up after
   `NUDGE_MAX_ATTEMPTS` (5); an assignee delivery instead follows the shared dispatch budget (`delivery_budget.rs`).

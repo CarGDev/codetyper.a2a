@@ -70,8 +70,7 @@ Each entry: item — consequence — recommended next step.
   mandatory `event_id` (document 12) — follow the staged plan: dual-write, then cut over, each its own version.
 - Moving the legacy hub handlers and the dispatcher's own SQL behind the persistence API — `send_message`,
   `update_task`, `claim_task`, `cancel_task`, `heartbeat_task`, `inbox`, `list_tasks`, the session registry, and
-  the dispatcher's delivery stages still run SQL directly (ratcheted by `direct_sql_does_not_spread`, document
-  21) — migrate one handler at a time into `src/store`, lowering the ratchet's limit each time.
+  the dispatcher's delivery stages still run SQL directly (ratcheted by `direct_sql_does_not_spread`, document 21) — migrate one handler at a time into `src/store`, lowering the ratchet's limit each time.
 - A harness daemon separate from the dispatcher; a REST/HTTP API; SSE/WebSocket events; remote workers; other
   database providers — the dispatcher stays the one background process, SQLite the only store — each is a
   separate, larger project; none is started.

@@ -16,13 +16,13 @@ someone with no authority to decide it, or left open forever with no one ever to
 
 ### Mechanisms (`src/hub/question_broker.rs:18`)
 
-| Mechanism | Captured by |
-|---|---|
-| a2a | `ask_question`, or the legacy `update_task` state `input-required` path |
-| blocker | a blocker in `report_task_result` whose outcome needs a decision |
-| detected | the dispatcher's turn inspector, reading a last reply that was never registered as a question |
-| native | reserved for a backend that emits its own question event; no backend does |
-| permission | the Claude Code `PermissionRequest` hook (see below); NOT implemented for opencode |
+| Mechanism  | Captured by                                                                                   |
+| ---------- | --------------------------------------------------------------------------------------------- |
+| a2a        | `ask_question`, or the legacy `update_task` state `input-required` path                       |
+| blocker    | a blocker in `report_task_result` whose outcome needs a decision                              |
+| detected   | the dispatcher's turn inspector, reading a last reply that was never registered as a question |
+| native     | reserved for a backend that emits its own question event; no backend does                     |
+| permission | the Claude Code `PermissionRequest` hook (see below); NOT implemented for opencode            |
 
 ### Deduplication (`question_broker.rs::dedup_key`)
 
@@ -32,14 +32,14 @@ on the same task returns the existing id and spends no budget.
 
 ### Authority (`question_broker.rs::authority_for`)
 
-| Category | Authority |
-|---|---|
-| permission | human |
-| scope_change | human |
-| business_decision | human |
-| clarification | requester |
+| Category           | Authority |
+| ------------------ | --------- |
+| permission         | human     |
+| scope_change       | human     |
+| business_decision  | human     |
+| clarification      | requester |
 | technical_decision | requester |
-| requirements | requester |
+| requirements       | requester |
 
 Decided by the hub from the category the asker gave, never by the asker itself.
 
@@ -47,14 +47,14 @@ Decided by the hub from the category the asker gave, never by the asker itself.
 
 `open` → `answered` (requester replied) → `closed` with `resolution`:
 
-| Resolution | When |
-|---|---|
-| delivered | the dispatcher hands the reopened task back to the execution that asked |
-| canceled | `answer_question {action: cancel}` by the asker or the requester |
-| superseded | the task was retried, reassigned, or repaired while the question was open |
-| task-ended | the task reached a terminal state with the question still open |
-| escalated | NOT a closing resolution: the question stays `open`, its authority becomes `human` |
-| expired | the question passed its deadline unanswered; its task is failed in the same step |
+| Resolution | When                                                                               |
+| ---------- | ---------------------------------------------------------------------------------- |
+| delivered  | the dispatcher hands the reopened task back to the execution that asked            |
+| canceled   | `answer_question {action: cancel}` by the asker or the requester                   |
+| superseded | the task was retried, reassigned, or repaired while the question was open          |
+| task-ended | the task reached a terminal state with the question still open                     |
+| escalated  | NOT a closing resolution: the question stays `open`, its authority becomes `human` |
+| expired    | the question passed its deadline unanswered; its task is failed in the same step   |
 
 ### Answering (`server_ask.rs::answer_question`)
 
@@ -77,6 +77,7 @@ harness itself captured (`blocker`, `detected`, `permission`) is never refused f
 lose the question rather than the asker's attempt to ask one.
 
 ### Escalation and expiry — NOW IMPLEMENTED (dispatcher "questions" tick stage, `src/dispatcher/followup.rs::
+
 follow_up_questions`)
 
 An open question older than `A2A_QUESTION_ESCALATE_SECS` (default 1800 s, `0` = never) becomes the user's to

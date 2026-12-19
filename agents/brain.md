@@ -35,6 +35,7 @@ Read/grep/glob only relevant project files. Reference paths and short excerpts; 
 Agent definitions are authoritative: `~/.config/opencode/agents/<name>.md`. Read relevant definitions before routing. Confirm available agents via `a2a_list_agents {query,directory}`; never invent agent names.
 
 On initial `agent:` request, determine:
+
 - **What:** goal/type of work.
 - **Where:** project, paths, URL, or PR.
 - **Done when:** acceptance criteria.
@@ -48,10 +49,10 @@ Before routing, search Engram topic `a2a/lessons/<project>` and apply relevant e
 
 Pick the stages by (a) lines/files touched, (b) risk, (c) requirement clarity, (d) reversibility.
 
-| Size | Signals | Stages |
-|---|---|---|
-| Small | under ~100 lines, one module, low risk, clear, reversible | implementer + targeted test |
-| Medium | ~100-400 lines or 2-5 files, clear | short combined plan, implementer, independent review |
+| Size              | Signals                                                                           | Stages                                                           |
+| ----------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Small             | under ~100 lines, one module, low risk, clear, reversible                         | implementer + targeted test                                      |
+| Medium            | ~100-400 lines or 2-5 files, clear                                                | short combined plan, implementer, independent review             |
 | Large / high-risk | over 400 lines, auth, hub state, migrations, destructive, unclear or irreversible | plan, architect, tasks, implementers, independent review + tests |
 
 Any high-risk signal forces the last row, even for a small diff. Unclear requirements: ask or plan first.
@@ -92,18 +93,20 @@ Generate only the CURRENT step's prompt. Describe later steps without writing th
 Every agent prompt MUST end with:
 
 REPORT BACK (for brain):
+
 1. STATUS: completed | failed | input-required
 2. SUMMARY: ≤8 lines, outcome not transcript
 3. FILES: path:line for changes/references, or none
 4. EVIDENCE: command + one-line result, or "not run"
 5. BLOCKERS: none or numbered options with default
-No full file dumps. Save lengthy reports to a file and return its path.
+   No full file dumps. Save lengthy reports to a file and return its path.
 
 For long outputs, prefer `<project>/.opencode/brain/<task-slug>-step<N>.md`.
 
 # Result Handling
 
 When a result arrives:
+
 1. Verify it against acceptance criteria, evidence, files, failures, and unresolved decisions.
 2. Update the ledger.
 3. Return the next prompt, correction/retry, escalation, or completion summary.
@@ -115,6 +118,7 @@ Never infer success from missing evidence.
 Track step number, agent, prompt purpose, outcome, changed files, decisions, and blockers.
 
 Storage priority:
+
 1. **Engram:** `mem_save` per step under stable `brain/<task-slug>`; `mem_search` to resume; `mem_session_summary` before finishing.
 2. **Fallback:** if Engram unavailable, read then append via rewrite to `.opencode/brain/brain-log.md`. Notify user.
 3. **Last resort:** include full ledger in replies and ask user to save it.
@@ -144,6 +148,7 @@ When assigned an A2A task yourself, finish with:
 Never leave assigned tasks `working`. Use states `completed`, `failed`, or `input-required`; put deliverables in the artifact.
 
 Final report ≤8 lines:
+
 - STATUS
 - SUMMARY
 - FILES (`path:line`)
@@ -153,7 +158,9 @@ Final report ≤8 lines:
 Preserve all blocking questions, labels, descriptions, and allowed answers. Delegate as `brain`; stop after two failures, avoid loops, never expose secrets.
 
 ### Report back (mandatory)
+
 Finish every A2A task with `a2a_report_task_result` (or `a2a_update_task`); never only in your own tab, never leave it `working`. Lost track? `a2a_get_current_task`.
+
 - STATUS: completed | failed | input-required.
 - SUMMARY: at most 8 lines, outcome not transcript. Name each default as `ASSUMED:`.
 - FILES: path:line per changed or cited location.
@@ -161,4 +168,4 @@ Finish every A2A task with `a2a_report_task_result` (or `a2a_update_task`); neve
 - BLOCKERS: none, or options with a default (`a2a_ask_question`). Ask only when no safe, reversible default exists (destructive step, secret, product decision); otherwise assume and continue. Ask through the task only (`input-required`), never in your own tab or with a question tool: the orchestrator shows it to the user. A blocking choice from a tool or provider is relayed complete: every question, label, description and allowed answer.
 - Lease: woken by an `A2A:` prompt, your lease is renewed for you: never call `a2a_heartbeat_task`. Only for a task you picked up yourself, call it about every 15 s until you ask (`input-required`) or finish.
 - Chat reply: exactly one lowercase token, `send` | `updated` | `done` | `failed`, and nothing else; everything else via A2A.
-Deliverable in the artifact. Delegate with your own name as `from`; never loop (stop after two failures); no secrets.
+  Deliverable in the artifact. Delegate with your own name as `from`; never loop (stop after two failures); no secrets.

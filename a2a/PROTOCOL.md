@@ -9,28 +9,28 @@ opencode window.
 
 ## Tools (shown to you as `a2a_<name>`)
 
-| Tool                      | Use                                                                                          |
-| ------------------------- | -------------------------------------------------------------------------------------------- |
-| `register_agent`          | publish/update your AgentCard (all `agents/*.md` are auto-registered)                        |
-| `list_agents`             | every agent opencode has (built-in, yours, project, plugin) + registered; filter by text. Any listed agent can be an assignee |
-| `send_message`            | no `taskId`: create a Task for `to` (or `any`). With `taskId`: reply on it                   |
-| `inbox`                   | `as:"assignee"` (default): work waiting for you. `as:"requester"`: updates on tasks you sent |
-| `get_task` / `list_tasks` | read a task (status, history, artifacts) / filter by contextId, state, from, to              |
-| `claim_task`              | take a task before working on it; atomic (one winner). Required for tasks sent to `any`      |
-| `heartbeat_task`          | claiming owner only: renew the lease of a working task (about every 15 s); nothing else changes, not even `version` or `updated_at` |
-| `update_task`             | assignee only: ask a question, finish, attach an artifact; optional `expectedVersion`; while the task stays `submitted`/`working` it also renews the lease, and it clears it when the task waits or ends |
-| `cancel_task`             | requester or assignee                                                                        |
-| `get_current_task`        | lost track? returns your open task, its execution, the requester, the whole brief, added requirements, any open question, and the tasks you delegated |
-| `report_task_result`      | assignee only: finish or block with a typed result (`outcome`, `summary`, `files`, `evidence`, `blockers` with a failure `code`, `artifacts`, `sideEffects`); the hub routes it and decides any recovery. `taskId` is optional when you have one open task |
-| `ask_question`            | assignee only: a structured question (`options`, `recommendedOptionId`, `category`); parks the task; the answer arrives as a new prompt |
-| `answer_question`         | requester only: `answer` and/or `optionId`; `action: escalate \| cancel`; a question whose authority is `human` needs `userConfirmed: true` |
-| `get_questions`           | questions whole, by `questionId` or filter (`agent` = requester, `taskId`, `contextId`, `state`)  |
-| `retry_task` / `reassign_task` | requester only: reopen a failed or stuck task as a new execution attempt (same task, brief, requirements, history). Budgeted; after reported side effects pass `inspected: true` |
-| `ack_event`               | requester only: confirm a notification (`eventId` of an inbox notice, or `taskId`); optional `resolution` |
-| `verify_task`             | requester only: settle the acceptance criteria of a task in `verifying` (`results: [{criterionId, status: passed \| failed \| waived, evidence}]`); the assignee can never verify its own work |
-| `create_checkpoint`       | requester or assignee: save `summary`, `completedSteps`, `remainingSteps`, `evidence`; `get_current_task` returns the newest |
-| `publish_artifact` / `get_artifact` | assignee: publish a version of a named artifact (earlier versions stay) / read the list, the current version or a given `version` |
-| `wait_for_answer` / `wait_for_tasks` | wait, bounded (`timeoutSecs`, default 20, at most 50), for an answer / for tasks you sent; a timeout is a normal reply and loses nothing |
+| Tool                                 | Use                                                                                                                                                                                                                                                        |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `register_agent`                     | publish/update your AgentCard (all `agents/*.md` are auto-registered)                                                                                                                                                                                      |
+| `list_agents`                        | every agent opencode has (built-in, yours, project, plugin) + registered; filter by text. Any listed agent can be an assignee                                                                                                                              |
+| `send_message`                       | no `taskId`: create a Task for `to` (or `any`). With `taskId`: reply on it                                                                                                                                                                                 |
+| `inbox`                              | `as:"assignee"` (default): work waiting for you. `as:"requester"`: updates on tasks you sent                                                                                                                                                               |
+| `get_task` / `list_tasks`            | read a task (status, history, artifacts) / filter by contextId, state, from, to                                                                                                                                                                            |
+| `claim_task`                         | take a task before working on it; atomic (one winner). Required for tasks sent to `any`                                                                                                                                                                    |
+| `heartbeat_task`                     | claiming owner only: renew the lease of a working task (about every 15 s); nothing else changes, not even `version` or `updated_at`                                                                                                                        |
+| `update_task`                        | assignee only: ask a question, finish, attach an artifact; optional `expectedVersion`; while the task stays `submitted`/`working` it also renews the lease, and it clears it when the task waits or ends                                                   |
+| `cancel_task`                        | requester or assignee                                                                                                                                                                                                                                      |
+| `get_current_task`                   | lost track? returns your open task, its execution, the requester, the whole brief, added requirements, any open question, and the tasks you delegated                                                                                                      |
+| `report_task_result`                 | assignee only: finish or block with a typed result (`outcome`, `summary`, `files`, `evidence`, `blockers` with a failure `code`, `artifacts`, `sideEffects`); the hub routes it and decides any recovery. `taskId` is optional when you have one open task |
+| `ask_question`                       | assignee only: a structured question (`options`, `recommendedOptionId`, `category`); parks the task; the answer arrives as a new prompt                                                                                                                    |
+| `answer_question`                    | requester only: `answer` and/or `optionId`; `action: escalate \| cancel`; a question whose authority is `human` needs `userConfirmed: true`                                                                                                                |
+| `get_questions`                      | questions whole, by `questionId` or filter (`agent` = requester, `taskId`, `contextId`, `state`)                                                                                                                                                           |
+| `retry_task` / `reassign_task`       | requester only: reopen a failed or stuck task as a new execution attempt (same task, brief, requirements, history). Budgeted; after reported side effects pass `inspected: true`                                                                           |
+| `ack_event`                          | requester only: confirm a notification (`eventId` of an inbox notice, or `taskId`); optional `resolution`                                                                                                                                                  |
+| `verify_task`                        | requester only: settle the acceptance criteria of a task in `verifying` (`results: [{criterionId, status: passed \| failed \| waived, evidence}]`); the assignee can never verify its own work                                                             |
+| `create_checkpoint`                  | requester or assignee: save `summary`, `completedSteps`, `remainingSteps`, `evidence`; `get_current_task` returns the newest                                                                                                                               |
+| `publish_artifact` / `get_artifact`  | assignee: publish a version of a named artifact (earlier versions stay) / read the list, the current version or a given `version`                                                                                                                          |
+| `wait_for_answer` / `wait_for_tasks` | wait, bounded (`timeoutSecs`, default 20, at most 50), for an answer / for tasks you sent; a timeout is a normal reply and loses nothing                                                                                                                   |
 
 The tool list grows over time (for example `heartbeat_task`): do not assume a fixed number of tools.
 
@@ -183,7 +183,7 @@ Known limits, stated plainly:
   bypass).
 - Cross-project, with a credential (all refused with a fixed text, nothing written): replying to, cancelling, claiming,
   updating or renewing a task whose project (`fromDirectory`, else `directory`) is another project (`denied: task belongs
-  to another project`); creating a task whose `fromDirectory` or `directory` is another project (when only one is given
+to another project`); creating a task whose `fromDirectory` or `directory` is another project (when only one is given
   the other is derived from it); a `blockedBy` or `referenceTaskIds` entry in another project (a dependency outside the
   project looks like a missing one; a reference is refused); registering any agent's session row with a `directory` in
   another project (`denied: directory belongs to another project`). A task row with no directory (legacy) is not
@@ -232,8 +232,6 @@ kept, only names of that exact form are pruned); a slot held by another agent's 
 list to `trusted-keys.disabled-<UTC>`; `init --identity --yes` later rebuilds the list from the key files that were kept.
 There is still no credential minting in the product (planned U6), so an enabled hub with no minted credential treats every
 connection as `Enforced(None)`. Keys, seeds and credentials are never printed; output is key ids and paths only.
-
-
 
 ## Conventions
 

@@ -1,4 +1,5 @@
 <!-- markdownlint-disable-next-line MD041 -->
+
 <a id="top"></a>
 
 <div align="center">
@@ -68,20 +69,20 @@ was started from inside Claude Code, quit opencode, run `oc stop`, stop that ser
 
 Common commands (every command and flag is in [docs/REFERENCE.md](docs/REFERENCE.md#commands)):
 
-| Command                   | What it does                                                    |
-| ------------------------- | --------------------------------------------------------------- |
-| `oc status`               | dispatcher state, running sessions, open tasks, results waiting |
+| Command                   | What it does                                                                        |
+| ------------------------- | ----------------------------------------------------------------------------------- |
+| `oc status`               | dispatcher state, running sessions, open tasks, results waiting                     |
 | `oc graph`                | live graph of agents, sessions, tasks and attachments (mouse, search, `?` for keys) |
-| `oc watch`                | live view of the dispatcher log                                 |
-| `oc trace <task>`         | timeline of one task: sender, claim, delivery, state changes    |
-| `oc stats`                | tokens, cost and duration per agent (`--model` per model)       |
-| `oc answer <task> <text>` | reply to a task that waits for you (`input-required`)           |
-| `oc cancel`               | cancel open tasks and interrupt the turns working on them       |
-| `oc ensure`               | start the dispatcher and the status tab without opencode        |
-| `oc stop`                 | stop this home's dispatchers                                    |
-| `codetypera2a init`       | install or refresh agents, commands, plugins and MCP entries    |
-| `codetypera2a doctor`     | read-only health check                                          |
-| `codetypera2a --version`  | print the version                                               |
+| `oc watch`                | live view of the dispatcher log                                                     |
+| `oc trace <task>`         | timeline of one task: sender, claim, delivery, state changes                        |
+| `oc stats`                | tokens, cost and duration per agent (`--model` per model)                           |
+| `oc answer <task> <text>` | reply to a task that waits for you (`input-required`)                               |
+| `oc cancel`               | cancel open tasks and interrupt the turns working on them                           |
+| `oc ensure`               | start the dispatcher and the status tab without opencode                            |
+| `oc stop`                 | stop this home's dispatchers                                                        |
+| `codetypera2a init`       | install or refresh agents, commands, plugins and MCP entries                        |
+| `codetypera2a doctor`     | read-only health check                                                              |
+| `codetypera2a --version`  | print the version                                                                   |
 
 ## How a task travels
 
@@ -182,15 +183,15 @@ See [SECURITY.md](SECURITY.md) to report a vulnerability privately.
 
 ## Documentation
 
-| Document | What it covers |
-| --- | --- |
-| [docs/INSTALL.md](docs/INSTALL.md) | Requirements, `init` flags, every MCP server, Claude Code, the A2A pane, Ollama, VS Code, upgrade and removal |
-| [docs/REFERENCE.md](docs/REFERENCE.md) | Full command table, stats, leases and delivery, headless Claude turns, doctor, layout, models, caller identity |
-| [a2a/PROTOCOL.md](a2a/PROTOCOL.md) | The task protocol the agents follow |
-| [CHANGELOG.md](CHANGELOG.md) | What changed, release by release |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Setup, tests and conventions |
-| [SECURITY.md](SECURITY.md) | Reporting a vulnerability privately |
-| [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | Community standards |
+| Document                                 | What it covers                                                                                                 |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| [docs/INSTALL.md](docs/INSTALL.md)       | Requirements, `init` flags, every MCP server, Claude Code, the A2A pane, Ollama, VS Code, upgrade and removal  |
+| [docs/REFERENCE.md](docs/REFERENCE.md)   | Full command table, stats, leases and delivery, headless Claude turns, doctor, layout, models, caller identity |
+| [a2a/PROTOCOL.md](a2a/PROTOCOL.md)       | The task protocol the agents follow                                                                            |
+| [CHANGELOG.md](CHANGELOG.md)             | What changed, release by release                                                                               |
+| [CONTRIBUTING.md](CONTRIBUTING.md)       | Setup, tests and conventions                                                                                   |
+| [SECURITY.md](SECURITY.md)               | Reporting a vulnerability privately                                                                            |
+| [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | Community standards                                                                                            |
 
 ## Contributing
 

@@ -15,20 +15,20 @@ not actually enforce everywhere.
 
 ## Current behavior
 
-| Conceptual component | Layer | Real module(s) | Notes |
-|---|---|---|---|
-| Execution context manager | domain/store | `commands.rs`, `store::executions` | Plain functions on a `Connection` |
-| Task state machine | store | trigger (`migrations_v10.rs:95`) | Syncs execution state, incl. `verifying` |
-| Dispatcher | own process | `dispatcher.rs`, `tick_stages.rs` | 12 stages per tick |
-| Result handler | domain/transport | `commands::complete_execution` | `hub::results` validation is pure |
-| Verification engine | domain | `domain::verification` | Contracts, verdicts, repair loop |
-| Question broker | store | `store::questions` | One row per question, any mechanism |
-| Capability registry | store | `store::capabilities` | Declared, denied, reported: not merged |
-| Recovery engine | domain-adjacent | `hub::recovery` + `recover_ops` | `decide` is pure, applied under a tx |
-| Notification delivery | store/dispatcher | `notifications`, `followup` | Mirrored into delivery/receipt rows |
-| Turn inspector | dispatcher | `dispatcher::turn_inspect` | Deterministic text classifier |
-| Continuation guard | dispatcher | `Facts.checkpoint` + one-shot rule | Stops a resent dead end or guess |
-| Persistence API | store | `src/store/` | `transaction`, `StoreError`, typed ids |
+| Conceptual component      | Layer            | Real module(s)                     | Notes                                    |
+| ------------------------- | ---------------- | ---------------------------------- | ---------------------------------------- |
+| Execution context manager | domain/store     | `commands.rs`, `store::executions` | Plain functions on a `Connection`        |
+| Task state machine        | store            | trigger (`migrations_v10.rs:95`)   | Syncs execution state, incl. `verifying` |
+| Dispatcher                | own process      | `dispatcher.rs`, `tick_stages.rs`  | 12 stages per tick                       |
+| Result handler            | domain/transport | `commands::complete_execution`     | `hub::results` validation is pure        |
+| Verification engine       | domain           | `domain::verification`             | Contracts, verdicts, repair loop         |
+| Question broker           | store            | `store::questions`                 | One row per question, any mechanism      |
+| Capability registry       | store            | `store::capabilities`              | Declared, denied, reported: not merged   |
+| Recovery engine           | domain-adjacent  | `hub::recovery` + `recover_ops`    | `decide` is pure, applied under a tx     |
+| Notification delivery     | store/dispatcher | `notifications`, `followup`        | Mirrored into delivery/receipt rows      |
+| Turn inspector            | dispatcher       | `dispatcher::turn_inspect`         | Deterministic text classifier            |
+| Continuation guard        | dispatcher       | `Facts.checkpoint` + one-shot rule | Stops a resent dead end or guess         |
+| Persistence API           | store            | `src/store/`                       | `transaction`, `StoreError`, typed ids   |
 
 ## Diagram
 
@@ -88,11 +88,11 @@ flowchart TB
 
 Layer rule and how it is enforced:
 
-| Rule | Enforcement |
-|---|---|
-| A transport holds no SQL: it parses args, builds a `Caller`, calls a command or query | 13 files, zero SQL calls |
-| New state changes go through `src/store`, not ad hoc SQL | hub ≤26 statements, dispatcher ≤64; only goes down |
-| A command runs in one transaction; result and side effects commit together | `store::transaction`, every command |
+| Rule                                                                                  | Enforcement                                        |
+| ------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| A transport holds no SQL: it parses args, builds a `Caller`, calls a command or query | 13 files, zero SQL calls                           |
+| New state changes go through `src/store`, not ad hoc SQL                              | hub ≤26 statements, dispatcher ≤64; only goes down |
+| A command runs in one transaction; result and side effects commit together            | `store::transaction`, every command                |
 
 Enforcement code: `src/store/tests.rs::transports_and_domain_code_hold_no_sql` and `::direct_sql_does_not_spread`
 for the first two rules; `src/store/mod.rs:135-160` plus `Hub::tx` for the third.

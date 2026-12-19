@@ -53,11 +53,7 @@ export function clip(text: string, max: number): string {
 }
 
 /** The last `n` messages of one task, oldest first (the feed is newest first). */
-export function lastOf(
-  messages: Message[],
-  task: string,
-  n: number,
-): Message[] {
+export function lastOf(messages: Message[], task: string, n: number): Message[] {
   return messages
     .filter((m) => m.task === task)
     .slice(0, n)
@@ -72,11 +68,7 @@ export function sorted(tasks: Task[]): Task[] {
 }
 
 /** Parses the two CLI outputs; any failure becomes `error` and keeps the last good data. */
-export function parse(
-  status: string,
-  messages: string,
-  last: Snapshot,
-): Snapshot {
+export function parse(status: string, messages: string, last: Snapshot): Snapshot {
   try {
     const s = JSON.parse(status);
     const m = JSON.parse(messages);

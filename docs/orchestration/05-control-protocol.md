@@ -16,16 +16,16 @@ harness) decide whether "done" is actually done.
 
 ### `report_task_result` contract (`src/hub/results.rs`)
 
-| Field | Type | Rule |
-|---|---|---|
-| `outcome` | enum | completed, failed, blocked, input_required, canceled |
-| `summary` | string | required, non-empty, sanitized |
-| `files` | list ≤200 | needs `path` (no `..`, no controls) and an `operation` |
-| `evidence` | list ≤200 | needs `description`; always stored with `verified: false` |
-| `blockers` | list ≤200 | needs a known `code` and `description`; required when failed/blocked |
-| `artifacts` | list ≤200 | needs `name`; `uri` is path-checked like `files` |
-| `sideEffects.occurred` | bool/absent | false→none, true→occurred, else→unknown |
-| `question` | string | required for `input_required` unless a blocker needs a decision |
+| Field                  | Type        | Rule                                                                 |
+| ---------------------- | ----------- | -------------------------------------------------------------------- |
+| `outcome`              | enum        | completed, failed, blocked, input_required, canceled                 |
+| `summary`              | string      | required, non-empty, sanitized                                       |
+| `files`                | list ≤200   | needs `path` (no `..`, no controls) and an `operation`               |
+| `evidence`             | list ≤200   | needs `description`; always stored with `verified: false`            |
+| `blockers`             | list ≤200   | needs a known `code` and `description`; required when failed/blocked |
+| `artifacts`            | list ≤200   | needs `name`; `uri` is path-checked like `files`                     |
+| `sideEffects.occurred` | bool/absent | false→none, true→occurred, else→unknown                              |
+| `question`             | string      | required for `input_required` unless a blocker needs a decision      |
 
 Validation rules enforced together: a `completed` result may carry no blockers; a `failed` or `blocked` result
 needs at least one blocker; an `input_required` result needs a question or a `requiresUserDecision` blocker. Lists
@@ -34,13 +34,13 @@ longer than 200 entries are refused outright, never silently cut.
 Outcome → state mapping (`results::state_for_outcome` feeds `domain::verification::state_after_report`,
 `src/domain/verification.rs:27-36`):
 
-| Outcome | Task has acceptance criteria? | State |
-|---|---|---|
-| completed | no | completed |
-| completed | yes | verifying |
-| canceled | — | canceled |
-| input_required, or blocked with a decision blocker | — | input-required |
-| failed, or blocked without a decision blocker | — | failed |
+| Outcome                                            | Task has acceptance criteria? | State          |
+| -------------------------------------------------- | ----------------------------- | -------------- |
+| completed                                          | no                            | completed      |
+| completed                                          | yes                           | verifying      |
+| canceled                                           | —                             | canceled       |
+| input_required, or blocked with a decision blocker | —                             | input-required |
+| failed, or blocked without a decision blocker      | —                             | failed         |
 
 ### Task contracts and verification (`domain::verification`, `store::contracts`, workstreams 27-28)
 
@@ -80,21 +80,21 @@ a prompt; the receiver reads that through `get_task` or `get_current_task`.
 
 ### Failure taxonomy (`src/hub/failure.rs:39-52`)
 
-| Code | Default handling |
-|---|---|
-| REQUIRED_CAPABILITY_UNAVAILABLE | Reassign |
-| SESSION_DISCONNECTED | Retry |
-| LEASE_EXPIRED | Retry |
-| MODEL_RATE_LIMITED | Retry |
-| MODEL_CONTEXT_EXHAUSTED | Retry |
-| TOOL_TEMPORARILY_UNAVAILABLE | Retry |
-| PERMISSION_DENIED | Escalate |
-| REQUIREMENTS_AMBIGUOUS | AskRequester |
-| DEPENDENCY_NOT_READY | Wait |
-| VALIDATION_FAILED | Notify |
-| USER_DECISION_REQUIRED | Escalate |
-| UNKNOWN_SIDE_EFFECTS | Inspect |
-| UNRECOVERABLE_ERROR | Notify |
+| Code                            | Default handling |
+| ------------------------------- | ---------------- |
+| REQUIRED_CAPABILITY_UNAVAILABLE | Reassign         |
+| SESSION_DISCONNECTED            | Retry            |
+| LEASE_EXPIRED                   | Retry            |
+| MODEL_RATE_LIMITED              | Retry            |
+| MODEL_CONTEXT_EXHAUSTED         | Retry            |
+| TOOL_TEMPORARILY_UNAVAILABLE    | Retry            |
+| PERMISSION_DENIED               | Escalate         |
+| REQUIREMENTS_AMBIGUOUS          | AskRequester     |
+| DEPENDENCY_NOT_READY            | Wait             |
+| VALIDATION_FAILED               | Notify           |
+| USER_DECISION_REQUIRED          | Escalate         |
+| UNKNOWN_SIDE_EFFECTS            | Inspect          |
+| UNRECOVERABLE_ERROR             | Notify           |
 
 An unknown code is never coerced to a known one: `known()` returns `None` and `handling()` falls back to `Notify`.
 `classify_system_text` (`failure.rs:73-98`) maps the dispatcher's and backends' own messages (`lease expired`,

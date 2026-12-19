@@ -1,14 +1,36 @@
 import { expect, test } from "bun:test";
 import {
-  FRESH_MS, INTERVAL_MS, MAX_TEXT, current, initial, onFailure, onSuccess, shouldRun, startRun, viewOf, withFooter,
+  FRESH_MS,
+  INTERVAL_MS,
+  MAX_TEXT,
+  current,
+  initial,
+  onFailure,
+  onSuccess,
+  shouldRun,
+  startRun,
+  viewOf,
+  withFooter,
 } from "../plugins/a2a/src/usage-logic";
 
-const ok = (o: Record<string, unknown> = {}) => ({ enabled: true, hidden: false, level: "normal", text: "tokens 1.2k / 30k (4%)", warn: null, error: null, ...o });
+const ok = (o: Record<string, unknown> = {}) => ({
+  enabled: true,
+  hidden: false,
+  level: "normal",
+  text: "tokens 1.2k / 30k (4%)",
+  warn: null,
+  error: null,
+  ...o,
+});
 
 test("normal, warn and alert map to the three levels and show the CLI text unchanged", () => {
   expect(viewOf(ok())).toEqual({ text: "tokens 1.2k / 30k (4%)", level: "normal", hidden: false });
   expect(viewOf(ok({ level: "warn" })).level).toBe("warn");
-  expect(viewOf(ok({ level: "alert", text: "tokens 40k / 30k (133%)" }))).toEqual({ text: "tokens 40k / 30k (133%)", level: "alert", hidden: false });
+  expect(viewOf(ok({ level: "alert", text: "tokens 40k / 30k (133%)" }))).toEqual({
+    text: "tokens 40k / 30k (133%)",
+    level: "alert",
+    hidden: false,
+  });
 });
 
 test("disabled and hidden hide the meter", () => {
@@ -33,7 +55,18 @@ test("huge text is cut, control characters and ANSI are stripped", () => {
 });
 
 test("odd shapes hide and never throw", () => {
-  for (const raw of [null, undefined, 5, "x", [], {}, { enabled: true }, ok({ text: 5 }), ok({ text: "" }), ok({ level: "purple" })]) {
+  for (const raw of [
+    null,
+    undefined,
+    5,
+    "x",
+    [],
+    {},
+    { enabled: true },
+    ok({ text: 5 }),
+    ok({ text: "" }),
+    ok({ level: "purple" }),
+  ]) {
     const v = viewOf(raw);
     expect(typeof v.hidden).toBe("boolean");
   }
@@ -63,7 +96,7 @@ test("the word credits never appears", () => {
 
 test("fuzz: 200 deterministic garbage inputs never throw", () => {
   let seed = 12345;
-  const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
   const pool = [null, undefined, 0, -1, 1e308, "", "\u001b[", "x".repeat(300), true, [], {}, { a: 1 }, NaN];
   const pick = () => pool[Math.floor(rnd() * pool.length)];
   for (let i = 0; i < 200; i++) {

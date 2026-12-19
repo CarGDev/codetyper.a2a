@@ -25,16 +25,16 @@ Execution states (`src/hub/migrations_v10.rs:34-35`): `queued`, `running`, `wait
 The trigger `trg_task_state_to_execution` (`migrations_v10.rs:95-113`) keeps the current execution's state in step
 with the task's state on every `UPDATE OF state`, as long as the execution has not already ended:
 
-| Task state | Execution state |
-|---|---|
-| submitted | queued |
-| working | running |
-| input-required | waiting_for_input |
-| auth-required | waiting_for_input |
-| verifying | waiting_for_input |
-| completed | completed |
-| failed | failed |
-| canceled / rejected | canceled |
+| Task state          | Execution state   |
+| ------------------- | ----------------- |
+| submitted           | queued            |
+| working             | running           |
+| input-required      | waiting_for_input |
+| auth-required       | waiting_for_input |
+| verifying           | waiting_for_input |
+| completed           | completed         |
+| failed              | failed            |
+| canceled / rejected | canceled          |
 
 An execution already in `completed`, `failed`, `expired`, `canceled` or `released` is excluded from the trigger: an
 ended execution is never revived.

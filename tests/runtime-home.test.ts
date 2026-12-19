@@ -4,7 +4,10 @@ import { binPath, runtimeFile, type Env } from "../plugins/a2a/src/runtime-home"
 const HOME = "/home/u";
 const CFG = "/home/u/.config/opencode";
 const env = (e: Env = {}, files: string[] = []) => ({
-  env: e, home: HOME, config: CFG, exists: (p: string) => files.includes(p),
+  env: e,
+  home: HOME,
+  config: CFG,
+  exists: (p: string) => files.includes(p),
 });
 
 test("A2A_TABS wins over everything", () => {
@@ -20,17 +23,25 @@ test("tabs.jsonl follows A2A_DB, then CODETYPERA2A_HOME, then ~/.codetypera2a", 
 test("legacy config files never become an active runtime fallback", () => {
   const legacy = `${CFG}/a2a/tabs.jsonl`;
   expect(runtimeFile("tabs.jsonl", env({}, [legacy]))).toBe("/home/u/.codetypera2a/tabs.jsonl");
-  expect(runtimeFile("tabs.jsonl", env({}, [legacy, "/home/u/.codetypera2a/tabs.jsonl"]))).toBe("/home/u/.codetypera2a/tabs.jsonl");
+  expect(runtimeFile("tabs.jsonl", env({}, [legacy, "/home/u/.codetypera2a/tabs.jsonl"]))).toBe(
+    "/home/u/.codetypera2a/tabs.jsonl",
+  );
   expect(runtimeFile("tabs.jsonl", env({}, []))).toBe("/home/u/.codetypera2a/tabs.jsonl");
 });
 
 test("codetypera2a.path uses the same order", () => {
   expect(runtimeFile("codetypera2a.path", env({ CODETYPERA2A_HOME: "/h" }))).toBe("/h/codetypera2a.path");
-  expect(runtimeFile("codetypera2a.path", env({}, [`${CFG}/a2a/codetypera2a.path`]))).toBe("/home/u/.codetypera2a/codetypera2a.path");
+  expect(runtimeFile("codetypera2a.path", env({}, [`${CFG}/a2a/codetypera2a.path`]))).toBe(
+    "/home/u/.codetypera2a/codetypera2a.path",
+  );
 });
 
 test("binPath reads the recorded binary and falls back to PATH when empty or unreadable", () => {
   expect(binPath(env(), () => "  /opt/codetypera2a \n")).toBe("/opt/codetypera2a");
   expect(binPath(env(), () => "  ")).toBe("codetypera2a");
-  expect(binPath(env(), () => { throw new Error("nope"); })).toBe("codetypera2a");
+  expect(
+    binPath(env(), () => {
+      throw new Error("nope");
+    }),
+  ).toBe("codetypera2a");
 });

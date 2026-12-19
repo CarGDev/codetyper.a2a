@@ -19,7 +19,7 @@ system itself do" and "what did it cost".
 **Event identity and causation.** Every event row now carries (`src/hub/migrations_v10_model.rs:350-354`, filled
 by `trg_events_ai`, `src/hub/migrations_v10_sync.rs:152-158`): `event_uuid` (a stable id, not just the row's
 integer `id`), `recorded_at`, `correlation_id` (defaults to the task's `context_id`), `causation_event_id` — the
-id of the previous event of the *same task* (excluding `usage` events), found with
+id of the previous event of the _same task_ (excluding `usage` events), found with
 `SELECT MAX(id) FROM events WHERE task_id = NEW.task_id AND id < NEW.id AND kind != 'usage'`. This is how
 `store::events::workflow_trace` (below) reconstructs a causal chain without the caller tracking it itself.
 `record_once` (`src/store/events.rs:23-38`) additionally takes an `idempotency_key`, enforced by the unique index
@@ -27,23 +27,23 @@ id of the previous event of the *same task* (excluding `usage` events), found wi
 
 **Event kinds this engine added**, each verified at the cited line:
 
-| Kind | Where it is recorded |
-|---|---|
-| `task_result` | `src/domain/commands.rs:204-212` (via `record_once`) |
-| `recovery_decision` | `src/hub/recover_ops.rs:218-225` |
-| `task_retried` / `task_reassigned` | `src/hub/recover_ops.rs:137-149` |
-| `requirement_added` | `src/hub/server_send.rs:83` / `:311-318` |
-| `question_created`/`answered`/`escalated`/`canceled` | `src/domain/commands_questions.rs:75-89, 222-226, 174, 157` |
-| `question_detected` / `question_resolved` | `src/dispatcher/turn_inspect.rs:193` / `src/dispatcher/followup.rs:106` |
-| `question_expired` | `src/dispatcher/followup.rs:149` |
-| `turn_inspected` | `src/dispatcher/turn_inspect.rs:149-159` |
-| `context_recovered` | `src/hub/server_exec.rs:62-69` |
-| `notification_acknowledged` / `notification_resolved` | `src/domain/commands_recovery.rs:106-118` |
-| `notification_reminder` / `notification_unacknowledged` | `src/dispatcher/followup.rs:214-219` / `:204-210` |
-| `checkpoint_created` | `src/domain/commands.rs:365-372` |
-| `artifact_published` | `src/domain/commands.rs:302-309` |
-| `repair_required` | `src/domain/verification.rs:243-250` |
-| `task_verified` | `src/domain/verification.rs:130-137` |
+| Kind                                                    | Where it is recorded                                                    |
+| ------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `task_result`                                           | `src/domain/commands.rs:204-212` (via `record_once`)                    |
+| `recovery_decision`                                     | `src/hub/recover_ops.rs:218-225`                                        |
+| `task_retried` / `task_reassigned`                      | `src/hub/recover_ops.rs:137-149`                                        |
+| `requirement_added`                                     | `src/hub/server_send.rs:83` / `:311-318`                                |
+| `question_created`/`answered`/`escalated`/`canceled`    | `src/domain/commands_questions.rs:75-89, 222-226, 174, 157`             |
+| `question_detected` / `question_resolved`               | `src/dispatcher/turn_inspect.rs:193` / `src/dispatcher/followup.rs:106` |
+| `question_expired`                                      | `src/dispatcher/followup.rs:149`                                        |
+| `turn_inspected`                                        | `src/dispatcher/turn_inspect.rs:149-159`                                |
+| `context_recovered`                                     | `src/hub/server_exec.rs:62-69`                                          |
+| `notification_acknowledged` / `notification_resolved`   | `src/domain/commands_recovery.rs:106-118`                               |
+| `notification_reminder` / `notification_unacknowledged` | `src/dispatcher/followup.rs:214-219` / `:204-210`                       |
+| `checkpoint_created`                                    | `src/domain/commands.rs:365-372`                                        |
+| `artifact_published`                                    | `src/domain/commands.rs:302-309`                                        |
+| `repair_required`                                       | `src/domain/verification.rs:243-250`                                    |
+| `task_verified`                                         | `src/domain/verification.rs:130-137`                                    |
 
 **`tool_executions`.** `server_audit::record` (`src/hub/server_audit.rs:30-76`) writes one row per hub tool call
 (except the four reads in `NOT_RECORDED`): `tool_name`, `state` (`completed`/`failed`), `agent`, `task_id`,
@@ -126,17 +126,17 @@ flowchart LR
 - `recover_ops::recover_observed` uses the absence of a recent `recovery_decision` event as its own idempotency
   check, so a dispatcher restart never re-decides a failure twice.
 - `operator_view::collect` is the single function both the text and `--json` output paths of `codetypera2a
-  questions` go through, and `store::metrics::collect` is the equivalent single source for `metrics`, so the two
+questions` go through, and `store::metrics::collect` is the equivalent single source for `metrics`, so the two
   output forms of each command can never drift apart.
 
 ## Failure scenarios
 
-| Scenario | Behavior |
-|---|---|
-| `codetypera2a questions`/`metrics` run while mid-write | Read-only connection; sees whatever the last commit left. |
-| The hub database does not exist yet | Both commands print an empty/zero result and exit 0. |
-| `--hours` outside 1-8760 | `metrics` refuses with a usage message and exit code 2. |
-| The database is a schema version this binary does not read | Refused with a named version mismatch, not a crash. |
+| Scenario                                                   | Behavior                                                  |
+| ---------------------------------------------------------- | --------------------------------------------------------- |
+| `codetypera2a questions`/`metrics` run while mid-write     | Read-only connection; sees whatever the last commit left. |
+| The hub database does not exist yet                        | Both commands print an empty/zero result and exit 0.      |
+| `--hours` outside 1-8760                                   | `metrics` refuses with a usage message and exit code 2.   |
+| The database is a schema version this binary does not read | Refused with a named version mismatch, not a crash.       |
 
 ## Verification
 

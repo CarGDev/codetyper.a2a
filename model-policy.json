@@ -28,14 +28,7 @@
     "github-copilot/gemini-3.7-flash": "2026-12-31",
     "github-copilot/gemini-3.8-flash": "2026-12-31"
   },
-  "readOnlyAgents": [
-    "brain",
-    "summarizer",
-    "doc-lookup",
-    "git-historian",
-    "test-runner",
-    "pr-commenter"
-  ],
+  "readOnlyAgents": ["brain", "summarizer", "doc-lookup", "git-historian", "test-runner", "pr-commenter"],
   "agentDefaults": {
     "api-design-architect": "github-copilot/claude-sonnet-5.5",
     "architect": "github-copilot/claude-sonnet-5.5",
