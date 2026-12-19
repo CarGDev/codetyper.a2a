@@ -1,0 +1,21 @@
+# Dependencies and build output
+node_modules/
+target/
+package-lock.json
+plugins/*/package-lock.json
+
+# Tool state directories
+.codegraph/
+.tokensave/
+.atl/
+.codetyper/
+.opencode/
+.git/
+
+# Golden files are compared byte-for-byte against generated output
+src/targets/vscode_golden/
+
+# Shipped agent, command and template files: installed for users, held to byte budgets and rule-block checks
+agents/
+commands/
+templates/
