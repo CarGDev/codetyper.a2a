@@ -273,5 +273,5 @@ pub fn history(conn: &Connection, task_id: &str) -> Result<Vec<Value>, String> {
 }
 
 #[cfg(test)]
-#[path = "executions_tests.rs"]
+#[path = "../../tests/unit/hub/executions_tests.rs"]
 mod tests;

@@ -137,9 +137,9 @@ stateDiagram-v2
 
 ## Verification
 
-`src/hub/executions_tests.rs` (fence, attempt history, `ensure_current`/`open_next`), `src/hub/recover_ops_tests.rs`
-(reopen path), `src/hub/migrations_v10_tests.rs` (trigger behavior on upgrade and fresh databases, including the
-lease mirror), `src/hub/server_contract_tests.rs` (verifying state, repair loop end to end).
+`tests/unit/hub/executions_tests.rs` (fence, attempt history, `ensure_current`/`open_next`), `tests/unit/hub/recover_ops_tests.rs`
+(reopen path), `tests/unit/hub/migrations_v10_tests.rs` (trigger behavior on upgrade and fresh databases, including the
+lease mirror), `tests/unit/hub/server_contract_tests.rs` (verifying state, repair loop end to end).
 
 ## Known limitations
 

@@ -110,5 +110,5 @@ pub fn validate_all(format: Format, entries: &[String]) -> Result<(), AllowError
 }
 
 #[cfg(test)]
-#[path = "allow_tests.rs"]
+#[path = "../../tests/unit/targets/allow_tests.rs"]
 mod tests;

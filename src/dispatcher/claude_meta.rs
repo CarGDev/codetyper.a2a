@@ -120,5 +120,5 @@ pub(super) fn finish_turn(
 }
 
 #[cfg(test)]
-#[path = "claude_meta_tests.rs"]
+#[path = "../../tests/unit/dispatcher/claude_meta_tests.rs"]
 mod tests;

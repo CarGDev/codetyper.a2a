@@ -270,4 +270,5 @@ pub fn command(text: &str) -> Result<String, String> {
 }
 
 #[cfg(test)]
+#[path = "../../tests/unit/targets/convert/tests.rs"]
 mod tests;

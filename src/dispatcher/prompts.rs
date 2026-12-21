@@ -149,5 +149,5 @@ pub(super) fn size_note(size: Option<&str>) -> &'static str {
 }
 
 #[cfg(test)]
-#[path = "prompts_tests.rs"]
+#[path = "../../tests/unit/dispatcher/prompts_tests.rs"]
 mod tests;

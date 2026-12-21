@@ -105,5 +105,5 @@ pub(super) fn turn_limit_message(stdout: &str, configured: u32) -> Option<String
 }
 
 #[cfg(test)]
-#[path = "claude_flags_tests.rs"]
+#[path = "../../tests/unit/dispatcher/claude_flags_tests.rs"]
 mod tests;

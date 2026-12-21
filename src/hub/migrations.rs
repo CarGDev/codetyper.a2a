@@ -418,14 +418,14 @@ pub(super) fn strip_v10_for_tests(conn: &Connection) {
 }
 
 #[cfg(test)]
-#[path = "migrations_tests.rs"]
+#[path = "../../tests/unit/hub/migrations_tests.rs"]
 mod tests;
 #[cfg(test)]
-#[path = "migrations_v10_tests.rs"]
+#[path = "../../tests/unit/hub/migrations_v10_tests.rs"]
 mod v10_tests;
 #[cfg(test)]
-#[path = "migrations_v8_tests.rs"]
+#[path = "../../tests/unit/hub/migrations_v8_tests.rs"]
 mod v8_tests;
 #[cfg(test)]
-#[path = "migrations_v9_tests.rs"]
+#[path = "../../tests/unit/hub/migrations_v9_tests.rs"]
 mod v9_tests;

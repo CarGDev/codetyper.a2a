@@ -324,5 +324,5 @@ pub fn exists(conn: &Connection, sql: &str, params: &[&str]) -> bool {
 }
 
 #[cfg(test)]
-#[path = "db_tests.rs"]
+#[path = "../../tests/unit/hub/db_tests.rs"]
 mod tests;

@@ -109,5 +109,5 @@ fn project_pane(own: Option<&str>, runs: &Path, dir: &str, tmux: Tmux) -> Option
 }
 
 #[cfg(test)]
-#[path = "claude_tab_tests.rs"]
+#[path = "../../tests/unit/dispatcher/claude_tab_tests.rs"]
 mod tests;

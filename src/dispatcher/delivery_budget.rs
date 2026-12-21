@@ -243,8 +243,8 @@ impl Dispatcher {
 }
 
 #[cfg(test)]
-#[path = "delivery_budget_fix_tests.rs"]
+#[path = "../../tests/unit/dispatcher/delivery_budget_fix_tests.rs"]
 mod delivery_budget_fix_tests;
 #[cfg(test)]
-#[path = "delivery_budget_tests.rs"]
+#[path = "../../tests/unit/dispatcher/delivery_budget_tests.rs"]
 mod delivery_budget_tests;

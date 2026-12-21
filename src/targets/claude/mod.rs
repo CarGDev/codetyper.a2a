@@ -57,8 +57,10 @@ mod manifest;
 mod mcp;
 mod plugin;
 #[cfg(test)]
+#[path = "../../../tests/unit/targets/claude/tests.rs"]
 mod tests;
 #[cfg(test)]
+#[path = "../../../tests/unit/targets/claude/tests_run.rs"]
 mod tests_run;
 
 pub use manifest::*;

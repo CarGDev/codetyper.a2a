@@ -15,7 +15,7 @@ worse — a call that silently does something other than intended.
 ## Current behavior: all 24 tools
 
 Source of the exact id list: `src/targets/allow.rs:9-34` (`A2A_TOOLS`), cross-checked against the catalog by
-`src/targets/allow_tests.rs`.
+`tests/unit/targets/allow_tests.rs`.
 
 Each entry: purpose, required args, who may call, idempotent?
 
@@ -133,17 +133,17 @@ See document 14 for the authorization checks each tool enforces. In addition:
 
 ## Verification
 
-- `src/targets/allow_tests.rs:4` — `the_allow_list_tracks_the_hubs_tool_catalog_both_ways` (every catalog tool has
+- `tests/unit/targets/allow_tests.rs:4` — `the_allow_list_tracks_the_hubs_tool_catalog_both_ways` (every catalog tool has
   an allow-list id in every target format, and vice versa).
-- `src/hub/results_tests.rs:38` — `outcomes_and_their_required_fields_are_checked`.
-- `src/hub/server_ask_tests.rs:17` — `a_question_is_stored_whole_parks_the_task_and_its_answer_reopens_it`.
-- `src/hub/server_recovery_tests.rs:48` — `a_known_incompatible_assignment_is_refused_before_anything_is_created`
+- `tests/unit/hub/results_tests.rs:38` — `outcomes_and_their_required_fields_are_checked`.
+- `tests/unit/hub/server_ask_tests.rs:17` — `a_question_is_stored_whole_parks_the_task_and_its_answer_reopens_it`.
+- `tests/unit/hub/server_recovery_tests.rs:48` — `a_known_incompatible_assignment_is_refused_before_anything_is_created`
   (covers `send_message {requiredCapabilities}`).
-- `src/hub/server_recovery_tests.rs:142` (covers `reassign_task`) —
+- `tests/unit/hub/server_recovery_tests.rs:142` (covers `reassign_task`) —
   `a_reported_capability_mismatch_is_reassigned_by_the_hub_with_everything_intact`.
-- `src/hub/server_contract_tests.rs:35` — `a_completed_result_is_verified_before_the_task_counts_as_done` (covers
+- `tests/unit/hub/server_contract_tests.rs:35` — `a_completed_result_is_verified_before_the_task_counts_as_done` (covers
   `acceptanceCriteria` and the `verifying` state).
-- `src/hub/server_orchestration_tests.rs:232` — `views_never_cut_the_brief_and_page_history_without_loss_or_repeats`.
+- `tests/unit/hub/server_orchestration_tests.rs:232` — `views_never_cut_the_brief_and_page_history_without_loss_or_repeats`.
 - Not covered by an automated test: every tool's JSON Schema validated against the MCP specification by an
   external client; `heartbeat_task`'s own schema (defined in `server_lease::heartbeat_tool()`, not re-inlined in
   this document).
@@ -162,7 +162,7 @@ to the typed tool:
 `report_task_result` is preferred because it is structured (a failure's code decides recovery automatically,
 document 13), validated, and redacted (document 14), and it is the only path that moves a task into `verifying`
 when it has acceptance criteria; `update_task` stores only unstructured text and, per the test cited above
-(`src/hub/server_contract_tests.rs:117`), still cannot skip verification for a task that has criteria.
+(`tests/unit/hub/server_contract_tests.rs:117`), still cannot skip verification for a task that has criteria.
 
 ## Known limitations
 

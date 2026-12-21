@@ -118,5 +118,5 @@ pub fn pick_running(running: &[SessionInfo], agent: &str) -> Option<String> {
 }
 
 #[cfg(test)]
-#[path = "../opencode_pick_tests.rs"]
+#[path = "../../tests/unit/opencode_pick_tests.rs"]
 mod pick_tests;

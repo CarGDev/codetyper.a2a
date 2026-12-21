@@ -146,10 +146,10 @@ flowchart TD
 
 ## Verification
 
-`src/hub/recovery.rs` inline tests (reassign-vs-retry choice, budget exhaustion including the new age/cost
-checks, side-effect gating, decisions that are never automatic, env parsing and clamping), `src/hub/
-recover_ops_tests.rs` (reopen, observed recovery), `src/hub/server_workflow_tests.rs` (the capability-mismatch
-reassignment end to end), `src/hub/server_contract_tests.rs` (the repair loop and its budget), `src/dispatcher/
+`tests/unit/hub/recovery_tests.rs` (reassign-vs-retry choice, budget exhaustion including the new age/cost
+checks, side-effect gating, decisions that are never automatic, env parsing and clamping), `tests/unit/hub/
+recover_ops_tests.rs` (reopen, observed recovery), `tests/unit/hub/server_workflow_tests.rs` (the capability-mismatch
+reassignment end to end), `tests/unit/hub/server_contract_tests.rs` (the repair loop and its budget), `tests/unit/dispatcher/
 followup_tests.rs` (question expiry mapping to a failed task).
 
 ## Known limitations

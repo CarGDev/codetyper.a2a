@@ -94,7 +94,7 @@ Layer rule and how it is enforced:
 | New state changes go through `src/store`, not ad hoc SQL                              | hub ≤26 statements, dispatcher ≤64; only goes down |
 | A command runs in one transaction; result and side effects commit together            | `store::transaction`, every command                |
 
-Enforcement code: `src/store/tests.rs::transports_and_domain_code_hold_no_sql` and `::direct_sql_does_not_spread`
+Enforcement code: `tests/unit/store/tests.rs::transports_and_domain_code_hold_no_sql` and `::direct_sql_does_not_spread`
 for the first two rules; `src/store/mod.rs:135-160` plus `Hub::tx` for the third.
 
 What still bypasses the persistence API, honestly: `send_message`, `update_task`, `claim_task`, `cancel_task`,
@@ -132,10 +132,10 @@ a Rust-level state object.
 
 ## Verification
 
-`src/store/tests.rs` (layer rule, transaction semantics, idempotent events, context tree), `src/hub/
-migrations_v10_tests.rs` (trigger behavior), `src/hub/executions_tests.rs` (fence and attempt history), `src/
-hub/results_tests.rs` (result handler validation), `src/hub/server_contract_tests.rs` (verification engine),
-`src/dispatcher/turn_inspect_tests.rs` (continuation guard one-shot behavior), `src/dispatcher/followup_tests.rs`
+`tests/unit/store/tests.rs` (layer rule, transaction semantics, idempotent events, context tree), `tests/unit/hub/
+migrations_v10_tests.rs` (trigger behavior), `tests/unit/hub/executions_tests.rs` (fence and attempt history), `tests/unit/
+hub/results_tests.rs` (result handler validation), `tests/unit/hub/server_contract_tests.rs` (verification engine),
+`tests/unit/dispatcher/turn_inspect_tests.rs` (continuation guard one-shot behavior), `tests/unit/dispatcher/followup_tests.rs`
 (notification delivery extensions).
 
 ## Known limitations

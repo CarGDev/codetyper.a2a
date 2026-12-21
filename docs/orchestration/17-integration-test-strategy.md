@@ -20,7 +20,7 @@ Each entry: category — test function — file:line.
 
 - **The mandatory 23-step scenario** —
   `the_whole_workflow_survives_a_mismatch_a_new_requirement_and_an_absent_orchestrator` —
-  `src/hub/server_workflow_tests.rs:10`.
+  `tests/unit/hub/server_workflow_tests.rs:10`.
 - Communication (routing, ack) — `a_failure_reaches_the_requester_with_its_code_and_the_actions_it_may_take` —
   `server_orchestration_tests.rs:120`.
 - Communication — `acknowledging_a_notification_is_recorded_once_with_what_was_done` —
@@ -46,7 +46,7 @@ Each entry: category — test function — file:line.
   `turn_inspect_tests.rs:10`.
 - Questions (classification) — `a_claimed_ending_without_a_report_is_told_apart_from_an_unclear_one` —
   `turn_inspect_tests.rs:44`.
-- Permission requests (Claude Code hook — new) — `src/launcher/permission_hook.rs` (inline) —
+- Permission requests (Claude Code hook — new) — `tests/unit/launcher/permission_hook_tests.rs` —
   `a_permission_request_of_a_working_session_becomes_one_question_for_a_person`.
 - Execution recovery — `server_orchestration_tests.rs:45` —
   `a_worker_that_forgot_everything_recovers_its_task_and_its_result_reaches_the_requester`.
@@ -63,7 +63,7 @@ Each entry: category — test function — file:line.
   `recover_ops_tests.rs:78`.
 - Execution recovery (budgets, incl. age/cost — new) — `server_recovery_tests.rs:216` —
   `recovery_stops_at_side_effects_missing_alternatives_and_spent_budgets`.
-- Execution recovery (policy, inline) — `src/hub/recovery.rs` (inline `#[cfg(test)]`) —
+- Execution recovery (policy, inline) — `tests/unit/hub/recovery_tests.rs` —
   `a_task_that_is_too_old_or_already_cost_too_much_is_not_recovered_again`.
 - Task contracts / verification (new) — `a_completed_result_is_verified_before_the_task_counts_as_done` —
   `server_contract_tests.rs:35`.
@@ -76,7 +76,7 @@ Each entry: category — test function — file:line.
 - Checkpoints and resume (new) — `server_contract_tests.rs:242` —
   `a_checkpoint_survives_into_the_next_attempt_and_a_context_reads_as_a_tree_and_a_trace`.
 - Check-command runner (new) — `the_exit_code_decides_and_the_evidence_is_the_cleaned_end_of_the_output` —
-  `src/dispatcher/verify_run.rs` (inline).
+  `tests/unit/dispatcher/verify_run_tests.rs`.
 - Capability routing — `a_known_incompatible_assignment_is_refused_before_anything_is_created` —
   `server_recovery_tests.rs:48`.
 - Capability routing — `a_reported_capability_mismatch_is_reassigned_by_the_hub_with_everything_intact` —
@@ -87,7 +87,7 @@ Each entry: category — test function — file:line.
 - Capability routing (unit) — `candidates_are_only_agents_that_positively_have_everything_verified_first` —
   `capabilities_tests.rs:144`.
 - Dependencies — `a_two_node_cycle_is_rejected`, `a_three_node_cycle_is_rejected`, `a_diamond_is_a_valid_graph`
-  — `src/hub/deps.rs` (inline, pre-existing).
+  — `tests/unit/hub/deps_tests.rs`, pre-existing.
 - Persistence (shape, upgrade) — `migrations_v10_tests.rs:261` —
   `an_upgraded_database_has_the_shape_of_a_fresh_one_and_the_upgrade_can_run_again`.
 - Persistence (trigger, backfill) — `migrations_v10_tests.rs:273` —
@@ -98,18 +98,18 @@ Each entry: category — test function — file:line.
   `migrations_v10_tests.rs:321`.
 - Persistence (legacy file) — `v1_database_is_migrated_and_keeps_its_rows` — `tests/hub_schema.rs:173`.
 - Persistence API (layering — new) — `transports_and_domain_code_hold_no_sql`, `direct_sql_does_not_spread` —
-  `src/store/tests.rs`.
+  `tests/unit/store/tests.rs`.
 - Persistence API (transactions — new) — `a_transaction_commits_everything_or_nothing`,
-  `a_busy_database_is_waited_for_a_bounded_time_and_then_reported` — `src/store/tests.rs`.
-- Disaster recovery (backup/restore — new) — `src/hub/recovery_cli.rs` (inline) —
+  `a_busy_database_is_waited_for_a_bounded_time_and_then_reported` — `tests/unit/store/tests.rs`.
+- Disaster recovery (backup/restore — new) — `tests/unit/hub/recovery_cli_tests.rs` —
   `a_backup_is_a_checked_snapshot_and_a_restore_brings_it_back_keeping_what_it_replaces`.
 - Security — `an_agent_cannot_read_or_report_another_agents_task_through_these_tools` —
   `server_orchestration_tests.rs:188`.
 - Security — `a_secret_in_a_result_never_reaches_a_task_read` — `server_orchestration_tests.rs:428`.
 - Security (credential gate, unit) — `invalid_credentials_are_each_denied_with_their_own_category` —
-  `src/hub/auth/tests.rs:52`.
+  `tests/unit/hub/auth/tests.rs:52`.
 - Security (credential gate, unit) — `replay_revocation_and_dead_sessions_are_denied` —
-  `src/hub/auth/tests.rs:117`.
+  `tests/unit/hub/auth/tests.rs:117`.
 - Observability (metrics — new) — `src/hub/operator_view.rs` (inline; also exercises `metrics`) —
   `the_view_lists_open_questions_whole_and_a_tasks_attempts_and_cleans_agent_text`.
 
@@ -127,7 +127,7 @@ flowchart TD
 
 ## Implementation details
 
-- `src/hub/server_workflow_tests.rs:10` works at the hub level: the "orchestrator disconnects" step is modeled as a
+- `tests/unit/hub/server_workflow_tests.rs:10` works at the hub level: the "orchestrator disconnects" step is modeled as a
   **second `Hub` process object opened against the same database file**, not a real killed process — it proves the
   hub's own state is consistent across two independent connections, not that a real process crash is handled
   gracefully by the OS layer.
@@ -137,7 +137,7 @@ flowchart TD
   dispatcher or a real backend session.
 - `tests/claude_dispatcher.rs` is the one test file in this list that drives an actual headless `claude -p`
   process (via a stubbed CLI script), so it is the closest thing to an end-to-end backend test in the suite.
-- `src/store/tests.rs`'s `direct_sql_does_not_spread` is a ratchet, not a scenario test: it fails the build if the
+- `tests/unit/store/tests.rs`'s `direct_sql_does_not_spread` is a ratchet, not a scenario test: it fails the build if the
   amount of direct SQL in legacy hub handlers or the dispatcher goes _up_, which is how the persistence-layering
   migration (document 21) is kept from regressing silently.
 

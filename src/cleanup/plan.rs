@@ -266,4 +266,5 @@ pub fn without_rc_block(text: &str) -> Option<String> {
 }
 
 #[cfg(test)]
+#[path = "../../tests/unit/cleanup/plan/tests.rs"]
 mod tests;

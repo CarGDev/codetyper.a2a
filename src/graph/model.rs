@@ -305,5 +305,5 @@ pub fn load(conn: &Connection, scope: &Scope) -> Result<Graph, String> {
 }
 
 #[cfg(test)]
-#[path = "model_tests.rs"]
+#[path = "../../tests/unit/graph/model_tests.rs"]
 mod tests;

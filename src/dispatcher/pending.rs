@@ -147,5 +147,5 @@ fn step_without_session(row: &Row, world: &World) -> Step {
 }
 
 #[cfg(test)]
-#[path = "pending_tests.rs"]
+#[path = "../../tests/unit/dispatcher/pending_tests.rs"]
 mod tests;

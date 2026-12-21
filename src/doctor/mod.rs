@@ -14,12 +14,16 @@ mod checks_usage;
 mod checks_vscode;
 mod render;
 #[cfg(test)]
+#[path = "../../tests/unit/doctor/tests.rs"]
 mod tests;
 #[cfg(test)]
+#[path = "../../tests/unit/doctor/tests_files.rs"]
 mod tests_files;
 #[cfg(test)]
+#[path = "../../tests/unit/doctor/tests_identity.rs"]
 mod tests_identity;
 #[cfg(test)]
+#[path = "../../tests/unit/doctor/tests_vscode.rs"]
 mod tests_vscode;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

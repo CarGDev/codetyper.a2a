@@ -183,5 +183,5 @@ pub(super) fn strict_flags(
 }
 
 #[cfg(test)]
-#[path = "claude_mcp_tests.rs"]
+#[path = "../../tests/unit/dispatcher/claude_mcp_tests.rs"]
 mod tests;

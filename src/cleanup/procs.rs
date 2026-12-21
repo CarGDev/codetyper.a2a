@@ -275,4 +275,5 @@ fn table_from(clock: &dyn Fn() -> SystemTime, ps: &dyn Fn() -> String, skip: &[u
 }
 
 #[cfg(test)]
+#[path = "../../tests/unit/cleanup/procs/tests.rs"]
 mod tests;

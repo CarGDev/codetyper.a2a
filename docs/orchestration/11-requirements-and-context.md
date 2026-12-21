@@ -114,15 +114,15 @@ sequenceDiagram
 
 ## Verification
 
-- `src/hub/server_orchestration_tests.rs:301` —
+- `tests/unit/hub/server_orchestration_tests.rs:301` —
   `a_requirement_added_later_is_durable_and_only_the_requester_can_set_one`.
-- `src/hub/server_orchestration_tests.rs:188` —
+- `tests/unit/hub/server_orchestration_tests.rs:188` —
   `an_agent_cannot_read_or_report_another_agents_task_through_these_tools`.
-- `src/hub/server_orchestration_tests.rs:163` — `several_open_tasks_are_never_guessed_between`.
-- `src/hub/server_orchestration_tests.rs:45` —
+- `tests/unit/hub/server_orchestration_tests.rs:163` — `several_open_tasks_are_never_guessed_between`.
+- `tests/unit/hub/server_orchestration_tests.rs:45` —
   `a_worker_that_forgot_everything_recovers_its_task_and_its_result_reaches_the_requester`, the
   `get_current_task` recovery path end to end.
-- `src/hub/server_contract_tests.rs:242` —
+- `tests/unit/hub/server_contract_tests.rs:242` —
   `a_checkpoint_survives_into_the_next_attempt_and_a_context_reads_as_a_tree_and_a_trace`, covering
   `checkpoint` and `decisions` reaching `get_current_task` after a retry.
 - No automated test covers a `workspace`- or `agent`-scope requirement applying across more than one task through

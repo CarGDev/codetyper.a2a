@@ -301,4 +301,5 @@ pub fn ours_unchanged(root: &Path, rel: &str, manifest: &Manifest) -> bool {
 }
 
 #[cfg(test)]
+#[path = "../../tests/unit/targets/guarded/tests.rs"]
 mod tests;

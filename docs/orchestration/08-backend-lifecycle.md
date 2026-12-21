@@ -122,11 +122,11 @@ assignee is idle.
 
 ## Verification
 
-`src/dispatcher/backend.rs` inline tests (send-checked unit tests for agent-switch refusal), `src/opencode/
-reply.rs` inline tests (last-reply parsing of both known message shapes), `src/dispatcher/wake.rs` (pane safety
-and submission tests, several of which skip themselves when tmux is not installed), `src/dispatcher/
-wake_busy.rs` inline tests (a folder without panes has no busy session; a screen counts as busy only while it
-offers to interrupt), `src/dispatcher/claude_backend_tests.rs` (allow-list construction, `granted_tools`).
+`tests/unit/dispatcher/backend_send_tests.rs` (send-checked unit tests for agent-switch refusal), `tests/unit/opencode/
+reply_tests.rs` (last-reply parsing of both known message shapes), `tests/unit/dispatcher/wake_tests.rs` (pane safety
+and submission tests, several of which skip themselves when tmux is not installed), `tests/unit/dispatcher/
+wake_busy_tests.rs` (a folder without panes has no busy session; a screen counts as busy only while it
+offers to interrupt), `tests/unit/dispatcher/claude_backend_tests.rs` (allow-list construction, `granted_tools`).
 
 ## Known limitations
 

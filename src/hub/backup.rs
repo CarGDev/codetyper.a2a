@@ -167,5 +167,5 @@ fn is_temp_snapshot_name(name: &str, db_name: &str) -> bool {
 }
 
 #[cfg(test)]
-#[path = "backup_tests.rs"]
+#[path = "../../tests/unit/hub/backup_tests.rs"]
 mod tests;

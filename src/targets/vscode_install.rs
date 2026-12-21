@@ -452,8 +452,8 @@ pub fn removable(workspace: &Path) -> Vec<PathBuf> {
 }
 
 #[cfg(test)]
-#[path = "vscode_install_safety_tests.rs"]
+#[path = "../../tests/unit/targets/vscode_install_safety_tests.rs"]
 mod safety_tests;
 #[cfg(test)]
-#[path = "vscode_install_tests.rs"]
+#[path = "../../tests/unit/targets/vscode_install_tests.rs"]
 mod tests;

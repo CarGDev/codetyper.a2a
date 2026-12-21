@@ -118,5 +118,5 @@ pub fn lines_of(log: &Path) -> Vec<String> {
 }
 
 #[cfg(test)]
-#[path = "run_log_tests.rs"]
+#[path = "../../tests/unit/launcher/run_log_tests.rs"]
 mod tests;

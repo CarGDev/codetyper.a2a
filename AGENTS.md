@@ -45,6 +45,10 @@ Then, and only then, do all of this in order:
 - When behavior changes, update `codetypera2a help`, `README.md` and `CHANGELOG.md` in the same change.
 - Follow `docs/engineering-rules.md`. Each template in `agents/` carries only the part its capabilities call for
   (`docs/rules-profiles.txt`); edit those two files, never an agent's rules block by hand (a test checks the match).
+- Test cases live in `tests/`, never in `src/`. A unit test that needs private items goes in `tests/unit/`, at the
+  path that mirrors its module (`src/hub/db.rs` → `tests/unit/hub/db_tests.rs`), and is wired in from that module
+  with `#[cfg(test)] #[path = "<relative path>/tests/unit/…"] mod tests;`. No inline `mod tests { … }`, no
+  `#[test]` and no `*_tests.rs` file under `src/`; `tests/test_layout.rs` checks this.
 - Keep source files under 500 lines, with no commented-out code and no temporary task comments.
 - Never claim a check passed that was not run.
 

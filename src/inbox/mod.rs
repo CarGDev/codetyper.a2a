@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 mod query;
 mod render;
 #[cfg(test)]
+#[path = "../../tests/unit/inbox/tests.rs"]
 mod tests;
 
 const USAGE: &str = "usage: codetypera2a inbox [--agent <name>] [--dir <folder>] [--as assignee|requester] [--json] [--limit N]";

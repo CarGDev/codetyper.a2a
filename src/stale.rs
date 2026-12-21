@@ -36,5 +36,5 @@ pub fn classify(root: &Path, rel: &str, release: &[u8], manifest: &Manifest) -> 
 }
 
 #[cfg(test)]
-#[path = "stale_tests.rs"]
+#[path = "../tests/unit/stale_tests.rs"]
 mod tests;

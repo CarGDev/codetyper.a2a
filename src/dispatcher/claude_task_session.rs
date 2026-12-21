@@ -184,5 +184,5 @@ pub(super) fn mark_started(meta: &mut Value, id: &str) {
 }
 
 #[cfg(test)]
-#[path = "claude_task_session_tests.rs"]
+#[path = "../../tests/unit/dispatcher/claude_task_session_tests.rs"]
 mod tests;

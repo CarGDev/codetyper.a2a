@@ -288,5 +288,5 @@ pub fn lines(d: &Connection) -> Vec<String> {
 }
 
 #[cfg(test)]
-#[path = "pending_status_tests.rs"]
+#[path = "../../tests/unit/launcher/pending_status_tests.rs"]
 mod tests;

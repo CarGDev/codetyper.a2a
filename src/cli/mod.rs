@@ -18,6 +18,7 @@ static PROTOCOL: &str = include_str!("../../a2a/PROTOCOL.md");
 mod diff;
 mod diff_config;
 #[cfg(test)]
+#[path = "../../tests/unit/cli/diff_tests.rs"]
 mod diff_tests;
 mod diff_text;
 mod help;
@@ -30,6 +31,7 @@ mod policy;
 mod policy_backups;
 mod refresh;
 #[cfg(test)]
+#[path = "../../tests/unit/cli/tests.rs"]
 mod tests;
 mod vscode;
 mod vscode_common;

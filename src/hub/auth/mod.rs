@@ -18,16 +18,21 @@ mod file;
 mod gate;
 mod keys;
 #[cfg(test)]
+#[path = "../../../tests/unit/hub/auth/lifecycle_tests.rs"]
 mod lifecycle_tests;
 mod revocation;
 #[cfg(test)]
+#[path = "../../../tests/unit/hub/auth/scope_tests.rs"]
 mod scope_tests;
 #[cfg(test)]
+#[path = "../../../tests/unit/hub/auth/test_support.rs"]
 pub(crate) mod test_support;
 #[cfg(test)]
+#[path = "../../../tests/unit/hub/auth/tests.rs"]
 mod tests;
 mod trusted_file;
 #[cfg(test)]
+#[path = "../../../tests/unit/hub/auth/trusted_tests.rs"]
 mod trusted_tests;
 
 pub use claims::AuthenticatedCaller;

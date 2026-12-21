@@ -171,5 +171,5 @@ pub fn step(
 }
 
 #[cfg(test)]
-#[path = "layout_tests.rs"]
+#[path = "../../tests/unit/graph/layout_tests.rs"]
 mod tests;

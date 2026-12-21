@@ -145,9 +145,9 @@ flowchart LR
 
 ## Verification
 
-`src/hub/results_tests.rs` (validation and rendering), `src/hub/failure.rs` inline tests (code mapping, automatic-
-handling set, `classify_system_text`), `src/dispatcher/prompts_tests.rs` (envelope and checkpoint text),
-`src/hub/server_contract_tests.rs` (criteria, `verify_task`, repair loop), `src/dispatcher/verify_run.rs` inline
+`tests/unit/hub/results_tests.rs` (validation and rendering), `tests/unit/hub/failure_tests.rs` (code mapping, automatic-
+handling set, `classify_system_text`), `tests/unit/dispatcher/prompts_tests.rs` (envelope and checkpoint text),
+`tests/unit/hub/server_contract_tests.rs` (criteria, `verify_task`, repair loop), `src/dispatcher/verify_run.rs` inline
 tests (harness-run check commands).
 
 ## Known limitations

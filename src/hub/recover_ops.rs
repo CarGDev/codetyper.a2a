@@ -351,5 +351,5 @@ pub fn acknowledge(
 }
 
 #[cfg(test)]
-#[path = "recover_ops_tests.rs"]
+#[path = "../../tests/unit/hub/recover_ops_tests.rs"]
 mod tests;

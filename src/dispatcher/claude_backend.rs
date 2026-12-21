@@ -441,9 +441,9 @@ impl Backend for ClaudeBackend {
 }
 
 #[cfg(test)]
-#[path = "claude_backend_tests.rs"]
+#[path = "../../tests/unit/dispatcher/claude_backend_tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "send_opts_claude_tests.rs"]
+#[path = "../../tests/unit/dispatcher/send_opts_claude_tests.rs"]
 mod send_opts_claude_tests;

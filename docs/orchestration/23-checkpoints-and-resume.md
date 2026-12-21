@@ -82,7 +82,7 @@ sequenceDiagram
 
 ## Verification
 
-- `src/hub/server_contract_tests.rs:242` —
+- `tests/unit/hub/server_contract_tests.rs:242` —
   `a_checkpoint_survives_into_the_next_attempt_and_a_context_reads_as_a_tree_and_a_trace` (covers a checkpoint
   surviving a retry/reassignment and still being readable from `get_current_task`, with `view=tree`/`trace`).
 - Not covered by an automated test: a checkpoint saved by the requester rather than the assignee; `tokenCount`

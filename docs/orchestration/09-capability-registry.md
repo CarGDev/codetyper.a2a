@@ -63,7 +63,7 @@ The result is sorted best first: fully verified agents before merely declared on
 
 ### The Playwright mismatch scenario, walked through with the real tests
 
-Setup (`src/hub/server_recovery_tests.rs::with_agents`): `web-tester` has a session that reported
+Setup (`tests/unit/hub/server_recovery_tests.rs::with_agents`): `web-tester` has a session that reported
 `playwright_browser_navigate` and `playwright_browser_click`; `orchestrator`'s file declares `playwright_*: false`
 (denied); `playwright-tester` and `build` have nothing reported or declared for those tools.
 
@@ -74,7 +74,7 @@ Setup (`src/hub/server_recovery_tests.rs::with_agents`): `web-tester` has a sess
 2. With `capabilityPolicy: "auto"` the hub assigns `web-tester` itself and reports `status: "verified"`. With
    `capabilityPolicy: "prefer"` the task still goes to the originally named agent, with the check reported as
    `"unavailable"`.
-3. In the full workflow test (`src/hub/server_workflow_tests.rs`), a task is sent to `playwright-tester` when
+3. In the full workflow test (`tests/unit/hub/server_workflow_tests.rs`), a task is sent to `playwright-tester` when
    nothing is known about it yet: `capabilityCheck[0].status == "unknown"`. The worker reports `failed` with
    blocker `REQUIRED_CAPABILITY_UNAVAILABLE` and `missingCapabilities` naming the browser tools, with
    `sideEffects.occurred = false`. The hub's automatic recovery then reassigns the same task to `web-tester`, the
@@ -115,9 +115,9 @@ capabilities are `verified` (fresh) or `stale` without it ever calling the tool 
 
 ## Verification
 
-`src/hub/capabilities_tests.rs` (matching, status evaluation, declared/denied/reported precedence, the
-Claude/opencode spelling fold), `src/hub/server_recovery_tests.rs` (policy behavior, candidates), `src/hub/
-server_workflow_tests.rs` (the mismatch-to-reassignment scenario end to end), `src/dispatcher/
+`tests/unit/hub/capabilities_tests.rs` (matching, status evaluation, declared/denied/reported precedence, the
+Claude/opencode spelling fold), `tests/unit/hub/server_recovery_tests.rs` (policy behavior, candidates), `tests/unit/hub/
+server_workflow_tests.rs` (the mismatch-to-reassignment scenario end to end), `tests/unit/dispatcher/
 claude_backend_tests.rs` (what `granted_tools` reports for a given agent file).
 
 ## Known limitations

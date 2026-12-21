@@ -252,5 +252,5 @@ pub fn overdue_for_expiry(conn: &Connection) -> Result<Vec<(i64, String, i64)>, 
 pub mod broker;
 
 #[cfg(test)]
-#[path = "questions_tests.rs"]
+#[path = "../../tests/unit/hub/questions_tests.rs"]
 mod tests;

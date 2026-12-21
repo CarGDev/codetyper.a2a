@@ -145,19 +145,19 @@ Each entry: scenario — behavior.
 
 ## Verification
 
-- `src/store/tests.rs` — `a_transaction_commits_everything_or_nothing`,
+- `tests/unit/store/tests.rs` — `a_transaction_commits_everything_or_nothing`,
   `a_busy_database_is_waited_for_a_bounded_time_and_then_reported`,
   `an_append_is_refused_when_the_task_changed_since_it_was_read`,
   `an_event_that_must_exist_once_exists_once_and_a_trace_reads_as_a_chain`.
-- `src/hub/executions_tests.rs:18` — `the_first_attempt_is_opened_once_and_follows_the_task`.
-- `src/hub/executions_tests.rs:39` — `a_new_attempt_releases_the_old_one_which_stays_for_auditing`.
-- `src/hub/executions_tests.rs:58` — `the_fence_refuses_a_stale_attempt_and_a_foreign_session`.
-- `src/hub/server_recovery_tests.rs:316` — `a_stale_execution_cannot_overwrite_the_attempt_that_replaced_it`.
-- `src/hub/server_recovery_tests.rs:381` — `two_workers_claiming_one_task_and_two_completions_stay_consistent`.
-- `src/hub/server_orchestration_tests.rs:89` — `reporting_the_same_completion_twice_is_one_completion`.
-- `src/hub/recover_ops_tests.rs:182` — `acknowledging_marks_the_task_seen_and_its_notifications_received` (the
+- `tests/unit/hub/executions_tests.rs:18` — `the_first_attempt_is_opened_once_and_follows_the_task`.
+- `tests/unit/hub/executions_tests.rs:39` — `a_new_attempt_releases_the_old_one_which_stays_for_auditing`.
+- `tests/unit/hub/executions_tests.rs:58` — `the_fence_refuses_a_stale_attempt_and_a_foreign_session`.
+- `tests/unit/hub/server_recovery_tests.rs:316` — `a_stale_execution_cannot_overwrite_the_attempt_that_replaced_it`.
+- `tests/unit/hub/server_recovery_tests.rs:381` — `two_workers_claiming_one_task_and_two_completions_stay_consistent`.
+- `tests/unit/hub/server_orchestration_tests.rs:89` — `reporting_the_same_completion_twice_is_one_completion`.
+- `tests/unit/hub/recover_ops_tests.rs:182` — `acknowledging_marks_the_task_seen_and_its_notifications_received` (the
   `Seen::Read` vs `Seen::Acted` split).
-- `src/dispatcher/verify_run.rs` inline tests cover the check-command runner's timeout and output handling, not the
+- `tests/unit/dispatcher/verify_run_tests.rs` cover the check-command runner's timeout and output handling, not the
   transaction boundary around it directly.
 - Not covered by an automated test: real multi-process contention on the actual `hub.db` file under `busy_timeout`
   pressure (tests exercise the SQL logic against one connection or injected hooks, not concurrent OS processes); a

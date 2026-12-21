@@ -359,7 +359,7 @@ fn needed_backends(conn: &rusqlite::Connection) -> BTreeSet<String> {
 }
 
 #[cfg(test)]
-#[path = "requester_tests.rs"]
+#[path = "../../tests/unit/dispatcher/requester_tests.rs"]
 mod requester_tests;
 
 #[path = "delivery_budget.rs"]
@@ -409,14 +409,14 @@ pub use lifecycle::{
 use nudges::{status_message_id, status_text};
 
 #[cfg(test)]
-#[path = "dispatcher_tests.rs"]
+#[path = "../../tests/unit/dispatcher/dispatcher_tests.rs"]
 mod dispatcher_tests;
 #[cfg(test)]
-#[path = "tick_isolation_tests.rs"]
+#[path = "../../tests/unit/dispatcher/tick_isolation_tests.rs"]
 mod tick_isolation_tests;
 #[cfg(test)]
-#[path = "usage_feed_test_support.rs"]
+#[path = "../../tests/unit/dispatcher/usage_feed_test_support.rs"]
 mod usage_feed_test_support;
 #[cfg(test)]
-#[path = "usage_feed_tests.rs"]
+#[path = "../../tests/unit/dispatcher/usage_feed_tests.rs"]
 mod usage_feed_tests;

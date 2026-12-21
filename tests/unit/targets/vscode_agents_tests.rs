@@ -138,7 +138,8 @@ fn golden(name: &str) -> String {
 
 #[test]
 fn golden_files_for_orchestrator_build_and_code_reviewer() {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/targets/vscode_golden");
+    let dir =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/unit/targets/vscode_golden");
     for name in ["orchestrator", "build", "code-reviewer"] {
         let path = dir.join(format!("{name}.agent.md"));
         if std::env::var_os("UPDATE_GOLDEN").is_some() {

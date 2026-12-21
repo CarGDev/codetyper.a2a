@@ -353,19 +353,19 @@ pub fn run() -> i32 {
 }
 
 #[cfg(test)]
-#[path = "server_routing_tests.rs"]
+#[path = "../../tests/unit/hub/server_routing_tests.rs"]
 mod routing_tests;
 #[path = "server_artifacts.rs"]
 mod server_artifacts;
 #[path = "server_ask.rs"]
 mod server_ask;
 #[cfg(test)]
-#[path = "server_ask_tests.rs"]
+#[path = "../../tests/unit/hub/server_ask_tests.rs"]
 mod server_ask_tests;
 #[path = "server_audit.rs"]
 mod server_audit;
 #[cfg(test)]
-#[path = "server_bind_tests.rs"]
+#[path = "../../tests/unit/hub/server_bind_tests.rs"]
 mod server_bind_tests;
 #[path = "server_catalog.rs"]
 mod server_catalog;
@@ -374,52 +374,52 @@ mod server_catalog_model;
 #[path = "server_catalog_orchestration.rs"]
 mod server_catalog_orchestration;
 #[cfg(test)]
-#[path = "server_contract_tests.rs"]
+#[path = "../../tests/unit/hub/server_contract_tests.rs"]
 mod server_contract_tests;
 #[cfg(test)]
-#[path = "server_deps_tests.rs"]
+#[path = "../../tests/unit/hub/server_deps_tests.rs"]
 mod server_deps_tests;
 #[path = "server_exec.rs"]
 mod server_exec;
 #[cfg(test)]
-#[path = "server_golden_tests.rs"]
+#[path = "../../tests/unit/hub/server_golden_tests.rs"]
 mod server_golden_tests;
 #[cfg(test)]
-#[path = "server_identity_tests.rs"]
+#[path = "../../tests/unit/hub/server_identity_tests.rs"]
 mod server_identity_tests;
 #[path = "server_lease.rs"]
 mod server_lease;
 #[cfg(test)]
-#[path = "server_lease_tests.rs"]
+#[path = "../../tests/unit/hub/server_lease_tests.rs"]
 mod server_lease_tests;
 #[cfg(test)]
-#[path = "server_list_agents_tests.rs"]
+#[path = "../../tests/unit/hub/server_list_agents_tests.rs"]
 mod server_list_agents_tests;
 #[cfg(test)]
-#[path = "server_list_tests.rs"]
+#[path = "../../tests/unit/hub/server_list_tests.rs"]
 mod server_list_tests;
 #[cfg(test)]
-#[path = "server_model_more_tests.rs"]
+#[path = "../../tests/unit/hub/server_model_more_tests.rs"]
 mod server_model_more_tests;
 #[cfg(test)]
-#[path = "server_model_tests.rs"]
+#[path = "../../tests/unit/hub/server_model_tests.rs"]
 mod server_model_tests;
 #[cfg(test)]
-#[path = "server_orchestration_tests.rs"]
+#[path = "../../tests/unit/hub/server_orchestration_tests.rs"]
 mod server_orchestration_tests;
 #[cfg(test)]
-#[path = "server_project_tests.rs"]
+#[path = "../../tests/unit/hub/server_project_tests.rs"]
 mod server_project_tests;
 #[cfg(test)]
-#[path = "server_questions_tests.rs"]
+#[path = "../../tests/unit/hub/server_questions_tests.rs"]
 mod server_questions_tests;
 #[path = "server_recover.rs"]
 mod server_recover;
 #[cfg(test)]
-#[path = "server_recovery_tests.rs"]
+#[path = "../../tests/unit/hub/server_recovery_tests.rs"]
 mod server_recovery_tests;
 #[cfg(test)]
-#[path = "server_register_tests.rs"]
+#[path = "../../tests/unit/hub/server_register_tests.rs"]
 mod server_register_tests;
 #[path = "server_reply.rs"]
 mod server_reply;
@@ -431,13 +431,13 @@ use server_routing::{
     ExplicitBackend, configured_backends, explicit_resolution, stored_context_backend,
 };
 #[cfg(test)]
-#[path = "server_reply_tests.rs"]
+#[path = "../../tests/unit/hub/server_reply_tests.rs"]
 mod server_reply_tests;
 #[cfg(test)]
-#[path = "server_revocation_tests.rs"]
+#[path = "../../tests/unit/hub/server_revocation_tests.rs"]
 mod server_revocation_tests;
 #[cfg(test)]
-#[path = "server_scope_tests.rs"]
+#[path = "../../tests/unit/hub/server_scope_tests.rs"]
 mod server_scope_tests;
 #[path = "server_send.rs"]
 mod server_send;
@@ -446,12 +446,12 @@ mod server_sessions;
 #[path = "server_tasks.rs"]
 mod server_tasks;
 #[cfg(test)]
-#[path = "server_touch_session_tests.rs"]
+#[path = "../../tests/unit/hub/server_touch_session_tests.rs"]
 mod server_touch_session_tests;
 #[path = "server_views.rs"]
 mod server_views;
 #[cfg(test)]
-#[path = "server_workflow_tests.rs"]
+#[path = "../../tests/unit/hub/server_workflow_tests.rs"]
 mod server_workflow_tests;
 
 #[cfg(test)]

@@ -138,9 +138,9 @@ stateDiagram-v2
 
 ## Verification
 
-`src/dispatcher/followup_tests.rs` (reminder logic), `src/hub/recover_ops_tests.rs` (acknowledge semantics),
-`src/store/tests.rs` (`record_once`, `workflow_trace`), `src/dispatcher/lease_sweep_safety_tests.rs` and
-`tick_stages.rs` tests (stage isolation that protects delivery from an unrelated failure), `src/hub/
+`tests/unit/dispatcher/followup_tests.rs` (reminder logic), `tests/unit/hub/recover_ops_tests.rs` (acknowledge semantics),
+`tests/unit/store/tests.rs` (`record_once`, `workflow_trace`), `tests/unit/dispatcher/lease_sweep_safety_tests.rs` and
+`tick_stages.rs` tests (stage isolation that protects delivery from an unrelated failure), `tests/unit/hub/
 server_bind_tests.rs` / `server_register_tests.rs` (dispatch wiring for `wait_for_answer`/`wait_for_tasks`). The
 restart baseline's 24-hour exemption is covered by `stall.rs`'s own module.
 

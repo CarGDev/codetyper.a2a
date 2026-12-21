@@ -330,7 +330,7 @@ fn a_missing_and_an_unreadable_file_are_told_apart() {
 
 /// The top-level keys `model_guard::Policy` reads, taken from its source so the test follows the struct.
 fn guard_read_keys() -> Vec<String> {
-    let src = include_str!("model_guard.rs");
+    let src = include_str!("../../src/model_guard.rs");
     let body = src
         .split("pub struct Policy {")
         .nth(1)

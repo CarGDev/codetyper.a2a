@@ -52,6 +52,9 @@ src/ollama.rs          Ollama discovery (`init --ollama-url`) and the opencode p
 src/models.rs          `models` screen, per-agent model overrides (also written into the agent files)
 src/stats_view.rs      `oc stats` and `oc stats --model` tables (sorted, coloured, blank when unknown)
 src/launcher/panel.rs  `oc status --json` and `oc answer`, the data the opencode panels read
+tests/                 integration tests (one binary per file); tests/unit/ holds the unit tests, mirroring src/
+                       (`src/hub/db.rs` → `tests/unit/hub/db_tests.rs`), wired in with `#[cfg(test)] #[path] mod`.
+                       No test case is written in src/: `tests/test_layout.rs` checks it
 agents/ commands/ plugins/ a2a/   templates and docs that `init` installs (embedded at build time)
 plugins/a2a/           tabs plugin (tui.ts) and panels (src/panels.tsx, src/panel-logic.ts, src/constants, src/interfaces)
 plugins/claude-a2a/    Claude Code pane mod `a2a-pane` (hooks/register.tsx, hooks/model.ts, types/index.d.ts, *.test.ts(x));

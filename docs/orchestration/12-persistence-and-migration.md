@@ -220,18 +220,18 @@ silently stored.
 
 ## Verification
 
-- `src/hub/migrations_v10_tests.rs:261` —
+- `tests/unit/hub/migrations_v10_tests.rs:261` —
   `an_upgraded_database_has_the_shape_of_a_fresh_one_and_the_upgrade_can_run_again`.
-- `src/hub/migrations_v10_tests.rs:273` —
+- `tests/unit/hub/migrations_v10_tests.rs:273` —
   `an_old_task_gets_its_execution_on_first_use_and_the_trigger_keeps_it_in_step`.
-- `src/hub/migrations_v10_tests.rs:321` — `invalid_rows_are_refused_and_new_rows_go_with_their_task`.
+- `tests/unit/hub/migrations_v10_tests.rs:321` — `invalid_rows_are_refused_and_new_rows_go_with_their_task`.
 - `tests/hub_schema.rs:74` — `fresh_database_is_v10_with_every_table`.
 - `tests/hub_schema.rs:173` — `v1_database_is_migrated_and_keeps_its_rows`.
 - `tests/hub_schema.rs:239` — `v5_database_drops_derived_claude_rows_and_their_offsets_and_keeps_the_rest`.
-- `src/hub/recovery_cli.rs` inline tests —
+- `tests/unit/hub/recovery_cli_tests.rs` —
   `a_backup_is_a_checked_snapshot_and_a_restore_brings_it_back_keeping_what_it_replaces`,
   `a_file_that_is_not_a_sound_database_or_is_from_a_newer_build_is_never_restored`.
-- `src/hub/migrations_v10_tests.rs:133` — `what_a_v9_file_held_as_json_is_also_there_as_rows_after_the_upgrade`
+- `tests/unit/hub/migrations_v10_tests.rs:133` — `what_a_v9_file_held_as_json_is_also_there_as_rows_after_the_upgrade`
   (messages including one without an id, an unknown field kept, a non-text part kept, invalid `status_message`
   JSON tolerated, workspace, context owner, subscription, artifact version and part, a decision from an old answer,
   nudge ids, a delivery attempt, an event uuid, model usage with actual vs. estimated cost, JSON columns untouched,

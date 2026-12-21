@@ -184,11 +184,20 @@ fn the_command_reader_and_the_ledger_agree_on_one_v2_fixture() {
 #[test]
 fn the_dispatcher_and_the_ledger_never_read_the_display_clock() {
     for (name, src) in [
-        ("usage_feed.rs", include_str!("../dispatcher/usage_feed.rs")),
-        ("ledger.rs", include_str!("ledger.rs")),
-        ("ledger_files.rs", include_str!("ledger_files.rs")),
-        ("ledger_types.rs", include_str!("ledger_types.rs")),
-        ("lock.rs", include_str!("lock.rs")),
+        (
+            "usage_feed.rs",
+            include_str!("../../../src/dispatcher/usage_feed.rs"),
+        ),
+        ("ledger.rs", include_str!("../../../src/usage/ledger.rs")),
+        (
+            "ledger_files.rs",
+            include_str!("../../../src/usage/ledger_files.rs"),
+        ),
+        (
+            "ledger_types.rs",
+            include_str!("../../../src/usage/ledger_types.rs"),
+        ),
+        ("lock.rs", include_str!("../../../src/usage/lock.rs")),
     ] {
         assert!(
             !src.contains("A2A_USAGE_NOW"),

@@ -148,5 +148,5 @@ pub(super) fn run_init_with(
 }
 
 #[cfg(test)]
-#[path = "vscode_v4c_tests.rs"]
+#[path = "../../tests/unit/cli/vscode_v4c_tests.rs"]
 mod v4c_tests;

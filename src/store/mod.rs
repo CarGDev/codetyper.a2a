@@ -160,4 +160,5 @@ pub fn transaction<T>(
 }
 
 #[cfg(test)]
+#[path = "../../tests/unit/store/tests.rs"]
 mod tests;

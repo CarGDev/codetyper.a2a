@@ -84,5 +84,5 @@ pub fn agent_file(name: &str, raw: &str) -> Option<FileChange> {
 }
 
 #[cfg(test)]
-#[path = "vscode_agents_tests.rs"]
+#[path = "../../tests/unit/targets/vscode_agents_tests.rs"]
 mod tests;

@@ -154,21 +154,21 @@ flowchart TD
 
 ## Verification
 
-- `src/hub/server_ask_tests.rs:122` — `a_decision_that_belongs_to_a_person_cannot_be_settled_by_an_agent`.
-- `src/hub/server_ask_tests.rs:233` — `a_question_is_cleaned_before_it_is_stored_and_its_events_name_the_execution`.
-- `src/hub/server_orchestration_tests.rs:188` —
+- `tests/unit/hub/server_ask_tests.rs:122` — `a_decision_that_belongs_to_a_person_cannot_be_settled_by_an_agent`.
+- `tests/unit/hub/server_ask_tests.rs:233` — `a_question_is_cleaned_before_it_is_stored_and_its_events_name_the_execution`.
+- `tests/unit/hub/server_orchestration_tests.rs:188` —
   `an_agent_cannot_read_or_report_another_agents_task_through_these_tools`.
-- `src/hub/server_orchestration_tests.rs:428` — `a_secret_in_a_result_never_reaches_a_task_read`.
-- `src/hub/results_tests.rs:105` — `a_secret_in_a_report_is_redacted_before_it_is_stored_or_rendered`.
-- `src/hub/server_contract_tests.rs:35,205` — `a_completed_result_is_verified_before_the_task_counts_as_done`,
+- `tests/unit/hub/server_orchestration_tests.rs:428` — `a_secret_in_a_result_never_reaches_a_task_read`.
+- `tests/unit/hub/results_tests.rs:105` — `a_secret_in_a_report_is_redacted_before_it_is_stored_or_rendered`.
+- `tests/unit/hub/server_contract_tests.rs:35,205` — `a_completed_result_is_verified_before_the_task_counts_as_done`,
   `a_waiver_is_a_reviewers_decision_and_the_harness_can_settle_a_command_check_itself` (covers the assignee-cannot-
   verify-itself rule and the `review`-only waiver rule).
-- `src/dispatcher/verify_run.rs` inline tests — the exit code decides and the evidence is the cleaned tail of the
+- `tests/unit/dispatcher/verify_run_tests.rs` — the exit code decides and the evidence is the cleaned tail of the
   command's output; a hanging or missing-folder check fails with the reason, never runs unbounded.
-- `src/launcher/permission_hook.rs` inline tests —
+- `tests/unit/launcher/permission_hook_tests.rs` —
   `a_permission_request_of_a_working_session_becomes_one_question_for_a_person`,
   `a_headless_task_conversation_is_found_and_an_unknown_session_records_nothing`.
-- `src/hub/auth/tests.rs:52` — `invalid_credentials_are_each_denied_with_their_own_category`; `:117` —
+- `tests/unit/hub/auth/tests.rs:52` — `invalid_credentials_are_each_denied_with_their_own_category`; `:117` —
   `replay_revocation_and_dead_sessions_are_denied`.
 - Not covered by an automated test: the credential gate exercised end to end with a real minted credential in this
   release line (no minter exists to produce one outside tests' own signing helpers); a live prompt-injection

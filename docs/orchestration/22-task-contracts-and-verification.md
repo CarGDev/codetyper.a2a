@@ -24,7 +24,7 @@ Each becomes one row of `task_criteria` (`src/store/contracts.rs:19-32`), in the
 legacy `update_task`) on a task that has criteria, `domain::verification::state_after_report`
 (`src/domain/verification.rs:27-35`) sends it to `verifying` instead of `completed` directly
 (`contracts::has_contract` checks whether any row exists). A task with no criteria behaves exactly as before. The
-legacy `update_task` path cannot skip this: `src/hub/server_contract_tests.rs:117`
+legacy `update_task` path cannot skip this: `tests/unit/hub/server_contract_tests.rs:117`
 (`the_legacy_update_path_cannot_skip_verification_and_a_task_without_criteria_completes_at_once`) proves both
 halves of that in one test.
 
@@ -106,14 +106,14 @@ stateDiagram-v2
 
 ## Verification
 
-- `src/hub/server_contract_tests.rs:35` — `a_completed_result_is_verified_before_the_task_counts_as_done`.
-- `src/hub/server_contract_tests.rs:117` —
+- `tests/unit/hub/server_contract_tests.rs:35` — `a_completed_result_is_verified_before_the_task_counts_as_done`.
+- `tests/unit/hub/server_contract_tests.rs:117` —
   `the_legacy_update_path_cannot_skip_verification_and_a_task_without_criteria_completes_at_once`.
-- `src/hub/server_contract_tests.rs:155` —
+- `tests/unit/hub/server_contract_tests.rs:155` —
   `a_failed_criterion_sends_the_task_back_for_repair_a_bounded_number_of_times`.
-- `src/hub/server_contract_tests.rs:205` —
+- `tests/unit/hub/server_contract_tests.rs:205` —
   `a_waiver_is_a_reviewers_decision_and_the_harness_can_settle_a_command_check_itself`.
-- `src/dispatcher/verify_run.rs` inline tests —
+- `tests/unit/dispatcher/verify_run_tests.rs` —
   `the_exit_code_decides_and_the_evidence_is_the_cleaned_end_of_the_output`,
   `a_check_that_hangs_or_has_no_folder_fails_with_the_reason`.
 - Not covered by an automated test: `A2A_VERIFY_COMMANDS=1` exercised in a live dispatcher tick end to end (the

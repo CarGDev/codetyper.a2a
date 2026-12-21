@@ -259,17 +259,17 @@ impl Dispatcher {
 }
 
 #[cfg(test)]
-#[path = "pending_fix_tests.rs"]
+#[path = "../../tests/unit/dispatcher/pending_fix_tests.rs"]
 mod fix_tests;
 #[cfg(test)]
-#[path = "reopen_review_tests.rs"]
+#[path = "../../tests/unit/dispatcher/reopen_review_tests.rs"]
 mod reopen_review_tests;
 #[cfg(test)]
-#[path = "reopen_tests.rs"]
+#[path = "../../tests/unit/dispatcher/reopen_tests.rs"]
 mod reopen_tests;
 #[cfg(test)]
-#[path = "pending_scan_tests.rs"]
+#[path = "../../tests/unit/dispatcher/pending_scan_tests.rs"]
 mod scan_tests;
 #[cfg(test)]
-#[path = "pending_flow_tests.rs"]
+#[path = "../../tests/unit/dispatcher/pending_flow_tests.rs"]
 mod tests;

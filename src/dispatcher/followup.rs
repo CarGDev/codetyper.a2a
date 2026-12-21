@@ -223,5 +223,5 @@ impl Dispatcher {
 }
 
 #[cfg(test)]
-#[path = "followup_tests.rs"]
+#[path = "../../tests/unit/dispatcher/followup_tests.rs"]
 mod tests;

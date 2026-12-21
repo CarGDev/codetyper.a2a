@@ -59,13 +59,13 @@ meant to run inside one `store::transaction`, so its state change, its rows, and
 **Transports are adapters with no SQL.** `src/hub/server_exec.rs`, `server_ask.rs`, `server_recover.rs`,
 `server_artifacts.rs`, `server_views.rs`, `server_wait.rs` parse arguments, establish the caller (`Hub::caller`,
 `src/hub/server_exec.rs:10-21`), and call one domain command or query — nothing else. `Hub::tx`
-(`src/hub/server.rs:151-153`) is a one-line delegation to `store::transaction`. `src/store/tests.rs`'s
+(`src/hub/server.rs:151-153`) is a one-line delegation to `store::transaction`. `tests/unit/store/tests.rs`'s
 `transports_and_domain_code_hold_no_sql` proves this for 13 files by counting `.execute(`/`.execute_batch(`/
 `.query_row(`/`.prepare(`/`.query_map(` occurrences and asserting zero.
 
 **The migration is partial, and ratcheted, by design.** `send_message`, `update_task`, `claim_task`,
 `cancel_task`, `heartbeat_task`, `inbox`, `list_tasks`, the session registry, and the dispatcher's delivery
-stages predate the persistence API and still run SQL directly. `src/store/tests.rs`'s `direct_sql_does_not_spread`
+stages predate the persistence API and still run SQL directly. `tests/unit/store/tests.rs`'s `direct_sql_does_not_spread`
 counts those statements (currently at most 26 in hub handlers, 64 in the dispatcher) and fails the build if either
 number grows — so the only way forward is down, one handler migrated at a time, never backward.
 
@@ -126,8 +126,8 @@ Each entry: scenario — behavior.
 
 ## Verification
 
-- `src/store/tests.rs` — `transports_and_domain_code_hold_no_sql`, `direct_sql_does_not_spread`.
-- `src/store/tests.rs` — `a_transaction_commits_everything_or_nothing`,
+- `tests/unit/store/tests.rs` — `transports_and_domain_code_hold_no_sql`, `direct_sql_does_not_spread`.
+- `tests/unit/store/tests.rs` — `a_transaction_commits_everything_or_nothing`,
   `a_busy_database_is_waited_for_a_bounded_time_and_then_reported`,
   `an_append_is_refused_when_the_task_changed_since_it_was_read`,
   `an_event_that_must_exist_once_exists_once_and_a_trace_reads_as_a_chain`,

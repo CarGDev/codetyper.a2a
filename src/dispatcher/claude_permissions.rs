@@ -170,5 +170,5 @@ pub fn denial_message(tools: &[String]) -> String {
 }
 
 #[cfg(test)]
-#[path = "claude_permissions_tests.rs"]
+#[path = "../../tests/unit/dispatcher/claude_permissions_tests.rs"]
 mod tests;

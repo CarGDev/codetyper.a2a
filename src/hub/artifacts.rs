@@ -250,5 +250,5 @@ pub fn get(
 }
 
 #[cfg(test)]
-#[path = "artifacts_tests.rs"]
+#[path = "../../tests/unit/hub/artifacts_tests.rs"]
 mod tests;

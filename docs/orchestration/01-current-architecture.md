@@ -18,7 +18,7 @@ allowed and changes state; the persistence API is the only code that runs SQL.
 
 - **Transports** (`src/hub/server_exec.rs`, `server_ask.rs`, `server_recover.rs`, `server_artifacts.rs`,
   `server_views.rs`, `server_wait.rs`) are MCP adapters: they read arguments, build a `Caller`, and call one domain
-  command or query. A test (`src/store/tests.rs:transports_and_domain_code_hold_no_sql`) checks these 13 files
+  command or query. A test (`tests/unit/store/tests.rs:transports_and_domain_code_hold_no_sql`) checks these 13 files
   literally contain no SQL call.
 - **Domain API** (`src/domain/`): `commands.rs` (+ `commands_questions.rs`, `commands_recovery.rs`) changes state;
   `queries.rs` reads it; `verification.rs` holds task contracts and the verification engine. Pure rules
@@ -129,17 +129,17 @@ version, additive only. The 24 MCP tools below are the hub's whole tool-dispatch
 - Two hub processes racing: both share one SQLite WAL file; the fence (`src/hub/executions.rs:213-237`) and
   version compare-and-swap (`src/store/tasks.rs:82-114`) reject a stale write rather than silently overwriting one.
 - A busy database under `store::transaction`: up to 3 retries with a growing wait, then a reported error, never an
-  unbounded wait (`src/store/mod.rs:135-160`, tested by `src/store/tests.rs`).
+  unbounded wait (`src/store/mod.rs:135-160`, tested by `tests/unit/store/tests.rs`).
 
 ## Verification
 
 Covered indirectly by the whole test suite (49 test binaries, 1,522 tests, 0 failed at the time of this work;
 `cargo fmt --check` and `cargo clippy --all-targets` clean). The layering itself is enforced by
-`src/store/tests.rs::transports_and_domain_code_hold_no_sql` (the 13 transport/domain files hold zero SQL calls)
+`tests/unit/store/tests.rs::transports_and_domain_code_hold_no_sql` (the 13 transport/domain files hold zero SQL calls)
 and `::direct_sql_does_not_spread` (a ratchet: the legacy hub handlers may run at most 26 SQL statements combined,
 the dispatcher at most 64; the count may only go down). The tick-stage isolation has direct tests in
-`src/dispatcher/tick_stages.rs` (error-log rate limiting). The allow-list/catalog tie is checked by a test in
-`src/targets/allow.rs`.
+`tests/unit/dispatcher/tick_stages_tests.rs` (error-log rate limiting). The allow-list/catalog tie is checked by a test in
+`tests/unit/targets/allow_tests.rs`.
 
 ## Known limitations
 
@@ -151,6 +151,6 @@ the dispatcher at most 64; the count may only go down). The tick-stage isolation
 - The opencode message shape `src/opencode/reply.rs` reads from is UNVERIFIED against a live opencode server; an
   unexpected shape answers "cannot tell", never a wrong reply.
 - No end-to-end run with real opencode and Claude Code sessions was performed; the mandatory 23-step scenario is
-  exercised at the hub level only (`src/hub/server_workflow_tests.rs`).
-- tmux pane behavior (`src/dispatcher/wake.rs`, `wake_busy.rs`) is exercised by tests that skip themselves when
+  exercised at the hub level only (`tests/unit/hub/server_workflow_tests.rs`).
+- tmux pane behavior (`tests/unit/dispatcher/wake_tests.rs`, `wake_busy_tests.rs`) is exercised by tests that skip themselves when
   tmux is not installed, so it is not proven in every environment.

@@ -56,7 +56,7 @@ workflow_trace` reports as `toolCalls`, and what `codetypera2a metrics`' `toolCa
 source is `"opencode"` the figure is treated as billed (`actual_cost_microusd`); otherwise it is
 `estimated_cost_microusd`. The two columns are never both set for the same row, and a backend that reports no
 cost leaves both `NULL` — "unknown" is never coerced to zero (`src/store/metrics.rs` comment, line 2; proven by
-`src/store/tests.rs`'s `an_event_that_must_exist_once...` test, which asserts `estimatedCostMicroUsd` is JSON
+`tests/unit/store/tests.rs`'s `an_event_that_must_exist_once...` test, which asserts `estimatedCostMicroUsd` is JSON
 `null`, not `0`). The pre-existing marker `cost_source: cost.map(|(_, est)| if est { "estimate" } else {
 "opencode" })` (`src/dispatcher/nudges.rs:366`) is what sets this per delivered nudge.
 
@@ -140,22 +140,22 @@ questions` go through, and `store::metrics::collect` is the equivalent single so
 
 ## Verification
 
-- `src/hub/operator_view.rs` inline test —
+- `tests/unit/hub/operator_view_tests.rs` —
   `the_view_lists_open_questions_whole_and_a_tasks_attempts_and_cleans_agent_text` (also exercises
   `metrics::collect` and `render_metrics` against the same fixture, proving `estimatedCostMicroUsd` renders as
   `unavailable`, not `0`).
-- `src/store/tests.rs` — `an_event_that_must_exist_once_exists_once_and_a_trace_reads_as_a_chain` (causation chain,
+- `tests/unit/store/tests.rs` — `an_event_that_must_exist_once_exists_once_and_a_trace_reads_as_a_chain` (causation chain,
   `record_once` idempotency, null-not-zero cost).
-- `src/store/tests.rs` — `a_context_reads_as_a_tree_of_its_tasks` (covers `view=tree`'s nesting).
-- `src/dispatcher/turn_inspect_tests.rs:55` — `a_detected_question_parks_the_task_once_and_is_marked_as_detected`
+- `tests/unit/store/tests.rs` — `a_context_reads_as_a_tree_of_its_tasks` (covers `view=tree`'s nesting).
+- `tests/unit/dispatcher/turn_inspect_tests.rs:55` — `a_detected_question_parks_the_task_once_and_is_marked_as_detected`
   (covers `question_detected`/`turn_inspected`).
-- `src/dispatcher/followup_tests.rs:29` — `an_unacknowledged_result_is_sent_again_a_bounded_number_of_times`
+- `tests/unit/dispatcher/followup_tests.rs:29` — `an_unacknowledged_result_is_sent_again_a_bounded_number_of_times`
   (`notification_reminder`/`notification_unacknowledged`).
-- `src/dispatcher/followup_tests.rs:100` — `a_handover_binds_the_execution_and_settles_an_answered_question`
+- `tests/unit/dispatcher/followup_tests.rs:100` — `a_handover_binds_the_execution_and_settles_an_answered_question`
   (`question_resolved`).
-- `src/hub/server_orchestration_tests.rs:371` — `acknowledging_a_notification_is_recorded_once_with_what_was_done`
+- `tests/unit/hub/server_orchestration_tests.rs:371` — `acknowledging_a_notification_is_recorded_once_with_what_was_done`
   (`notification_acknowledged`/`notification_resolved`).
-- `src/hub/server_contract_tests.rs:242` —
+- `tests/unit/hub/server_contract_tests.rs:242` —
   `a_checkpoint_survives_into_the_next_attempt_and_a_context_reads_as_a_tree_and_a_trace` (covers `view=trace`
   and `view=tree` together with checkpoints).
 - Not covered by an automated test: `oc trace`'s rendering of every new event kind in one combined run against a

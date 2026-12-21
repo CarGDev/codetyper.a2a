@@ -372,93 +372,13 @@ pub(super) fn session_fits(
 }
 
 #[cfg(test)]
-mod only_tests {
-    use super::*;
-
-    #[test]
-    fn only_names_one_known_runtime_and_anything_else_means_both() {
-        assert_eq!(only_from(Some("claude")), Some("claude"));
-        assert_eq!(only_from(Some(" opencode ")), Some("opencode"));
-        assert_eq!(only_from(Some("bogus")), None);
-        assert_eq!(only_from(Some("")), None);
-        assert_eq!(only_from(None), None);
-    }
-}
+#[path = "../../tests/unit/dispatcher/backend_only_tests.rs"]
+mod only_tests;
 
 #[cfg(test)]
-mod send_tests {
-    use super::*;
-    use std::cell::RefCell;
-
-    fn info(agent: Option<&str>) -> Option<opencode::SessionInfo> {
-        Some(opencode::SessionInfo {
-            id: "s".into(),
-            agent: agent.map(String::from),
-            directory: "/tmp".into(),
-            updated: 1,
-            is_child: false,
-        })
-    }
-
-    fn sent(
-        agent: Option<&str>,
-        target: &str,
-        registration: Registration,
-    ) -> (R<bool>, Vec<String>) {
-        let posted = RefCell::new(vec![]);
-        let result = send_checked(info(agent), "s", target, "hi", registration, |_, text| {
-            posted.borrow_mut().push(text.to_owned());
-            Ok(())
-        });
-        (result, posted.into_inner())
-    }
-
-    #[test]
-    fn a_session_on_the_target_agent_is_delivered_to() {
-        let (result, posted) = sent(Some("build"), "build", Registration::Unregistered);
-        assert_eq!(result, Ok(true));
-        assert_eq!(posted, ["hi"]);
-    }
-
-    #[test]
-    fn a_session_on_another_agent_is_refused_and_nothing_is_posted() {
-        for registration in [Registration::RegisteredForAgent, Registration::Unregistered] {
-            let (result, posted) = sent(Some("build"), "orchestrator", registration);
-            let err = result.unwrap_err();
-            assert!(err.starts_with(SESSION_REFUSED), "{err}");
-            assert!(err.contains("running build"), "{err}");
-            assert!(posted.is_empty());
-        }
-    }
-
-    #[test]
-    fn a_registered_session_without_a_reported_agent_gets_its_first_prompt() {
-        let (result, posted) = sent(None, "build", Registration::RegisteredForAgent);
-        assert_eq!(result, Ok(true));
-        assert_eq!(posted, ["hi"]);
-    }
-
-    #[test]
-    fn an_unregistered_session_without_a_reported_agent_is_refused() {
-        let (result, posted) = sent(None, "build", Registration::Unregistered);
-        assert!(result.unwrap_err().starts_with(SESSION_REFUSED));
-        assert!(posted.is_empty());
-    }
-
-    #[test]
-    fn a_vanished_session_is_an_error_not_a_refusal() {
-        let result = send_checked(
-            None,
-            "s",
-            "build",
-            "hi",
-            Registration::Unregistered,
-            |_, _| Ok(()),
-        );
-        assert!(!result.unwrap_err().starts_with(SESSION_REFUSED));
-    }
-}
+#[path = "../../tests/unit/dispatcher/backend_send_tests.rs"]
+mod send_tests;
 
 #[cfg(test)]
-#[path = "send_opts_tests.rs"]
+#[path = "../../tests/unit/dispatcher/send_opts_tests.rs"]
 mod send_opts_tests;

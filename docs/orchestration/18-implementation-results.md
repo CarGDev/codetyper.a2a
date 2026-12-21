@@ -164,6 +164,6 @@ See each workstream row's "Files" column and document 17 for the full scenario-t
   work.
 - Ten of the sixteen new workstreams (30-34, 36-38, 41-42) were not started in this work stream; they are listed
   here only because the user's roadmap named them, not because any part of them exists in the source.
-- The persistence/domain layering is real but partial by construction: `src/store/tests.rs`'s
+- The persistence/domain layering is real but partial by construction: `tests/unit/store/tests.rs`'s
   `direct_sql_does_not_spread` is a ratchet (the allowed direct-SQL count may only go down), not a claim that the
   migration is finished.

@@ -280,5 +280,5 @@ pub fn run(args: &[String]) -> i32 {
 }
 
 #[cfg(test)]
-#[path = "app_tests.rs"]
+#[path = "../../tests/unit/graph/app_tests.rs"]
 mod tests;

@@ -331,7 +331,7 @@ fn the_model_policy_shape_is_checked_against_this_release() {
     assert_eq!(find(&lab.report(), "model-policy").status, Status::Warn);
     lab.put(
         "runtime/model-policy.json",
-        include_str!("../../model-policy.json"),
+        include_str!("../../../model-policy.json"),
     );
     assert_eq!(find(&lab.report(), "model-policy").status, Status::Pass);
     lab.put(
@@ -443,7 +443,7 @@ fn doctor_writes_and_creates_nothing_and_these_checks_are_at_most_warnings() {
     lab.put("opencode/opencode.jsonc", &config);
     lab.put(
         "runtime/model-policy.json",
-        include_str!("../../model-policy.json"),
+        include_str!("../../../model-policy.json"),
     );
     let ws = lab.dir.join("ws");
     std::fs::create_dir_all(&ws).unwrap();
@@ -496,7 +496,7 @@ fn every_shipped_agent_is_within_its_byte_budget() {
 fn an_edited_policy_passes_and_points_at_check_models_for_read_only_agents() {
     let lab = Lab::new("policy-edited");
     let mut v: serde_json::Value =
-        serde_json::from_str(include_str!("../../model-policy.json")).unwrap();
+        serde_json::from_str(include_str!("../../../model-policy.json")).unwrap();
     v["readOnlyAgents"]
         .as_array_mut()
         .unwrap()

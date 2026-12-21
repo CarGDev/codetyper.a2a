@@ -10,18 +10,23 @@
 pub(crate) const CREDENTIAL_MINTER_AVAILABLE: bool = false;
 
 #[cfg(test)]
+#[path = "../../tests/unit/identity/cli_tests.rs"]
 mod cli_tests;
 mod enable;
 #[cfg(test)]
+#[path = "../../tests/unit/identity/enable_tests.rs"]
 mod enable_tests;
 mod files;
 #[cfg(test)]
+#[path = "../../tests/unit/identity/hardening_tests.rs"]
 mod hardening_tests;
 mod inspect;
 mod keys;
 #[cfg(test)]
+#[path = "../../tests/unit/identity/keys_tests.rs"]
 mod keys_tests;
 #[cfg(test)]
+#[path = "../../tests/unit/identity/process_tests.rs"]
 mod process_tests;
 mod status;
 

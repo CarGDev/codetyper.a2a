@@ -140,5 +140,5 @@ pub fn merge(existing: Option<&str>, exe: &str) -> Result<String, String> {
 }
 
 #[cfg(test)]
-#[path = "mcp_merge_tests.rs"]
+#[path = "../../tests/unit/targets/mcp_merge_tests.rs"]
 mod tests;

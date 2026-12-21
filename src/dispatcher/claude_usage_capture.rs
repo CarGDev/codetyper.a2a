@@ -97,5 +97,5 @@ pub(super) fn record_run(
 }
 
 #[cfg(test)]
-#[path = "claude_usage_capture_tests.rs"]
+#[path = "../../tests/unit/dispatcher/claude_usage_capture_tests.rs"]
 mod tests;

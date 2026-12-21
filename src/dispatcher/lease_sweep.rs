@@ -323,14 +323,14 @@ impl Dispatcher {
 }
 
 #[cfg(test)]
-#[path = "exemption_tests.rs"]
+#[path = "../../tests/unit/dispatcher/exemption_tests.rs"]
 mod exemption_tests;
 #[cfg(test)]
-#[path = "lease_sweep_safety_tests.rs"]
+#[path = "../../tests/unit/dispatcher/lease_sweep_safety_tests.rs"]
 mod safety_tests;
 #[cfg(test)]
-#[path = "lease_sweep_scope_tests.rs"]
+#[path = "../../tests/unit/dispatcher/lease_sweep_scope_tests.rs"]
 mod scope_tests;
 #[cfg(test)]
-#[path = "lease_sweep_tests.rs"]
+#[path = "../../tests/unit/dispatcher/lease_sweep_tests.rs"]
 pub(crate) mod tests;

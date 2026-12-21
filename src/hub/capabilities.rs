@@ -340,5 +340,5 @@ pub fn requested(value: Option<&Value>) -> Result<Vec<String>, String> {
 }
 
 #[cfg(test)]
-#[path = "capabilities_tests.rs"]
+#[path = "../../tests/unit/hub/capabilities_tests.rs"]
 mod tests;

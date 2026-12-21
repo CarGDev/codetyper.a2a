@@ -327,5 +327,5 @@ pub fn render(report: &Report) -> String {
 }
 
 #[cfg(test)]
-#[path = "results_tests.rs"]
+#[path = "../../tests/unit/hub/results_tests.rs"]
 mod tests;

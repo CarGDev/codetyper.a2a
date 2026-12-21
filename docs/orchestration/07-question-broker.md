@@ -145,9 +145,9 @@ stateDiagram-v2
 
 ## Verification
 
-`src/hub/server_ask_tests.rs` (ask/answer/escalate/cancel paths), `src/hub/server_workflow_tests.rs` (the
-question surviving an orchestrator process restart), `src/dispatcher/turn_inspect_tests.rs` (detected mechanism),
-`src/dispatcher/followup_tests.rs` (escalation and expiry stage), `src/launcher/permission_hook.rs` inline tests
+`tests/unit/hub/server_ask_tests.rs` (ask/answer/escalate/cancel paths), `tests/unit/hub/server_workflow_tests.rs` (the
+question surviving an orchestrator process restart), `tests/unit/dispatcher/turn_inspect_tests.rs` (detected mechanism),
+`tests/unit/dispatcher/followup_tests.rs` (escalation and expiry stage), `tests/unit/launcher/permission_hook_tests.rs`
 (a working session's request becomes one question, deduplicated; an unknown session records nothing; a
 credential in the tool input is never shown).
 

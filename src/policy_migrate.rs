@@ -281,5 +281,5 @@ pub fn read_state(path: &Path) -> PolicyState {
 }
 
 #[cfg(test)]
-#[path = "policy_migrate_tests.rs"]
+#[path = "../tests/unit/policy_migrate_tests.rs"]
 mod tests;
