@@ -151,7 +151,7 @@ Not applicable in the usual sense: this document records classification evidence
 
 Each item's module is covered by the tests listed in `01-current-architecture.md`'s verification section and in
 the per-topic documents (03-10). Problem 4's permission hook specifically is covered by
-`src/launcher/permission_hook.rs`'s own inline tests.
+`tests/unit/launcher/permission_hook_tests.rs`.
 
 ## Known limitations
 

@@ -64,7 +64,7 @@ fn a_deleted_model_entry_is_listed_and_never_added_without_the_flag() {
         (
             "agentDefaults",
             "build",
-            "(github-copilot/claude-sonnet-5.5)",
+            "(github-copilot/claude-sonnet-5.6)",
         ),
         (
             "reviewBy",

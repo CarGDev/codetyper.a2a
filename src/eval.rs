@@ -177,11 +177,17 @@ impl Sandbox {
         Ok(c)
     }
 
-    /// Dispatchers get distinct pidfiles on purpose, so several can race on one database.
+    /// Dispatchers get distinct pidfiles on purpose, so several can race on one database. Each one's own log is kept
+    /// in `d<i>.log`, so a failing scenario can show what the dispatcher did (see `dispatcher_log`).
     fn dispatchers(&mut self, n: usize) -> Result<(), String> {
         for i in 0..n {
+            let out = std::fs::File::create(self.dir.join(format!("d{i}.log")))
+                .map_err(|e| e.to_string())?;
+            let err = out.try_clone().map_err(|e| e.to_string())?;
             let child = self
                 .cmd("dispatcher", &format!("d{i}.pid"))?
+                .stdout(out)
+                .stderr(err)
                 .spawn()
                 .map_err(|e| e.to_string())?;
             self.children.push(child);
@@ -226,6 +232,13 @@ impl Sandbox {
 
     fn log(&self) -> String {
         std::fs::read_to_string(self.dir.join("calls.log")).unwrap_or_default()
+    }
+
+    /// The last `lines` lines the first dispatcher logged, for a failure message (the sandbox is deleted on drop).
+    fn dispatcher_log(&self, lines: usize) -> String {
+        let text = std::fs::read_to_string(self.dir.join("d0.log")).unwrap_or_default();
+        let all: Vec<&str> = text.lines().collect();
+        all[all.len().saturating_sub(lines)..].join("\n")
     }
 
     fn calls(&self, needle: &str) -> usize {

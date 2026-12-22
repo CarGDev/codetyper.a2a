@@ -7,7 +7,7 @@ Security fixes go into the latest release. Older releases are not patched; upgra
 
 | Version                           | Supported |
 | --------------------------------- | --------- |
-| latest release (currently 3.0.23) | yes       |
+| latest release (currently 4.0.2)  | yes       |
 | older releases (1.x and earlier)  | no        |
 
 ## Reporting a vulnerability

@@ -4,6 +4,46 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project aims to follow
 [Semantic Versioning](https://semver.org/).
 
+## [4.0.2] - 2026-12-21
+
+### Changed
+
+- **Claude Sonnet 5.6 and Opus 5.6 are the new defaults.** `claude-sonnet-5.6` leads the balanced tier and
+  `claude-opus-5.6` leads the deep tier (prices unchanged: $2 / $10 and $4 / $20 per 1M tokens). The 16 balanced
+  agent templates, `agentDefaults`, the policy `default` and the built-in fallback (`HARD_DEFAULT`) move to
+  `github-copilot/claude-sonnet-5.6`. The shipped `model-policy.json` allows both 5.6 models; the 5.5 models stay
+  allowed and remain the next choice, so a machine whose opencode does not list 5.6 yet still gets 5.5 from `init`
+  and `models --recommended`. Claude Code transcripts that name `claude-opus-5-6` or `claude-sonnet-5-6` are priced.
+  Cheap tier unchanged (`claude-haiku-5.5`). Note: Sonnet 5.6 defaults to Medium effort (5.5 defaulted to High);
+  no variant is pinned, so agents follow the model's default. Existing installs keep their models until you run
+  `codetypera2a init` or `codetypera2a models --recommended`.
+
+- **Tests are out of `src/`.** Every unit test (113 test files and 57 inline `mod tests { … }` blocks) now lives in
+  `tests/unit/`, mirroring `src/` (`src/hub/db.rs` → `tests/unit/hub/db_tests.rs`), and is wired in from its module
+  with `#[cfg(test)] #[path = "…"] mod tests;`, so it keeps private access and runs in the same unit-test target.
+  The VS Code golden files moved from `src/targets/vscode_golden/` to `tests/unit/targets/vscode_golden/`. No
+  behavior changes; the fault-injection seams (`inject` in `dispatcher/release.rs` and `dispatcher/tick_stages.rs`)
+  stay in `src/` because production code calls them under `cfg(test)`.
+- **The rule is checked.** `tests/test_layout.rs` fails on a `#[test]` or a test file under `src/`, and on a file in
+  `tests/unit/` that no module wires in. `AGENTS.md`, `CONTRIBUTING.md` and the test references in
+  `docs/orchestration/` follow the new paths.
+
+### Fixed
+
+- **The `orchestration` eval no longer flakes on slow CI runners.** The dispatcher binds the session to the
+  execution (and marks an answer delivered) right after the prompt is sent; the fake opencode logs the prompt while it
+  is being sent, so the eval could ask for the bound session in between and get `null` ("session bound by the
+  dispatcher: expected "ses_a1", got null"). The eval now waits up to 30 s for that state, the delivered answer and
+  the recorded deliveries instead of trusting the log line and a fixed 400 ms sleep. Dispatcher behavior is
+  unchanged: a session is still only bound once the prompt reached it. The eval now keeps each dispatcher's own log
+  (it went to `/dev/null`), and a failed session check prints its last lines, so a CI failure shows what the
+  dispatcher did.
+- **Agent templates are compact again.** A repository-wide Prettier run had padded the Markdown tables, rewrapped
+  code samples and changed emphasis in the 22 agent templates, `docs/engineering-rules.md` and
+  `docs/report-back.md`. That pushed the templates past their byte budgets (`doctor` flagged `brain`) and made the
+  VS Code agents drift from their golden files. The pre-Prettier text is back (content unchanged), and
+  `.prettierignore` now also excludes the two canonical docs and points at the golden files' new path.
+
 ## [4.0.1] - 2026-12-15
 
 The harness becomes the owner of operational state: a model no longer has to remember its task, its requester, an

@@ -54,6 +54,9 @@ fn a_chunk_keeps_one_turn_per_id_with_the_largest_output_and_leaves_a_partial_li
 #[test]
 fn model_names_map_onto_the_price_table_spelling() {
     assert_eq!(price_name("claude-sonnet-5-5"), "claude-sonnet-5.5");
+    assert_eq!(price_name("claude-sonnet-5-6"), "claude-sonnet-5.6");
+    assert_eq!(price_name("claude-opus-5-6"), "claude-opus-5.6");
+    assert!(crate::models::price(&price_name("claude-opus-5-6")).is_some());
     assert_eq!(price_name("claude-haiku-4-5-20251001"), "claude-haiku-4.5");
     assert_eq!(price_name("claude-opus-5"), "claude-opus-5");
     let priced = Turn {

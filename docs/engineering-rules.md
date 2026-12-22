@@ -1,5 +1,4 @@
 <!-- rule:preamble -->
-
 ## Code Quality, Clean Architecture, Security, and Engineering Standards
 
 All coding agents (Claude Code, OpenCode, Codex, and any other development CLI) **MUST follow these engineering standards** when implementing, refactoring, reviewing, or testing the project.
@@ -7,7 +6,6 @@ All coding agents (Claude Code, OpenCode, Codex, and any other development CLI) 
 These rules apply to all newly written or modified code. Existing code that violates them should be improved when it is within the scope of the change. Avoid unrelated refactoring.
 
 <!-- rule:1 -->
-
 ### 1. Clean Code and Maintainability
 
 - Follow Clean Code, SOLID, DRY, KISS, separation of concerns, and established language-specific best practices.
@@ -24,7 +22,6 @@ These rules apply to all newly written or modified code. Existing code that viol
 - Preserve existing behavior unless a change is explicitly required.
 
 <!-- rule:2 -->
-
 ### 2. Avoid Conditional Complexity and "If Hell"
 
 - Avoid deeply nested `if`, `else if`, `switch`, and conditional expressions.
@@ -67,7 +64,6 @@ return handler.execute(request);
 ```
 
 <!-- rule:3 -->
-
 ### 3. Mandatory Conditional Formatting
 
 All conditional control-flow blocks must use braces, including single-statement conditions.
@@ -105,7 +101,6 @@ Additional requirements:
 - Avoid complex conditional expressions that reduce readability.
 
 <!-- rule:4 -->
-
 ### 4. Function Style and Pure Functions
 
 For JavaScript and TypeScript:
@@ -129,7 +124,6 @@ For every language:
 - Do not sacrifice clarity merely to make a function shorter.
 
 <!-- rule:5 -->
-
 ### 5. File Size and Single Responsibility
 
 **Maximum file size: 500 lines of code.**
@@ -146,7 +140,6 @@ For every language:
 Organize code by feature or domain responsibility rather than creating large generic utility collections.
 
 <!-- rule:6 -->
-
 ### 6. Interfaces, Types, Models, and Contracts
 
 - Define reusable interfaces, types, protocols, and contracts in their own appropriately named files.
@@ -170,7 +163,6 @@ routing/
 ```
 
 <!-- rule:7 -->
-
 ### 7. Naming Conventions
 
 Use meaningful, concise, domain-specific names.
@@ -185,7 +177,6 @@ Use meaningful, concise, domain-specific names.
 - Conventional short names required or strongly established by a language or API are acceptable when their meaning is unambiguous.
 
 <!-- rule:8 -->
-
 ### 8. No Magic Numbers or Magic Strings
 
 - Do not scatter unexplained numeric values, status strings, timeout values, retry counts, or protocol identifiers throughout the codebase.
@@ -198,7 +189,6 @@ Use meaningful, concise, domain-specific names.
 - Literal values that are inherently self-explanatory, such as `0` for an empty count, do not require unnecessary abstraction.
 
 <!-- rule:9 -->
-
 ### 9. Comments and Documentation Standards
 
 Comments must follow the conventions and documentation standards of the language being used.
@@ -230,7 +220,7 @@ These comments describe temporary development context, not information useful to
 
 Instead:
 
-- Explain _why_ non-obvious behavior exists.
+- Explain *why* non-obvious behavior exists.
 - Document important invariants, security assumptions, concurrency rules, and protocol requirements.
 - Avoid comments that merely restate the code.
 - Remove obsolete comments and commented-out code.
@@ -241,7 +231,6 @@ Instead:
 Comments must remain useful to developers who have no access to the original prompts or AI-agent conversations.
 
 <!-- rule:10 -->
-
 ### 10. Security Requirements
 
 Every coding agent must review security implications before considering a change complete.
@@ -279,7 +268,6 @@ For the A2A Hub specifically:
 Follow applicable OWASP recommendations and the security practices of the language and framework.
 
 <!-- rule:11 -->
-
 ### 11. SonarQube, SonarLint, and Static Analysis
 
 Review the code for SonarQube/SonarLint issues and equivalent language-specific static-analysis findings.
@@ -301,13 +289,10 @@ Use the project's configured tooling when available, such as ESLint, TypeScript 
 Do not claim that SonarQube or any other analyzer passed unless it was actually executed. If the tool is unavailable, report that limitation and perform the available equivalent checks.
 
 <!-- rule:12 -->
-
 ### 12. Language-Specific Standards
 
 <!-- rule:12-ts -->
-
 **TypeScript / JavaScript**
-
 - Prefer arrow functions and `const`.
 - Enable strict TypeScript checks where compatible.
 - Avoid `any`, `var`, and implicit type coercion.
@@ -317,9 +302,7 @@ Do not claim that SonarQube or any other analyzer passed unless it was actually 
 - Validate external input at runtime.
 
 <!-- rule:12-python -->
-
 **Python**
-
 - Follow PEP 8 and PEP 257.
 - Use type annotations.
 - Prefer dataclasses or typed models when appropriate.
@@ -329,9 +312,7 @@ Do not claim that SonarQube or any other analyzer passed unless it was actually 
 - Keep side effects separate from domain logic.
 
 <!-- rule:12-go -->
-
 **Go**
-
 - Follow `gofmt` and idiomatic Go conventions.
 - Keep interfaces small and consumer-oriented.
 - Handle errors explicitly.
@@ -340,9 +321,7 @@ Do not claim that SonarQube or any other analyzer passed unless it was actually 
 - Use `go vet` and relevant static analyzers.
 
 <!-- rule:12-rust -->
-
 **Rust**
-
 - Follow `rustfmt` and Clippy recommendations.
 - Prefer explicit ownership and borrowing.
 - Avoid unnecessary cloning.
@@ -351,9 +330,7 @@ Do not claim that SonarQube or any other analyzer passed unless it was actually 
 - Keep unsafe code isolated and documented.
 
 <!-- rule:12-java -->
-
 **Java**
-
 - Follow established Java naming and formatting conventions.
 - Prefer constructor injection.
 - Use interfaces where they establish meaningful contracts.
@@ -362,9 +339,7 @@ Do not claim that SonarQube or any other analyzer passed unless it was actually 
 - Apply Checkstyle, SpotBugs, or equivalent analysis.
 
 <!-- rule:12-csharp -->
-
 **C#**
-
 - Follow .NET naming and formatting conventions.
 - Use nullable reference types where appropriate.
 - Prefer dependency injection and focused services.
@@ -373,9 +348,7 @@ Do not claim that SonarQube or any other analyzer passed unless it was actually 
 - Apply Roslyn analyzers and .NET formatting tools.
 
 <!-- rule:12-sql -->
-
 **SQL / SQLite**
-
 - Use parameterized queries.
 - Keep transactions short and explicit.
 - Avoid N+1 queries.
@@ -387,11 +360,9 @@ Do not claim that SonarQube or any other analyzer passed unless it was actually 
 - Review transaction isolation, locking, and retry behavior.
 
 <!-- rule:12-other -->
-
 For any additional language, follow its official style guide, idiomatic conventions, and appropriate static-analysis tools.
 
 <!-- rule:13 -->
-
 ### 13. Error Handling and Observability
 
 - Use explicit, meaningful error types.
@@ -406,7 +377,6 @@ For any additional language, follow its official style guide, idiomatic conventi
 - Avoid using exceptions for normal control flow when the language offers a clearer alternative.
 
 <!-- rule:14 -->
-
 ### 14. Testing and Verification
 
 Every meaningful code change must include appropriate tests.
@@ -427,7 +397,6 @@ Avoid excessive mocking that tests implementation details rather than observable
 Run the relevant formatter, linter, type checker, static analyzer, and test suite before reporting completion.
 
 <!-- rule:15 -->
-
 ### 15. Mandatory Agent Review Checklist
 
 Before completing each implementation phase, the coding agent must verify:
@@ -452,7 +421,6 @@ Before completing each implementation phase, the coding agent must verify:
 - [ ] Any unresolved issues, unavailable tools, or justified exceptions are documented.
 
 <!-- rule:16 -->
-
 ### 16. Definition of Done
 
 A task is not complete merely because the code compiles or the feature appears to work.
@@ -471,7 +439,6 @@ It is complete only when the implementation:
 **All coding agents must treat these requirements as mandatory implementation and review criteria, not optional recommendations.** When a rule conflicts with language semantics, framework requirements, or correctness, use the idiomatic safe alternative and document the reason.
 
 <!-- rule:dispatch-registry -->
-
 ### Secure Handler Registries and Dynamic Dispatch
 
 All coding agents MUST implement secure handler registries, object mappers, strategy maps, and dynamic dispatch mechanisms.
@@ -512,18 +479,26 @@ This is prohibited when `cliType` originates from untrusted input and has not un
 **Preferred secure implementation:**
 
 ```typescript
-const cliTypes = ["claude", "opencode", "codex"] as const;
+const cliTypes = [
+  "claude",
+  "opencode",
+  "codex",
+] as const;
 
 type CliType = (typeof cliTypes)[number];
 
-const cliHandlers: ReadonlyMap<CliType, CliHandler> = new Map<CliType, CliHandler>([
-  ["claude", claudeHandler],
-  ["opencode", opencodeHandler],
-  ["codex", codexHandler],
-]);
+const cliHandlers: ReadonlyMap<CliType, CliHandler> =
+  new Map<CliType, CliHandler>([
+    ["claude", claudeHandler],
+    ["opencode", opencodeHandler],
+    ["codex", codexHandler],
+  ]);
 
 const isCliType = (value: unknown): value is CliType => {
-  return typeof value === "string" && cliTypes.some((cliType) => cliType === value);
+  return (
+    typeof value === "string" &&
+    cliTypes.some((cliType) => cliType === value)
+  );
 };
 
 const resolveCliHandler = (value: unknown): CliHandler => {
@@ -578,7 +553,6 @@ Additionally, test unauthorized project access, malformed handler payloads, and 
 These rules apply to TypeScript/JavaScript and must be adapted to equivalent secure dispatch patterns in Python, Go, Rust, Java, C#, and other implementation languages.
 
 <!-- rule:dispatch-all-intro -->
-
 ### Secure Dynamic Dispatch, Object Mapping, and Injection Prevention — All Programming Languages
 
 All coding agents MUST apply secure dynamic dispatch, input validation, property access, and injection-prevention practices **in every programming language used by the project**, wherever technically applicable.
@@ -586,7 +560,6 @@ All coding agents MUST apply secure dynamic dispatch, input validation, property
 These requirements are language-agnostic. Each implementation must use the safest idiomatic mechanisms available in its language rather than blindly translating patterns from TypeScript or JavaScript.
 
 <!-- rule:dispatch-core -->
-
 #### 1. Core Security Principles
 
 - Treat all external input as untrusted, including CLI types, agent names, project IDs, paths, session IDs, event types, task states, JSON properties, configuration values, and environment variables.
@@ -605,11 +578,9 @@ These requirements are language-agnostic. Each implementation must use the safes
 - Never assume compile-time type checking replaces runtime validation.
 
 <!-- rule:dispatch-lang-head -->
-
 #### 2. Language-Specific Secure Implementations
 
 <!-- rule:dispatch-ts -->
-
 **TypeScript / JavaScript**
 
 - Prefer `Map` or null-prototype objects for handler registries.
@@ -621,7 +592,6 @@ These requirements are language-agnostic. Each implementation must use the safes
 - Keep registries module-private and expose controlled resolver functions.
 
 <!-- rule:dispatch-python -->
-
 **Python**
 
 - Prefer explicit dictionaries of approved callables, enums, and validated input models.
@@ -633,7 +603,6 @@ These requirements are language-agnostic. Each implementation must use the safes
 - Do not rely on type hints alone for runtime validation.
 
 <!-- rule:dispatch-go -->
-
 **Go**
 
 - Prefer typed maps, interfaces, and explicit constructor registries.
@@ -645,7 +614,6 @@ These requirements are language-agnostic. Each implementation must use the safes
 - Handle unknown values and errors explicitly.
 
 <!-- rule:dispatch-rust -->
-
 **Rust**
 
 - Prefer enums, exhaustive `match` expressions, traits, and explicit handler registries.
@@ -657,7 +625,6 @@ These requirements are language-agnostic. Each implementation must use the safes
 - Handle unsupported variants and failures explicitly.
 
 <!-- rule:dispatch-java -->
-
 **Java**
 
 - Prefer enums, typed maps, sealed interfaces, and explicit strategy registries.
@@ -669,7 +636,6 @@ These requirements are language-agnostic. Each implementation must use the safes
 - Keep dependency-injection registries restricted to approved implementations.
 
 <!-- rule:dispatch-csharp -->
-
 **C# / .NET**
 
 - Prefer enums, typed dictionaries, interfaces, and explicit dependency-injection registrations.
@@ -681,7 +647,6 @@ These requirements are language-agnostic. Each implementation must use the safes
 - Restrict handler resolution to explicitly registered services.
 
 <!-- rule:dispatch-sql -->
-
 **SQL / SQLite and Other Databases**
 
 - Always parameterize data values.
@@ -693,7 +658,6 @@ These requirements are language-agnostic. Each implementation must use the safes
 - Use least-privilege database credentials where supported.
 
 <!-- rule:dispatch-other -->
-
 **Other Languages**
 
 For Kotlin, Swift, PHP, Ruby, C, C++, Scala, Dart, Elixir, and any additional languages:
@@ -704,7 +668,6 @@ For Kotlin, Swift, PHP, Ruby, C, C++, Scala, Dart, Elixir, and any additional la
 - Use the language's recommended security tooling and static analyzers.
 
 <!-- rule:dispatch-workflow -->
-
 #### 3. Mandatory Secure Dispatch Workflow
 
 Every externally triggered handler must follow these principles:
@@ -721,7 +684,6 @@ Every externally triggered handler must follow these principles:
 Authentication and authorization must occur before protected side effects. Validation and authorization may be ordered differently when required by the architecture, but neither may be bypassed.
 
 <!-- rule:dispatch-injection -->
-
 #### 4. Injection Prevention Across All Boundaries
 
 Coding agents MUST evaluate and prevent applicable injection vulnerabilities, including:
@@ -742,7 +704,6 @@ Coding agents MUST evaluate and prevent applicable injection vulnerabilities, in
 Use context-specific protection. Input validation alone is not a substitute for parameterized SQL, safe process APIs, output encoding, or authorization.
 
 <!-- rule:dispatch-simplicity -->
-
 #### 5. Secure Coding Without Unnecessary Complexity
 
 Security requirements must not create excessive abstraction or unreadable code.
@@ -758,7 +719,6 @@ Security requirements must not create excessive abstraction or unreadable code.
 - Do not introduce generic frameworks when a small explicit implementation is sufficient.
 
 <!-- rule:dispatch-tests -->
-
 #### 6. Mandatory Security Tests
 
 Test applicable implementations against:
@@ -781,7 +741,6 @@ Test applicable implementations against:
 Use language-appropriate unit, integration, and security tests.
 
 <!-- rule:dispatch-static -->
-
 #### 7. Static Analysis and Security Review
 
 Every coding agent MUST review the implementation using applicable tools, including:
@@ -800,7 +759,6 @@ Do not suppress security findings without a documented technical justification.
 Do not claim a security scanner or analyzer passed unless it was actually executed.
 
 <!-- rule:dispatch-done -->
-
 #### 8. Definition of Done
 
 A dynamic handler, object mapper, router, factory, or registry is complete only when:
@@ -819,7 +777,6 @@ A dynamic handler, object mapper, router, factory, or registry is complete only 
 **Mandatory rule: All coding agents must apply these principles across every language in the project. Security must be enforced at runtime and at trust boundaries, not assumed from type declarations, naming conventions, or the use of an object mapper.**
 
 <!-- rule:design-principles -->
-
 ### Design principles (for agents that design, plan or specify and never write code)
 
 - Design for separation of concerns, single responsibility and explicit contracts at module boundaries; keep business logic independent of databases, frameworks, transports and CLI integrations.
@@ -829,7 +786,7 @@ A dynamic handler, object mapper, router, factory, or registry is complete only 
 - Name the quality evidence each unit must produce: formatter, linter, type check, tests, and the security review.
 
 <!-- rule:design-dispatch -->
-
 ### Secure dispatch in designs
 
 Any design that routes by CLI type, agent type, event kind, task state or provider must require: an explicit allowlist validated at runtime before handler lookup, authentication and authorization before any side effect, handler-specific payload validation, parameterized queries, structured process arguments and canonical paths, and controlled errors that expose no internals or secrets.
+

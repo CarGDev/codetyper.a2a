@@ -76,11 +76,13 @@ fn denies_and_allows() {
         m("gemini-3.8-flash"),
         m("claude-sonnet-5"),
         m("claude-sonnet-5.5"),
+        m("claude-sonnet-5.6"),
         m("gpt-5.6-terra"),
         m("gpt-6.1-sol"),
         m("gpt-6-sol"),
         m("gpt-5.3-codex"),
         m("claude-opus-5.5"),
+        m("claude-opus-5.6"),
         m("claude-opus-5"),
         "GITHUB-COPILOT/CLAUDE-OPUS-5".to_lowercase(),
         m("claude-haiku-5.5#high"),
@@ -91,6 +93,8 @@ fn denies_and_allows() {
     assert_eq!(chk(&m("claude-haiku-5.5")).tier.as_deref(), Some("cheap"));
     assert_eq!(chk(&m("claude-sonnet-5.5")).tier.as_deref(), Some("sonnet"));
     assert_eq!(chk(&m("claude-opus-5.5")).tier.as_deref(), Some("deep"));
+    assert_eq!(chk(&m("claude-sonnet-5.6")).tier.as_deref(), Some("sonnet"));
+    assert_eq!(chk(&m("claude-opus-5.6")).tier.as_deref(), Some("deep"));
     assert!(chk(&m("gpt-9-foo")).reason.unwrap().contains("unknown"));
 }
 
@@ -124,12 +128,12 @@ fn resolves_in_order() {
     assert_eq!(r("summarizer", &[], None).unwrap().source, "table");
     assert_eq!(
         r("code-debugger", &[], None).unwrap().model,
-        m("claude-sonnet-5.5")
+        m("claude-sonnet-5.6")
     );
     let n = r("nobody-agent", &[], None).unwrap();
     assert_eq!(
         (n.model.as_str(), n.source),
-        (m("claude-sonnet-5.5").as_str(), "default")
+        (m("claude-sonnet-5.6").as_str(), "default")
     );
     let env = [("OC_MODEL", m("claude-haiku-4.5"))];
     let e = r("nobody-agent", &env, None).unwrap();
@@ -190,7 +194,7 @@ fn fails_open_without_policy() {
     .unwrap();
     assert_eq!(
         (res.model.as_str(), res.source),
-        (m("claude-sonnet-5.5").as_str(), "default-nopolicy")
+        (m("claude-sonnet-5.6").as_str(), "default-nopolicy")
     );
 }
 

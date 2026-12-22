@@ -42,6 +42,31 @@ fn recommends_by_role_and_falls_back() {
     );
 }
 
+#[test]
+fn the_5_6_models_lead_their_tiers_and_5_5_stays_the_fallback() {
+    let both = avail(&[
+        "github-copilot/claude-sonnet-5.5",
+        "github-copilot/claude-sonnet-5.6",
+        "github-copilot/claude-opus-5.5",
+        "github-copilot/claude-opus-5.6",
+    ]);
+    assert_eq!(
+        recommend(Tier::Balanced, &both).as_deref(),
+        Some("github-copilot/claude-sonnet-5.6")
+    );
+    assert_eq!(
+        recommend(Tier::Deep, &both).as_deref(),
+        Some("github-copilot/claude-opus-5.6")
+    );
+    let only_sonnet_5_6 = avail(&["anthropic/claude-sonnet-5.6"]);
+    assert_eq!(
+        recommend(Tier::Deep, &only_sonnet_5_6).as_deref(),
+        Some("anthropic/claude-sonnet-5.6")
+    );
+    assert_eq!(price("p/claude-sonnet-5.6"), Some((2.0, 10.0)));
+    assert_eq!(price("p/claude-opus-5.6"), Some((4.0, 20.0)));
+}
+
 const CHEAP_AGENTS: [&str; 6] = [
     "summarizer",
     "doc-lookup",

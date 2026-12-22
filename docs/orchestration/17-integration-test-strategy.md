@@ -14,6 +14,15 @@ the rest of this work must not regress. Mapping which test function covers which
 a reviewer trust that "it compiles and the unit tests pass" also means "the workflow this was built for still
 works."
 
+## Where the tests live
+
+No test case is written in `src/`. Integration tests are one binary per file in `tests/`. Unit tests that need a
+module's private items live in `tests/unit/`, at the path that mirrors the module (`src/hub/db.rs` →
+`tests/unit/hub/db_tests.rs`), and the module wires them in with `#[cfg(test)] #[path = "…/tests/unit/…"] mod tests;`,
+so they still run inside the `codetypera2a` binary's unit-test target. `tests/test_layout.rs` fails on a `#[test]`
+or a test file under `src/` and on a file in `tests/unit/` that no module wires in. A bare file name below (for
+example `followup_tests.rs`) is in the matching `tests/unit/` folder.
+
 ## Current behavior: scenario categories to test functions
 
 Each entry: category — test function — file:line.

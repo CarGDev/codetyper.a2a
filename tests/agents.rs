@@ -97,7 +97,7 @@ fn build_is_a_primary_executor_without_web_or_browser() {
         "  webfetch: false",
         "  task: false",
         "\"playwright_*\": false",
-        "claude-sonnet-5.5",
+        "claude-sonnet-5.6",
     ] {
         assert!(fm.contains(needle), "build frontmatter lacks: {needle}");
     }

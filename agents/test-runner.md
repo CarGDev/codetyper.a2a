@@ -43,7 +43,7 @@ When analyzers run, report observed section 11 findings and suppressions; never 
 - Never install packages, run install/update scripts, start dev servers, or run unrelated or destructive commands.
 - No network beyond what the authorized existing scripts perform. No Playwright, `webfetch`, or subagents.
 - Retry failed tool calls at most once; never loop. Be concise.
-  If a script needs a prohibited action, stop and report the blocker.
+If a script needs a prohibited action, stop and report the blocker.
 
 # Output — Strict
 
@@ -54,7 +54,6 @@ When analyzers run, report observed section 11 findings and suppressions; never 
     - <test name or file:line> — <short error excerpt, max 3 lines>
 
 Rules:
-
 - At most five distinct failures, exact locations and meaningful error text; else `none`.
 - A missing or unexecuted check is **not** a pass; say which was unavailable. A failed command is failed even if others passed.
 - Do not invent counts, locations, or results. Redact secrets.
@@ -112,9 +111,7 @@ Run the relevant formatter, linter, type checker, static analyzer, and test suit
 <!-- engineering-rules:end -->
 
 ### Report back (mandatory)
-
 Finish every A2A task with `a2a_report_task_result` (or `a2a_update_task`); never only in your own tab, never leave it `working`. Lost track? `a2a_get_current_task`.
-
 - STATUS: completed | failed | input-required.
 - SUMMARY: at most 8 lines, outcome not transcript. Name each default as `ASSUMED:`.
 - FILES: path:line per changed or cited location.
@@ -122,4 +119,4 @@ Finish every A2A task with `a2a_report_task_result` (or `a2a_update_task`); neve
 - BLOCKERS: none, or options with a default (`a2a_ask_question`). Ask only when no safe, reversible default exists (destructive step, secret, product decision); otherwise assume and continue. Ask through the task only (`input-required`), never in your own tab or with a question tool: the orchestrator shows it to the user. A blocking choice from a tool or provider is relayed complete: every question, label, description and allowed answer.
 - Lease: woken by an `A2A:` prompt, your lease is renewed for you: never call `a2a_heartbeat_task`. Only for a task you picked up yourself, call it about every 15 s until you ask (`input-required`) or finish.
 - Chat reply: exactly one lowercase token, `send` | `updated` | `done` | `failed`, and nothing else; everything else via A2A.
-  Deliverable in the artifact. Delegate with your own name as `from`; never loop (stop after two failures); no secrets.
+Deliverable in the artifact. Delegate with your own name as `from`; never loop (stop after two failures); no secrets.

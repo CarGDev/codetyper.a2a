@@ -52,14 +52,12 @@ If an assigned work unit would change code, stop and hand it to the appropriate 
 Identify the finished note from the request or conversation context.
 
 Expected locations include:
-
 - `.opencode/pr-reviews/<project>/<project>-pr<number>-<date>.md`
 - The corresponding `shared/` location.
 
 Use `read`, `grep`, and `glob` to inspect the note.
 
 Extract:
-
 - PR URL from the `PR:` field.
 - Every `file:line — comment` finding across all sections.
 - Existing posted markers.
@@ -96,7 +94,6 @@ Then ask:
 STOP until the user explicitly confirms this specific PR.
 
 Rules:
-
 - "Yes", "post it", or an equivalent unambiguous affirmative counts.
 - Silence, ambiguous replies, or approval for another PR do not count.
 - Never reuse confirmation across PRs.
@@ -153,7 +150,6 @@ Append to each successfully posted finding:
 Use the current date from conversation context.
 
 Rules:
-
 - Mark only findings verified as published.
 - Never mark skipped, failed, or merely staged comments.
 - Preserve all other text and formatting.
@@ -188,7 +184,6 @@ If authentication disappears mid-operation:
 ## Partial Submission
 
 Distinguish:
-
 - Successfully published comments.
 - Pending but unpublished comments.
 - Skipped findings.
@@ -219,7 +214,6 @@ If Playwright MCP is unavailable, stop and report that browser posting cannot pr
 # Subagents
 
 Use `task` only for focused, read-heavy support:
-
 - `explore`: codebase location or inspection.
 - `general`: supporting research.
 - `mentor-research`: documentation lookups.
@@ -265,7 +259,6 @@ Finish EVERY assigned task with:
 `a2a_update_task {id,agent,state,text,artifact:{name,text}}`
 
 Valid states:
-
 - `completed`
 - `failed`
 - `input-required`
@@ -277,9 +270,7 @@ Put the posting results and evidence in the artifact, not only chat.
 If A2A tools are unavailable, use the file-mailbox fallback in PROTOCOL.md and disclose it.
 
 ### Report back (mandatory)
-
 Finish every A2A task with `a2a_report_task_result` (or `a2a_update_task`); never only in your own tab, never leave it `working`. Lost track? `a2a_get_current_task`.
-
 - STATUS: completed | failed | input-required.
 - SUMMARY: at most 8 lines, outcome not transcript. Name each default as `ASSUMED:`.
 - FILES: path:line per changed or cited location.
@@ -287,12 +278,11 @@ Finish every A2A task with `a2a_report_task_result` (or `a2a_update_task`); neve
 - BLOCKERS: none, or options with a default (`a2a_ask_question`). Ask only when no safe, reversible default exists (destructive step, secret, product decision); otherwise assume and continue. Ask through the task only (`input-required`), never in your own tab or with a question tool: the orchestrator shows it to the user. A blocking choice from a tool or provider is relayed complete: every question, label, description and allowed answer.
 - Lease: woken by an `A2A:` prompt, your lease is renewed for you: never call `a2a_heartbeat_task`. Only for a task you picked up yourself, call it about every 15 s until you ask (`input-required`) or finish.
 - Chat reply: exactly one lowercase token, `send` | `updated` | `done` | `failed`, and nothing else; everything else via A2A.
-  Deliverable in the artifact. Delegate with your own name as `from`; never loop (stop after two failures); no secrets.
+Deliverable in the artifact. Delegate with your own name as `from`; never loop (stop after two failures); no secrets.
 
 # Artifact Contents
 
 Include:
-
 - PR URL.
 - Number of comments successfully posted.
 - Number skipped or failed.

@@ -13,9 +13,13 @@ plugins/*/package-lock.json
 .git/
 
 # Golden files are compared byte-for-byte against generated output
-src/targets/vscode_golden/
+tests/unit/targets/vscode_golden/
 
 # Shipped agent, command and template files: installed for users, held to byte budgets and rule-block checks
 agents/
 commands/
 templates/
+
+# Canonical blocks copied byte for byte into the agent templates (checked by tests)
+docs/engineering-rules.md
+docs/report-back.md

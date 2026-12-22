@@ -8,15 +8,18 @@ const CHEAP: &[&str] = &[
     "mai-code-1.1-flash",
 ];
 const BALANCED: &[&str] = &[
+    "claude-sonnet-5.6",
     "claude-sonnet-5.5",
     "claude-sonnet-5",
     "gpt-5.6-terra",
     "claude-sonnet-4.6",
 ];
 const DEEP: &[&str] = &[
+    "claude-opus-5.6",
     "claude-opus-5.5",
     "gpt-6.1-sol",
     "claude-opus-5",
+    "claude-sonnet-5.6",
     "claude-sonnet-5.5",
     "claude-sonnet-5",
 ];
@@ -154,7 +157,8 @@ fn price_fallback(tier: Tier, available: &[String]) -> Option<String> {
     priced.get(index).map(|(_, model)| (*model).clone())
 }
 
-/// Published GitHub Copilot token prices, USD per 1M tokens input/output (docs.github.com, 2026-10).
+/// Published GitHub Copilot token prices, USD per 1M tokens input/output (docs.github.com, 2026-10). The
+/// Claude 5.6 entries use Anthropic's launch prices (2026-12, unchanged from 5.5) until GitHub publishes its own.
 pub fn price_hint(model: &str) -> &'static str {
     match model_id(model) {
         "claude-haiku-5.5" | "gpt-6-luna" => "$0.10 / $0.50",
@@ -163,12 +167,12 @@ pub fn price_hint(model: &str) -> &'static str {
         "gemini-3.8-flash" => "$0.75 / $3.75",
         "claude-haiku-4.5" => "$1 / $5",
         "gpt-5.3-codex" => "$1.75 / $14",
-        "claude-sonnet-5" | "claude-sonnet-5.5" | "gpt-6-sol" | "gpt-6.1-sol"
-        | "gemini-4-argon" => "$2 / $10",
+        "claude-sonnet-5" | "claude-sonnet-5.5" | "claude-sonnet-5.6" | "gpt-6-sol"
+        | "gpt-6.1-sol" | "gemini-4-argon" => "$2 / $10",
         "gpt-5.6-terra" => "$2 / $12",
         "grok-4.5" | "grok-4.6" | "grok-4.7" => "$2 / $6",
         "claude-sonnet-4.6" | "kimi-k3" => "$3 / $15",
-        "claude-opus-5.5" | "gpt-5.6-sol" => "$4 / $20",
+        "claude-opus-5.5" | "claude-opus-5.6" | "gpt-5.6-sol" => "$4 / $20",
         "claude-opus-4.8" | "claude-opus-5" => "$5 / $25",
         "claude-fable-5" | "claude-fable-5.1" | "gpt-6-astra" => "$10 / $50",
         _ => "",

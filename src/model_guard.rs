@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
-pub const HARD_DEFAULT: &str = "github-copilot/claude-sonnet-5.5";
+pub const HARD_DEFAULT: &str = "github-copilot/claude-sonnet-5.6";
 
 static MODEL_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Za-z0-9._#:/-]+$").unwrap());
 static AGENT_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Za-z0-9._-]+$").unwrap());
