@@ -16,6 +16,8 @@ tools:
   todowrite: true
   write: false
   edit: false
+skills:
+  - plan
 permission:
   edit:
     "*": deny

@@ -71,6 +71,8 @@ COMMANDS:
   oc messages --json    the latest task messages, newest first; --since <iso>, --limit N (default 50)
   oc answer <task> <text>
                         reply to a task that waits for you (input-required)
+  oc retry <task>       retry a stuck or lease-expired task (id or 8-char prefix);
+                        --reason <text>, --yes to skip confirmation
   oc continue <ctx>     allow more hops for a context that hit the hop cap
   oc trace <task-id>    timeline of one task (id or 8-char prefix): events, offsets, duration
   oc stats [--model]    per-agent summary: tasks, nudges, average duration, tokens/cost;
@@ -187,6 +189,91 @@ pub(crate) fn hop_capped(d: &rusqlite::Connection, ctx: &str, max_hops: i64) -> 
 
 const OPEN_STATES: &str =
     "WHERE state IN ('submitted','working','input-required','auth-required') ORDER BY created_at";
+
+/// `oc retry`: retry a stuck or lease-expired task.
+fn retry(args: &[String]) -> i32 {
+    retry_inner(args).0
+}
+
+/// Returns the exit code and task ID for internal testing.
+fn retry_inner(args: &[String]) -> (i32, Option<String>) {
+    const USAGE: &str = "usage: oc retry <task-id|8-char-prefix> [--reason <text>] [--yes]";
+    let (mut id, mut reason, mut yes) = (None, None, false);
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--reason" => {
+                reason = it.next().cloned();
+                if reason.is_none() {
+                    die("--reason requires an argument");
+                }
+            }
+            "--yes" | "-y" => yes = true,
+            arg if !arg.starts_with('-') && id.is_none() => id = Some(arg.to_string()),
+            _ => die(USAGE),
+        }
+    }
+    let Some(id) = id else {
+        die(USAGE);
+    };
+    let d = ok(db::open(&paths::db_path()));
+    let tasks: Vec<_> = ok(db::tasks(&d, OPEN_STATES, &[]))
+        .into_iter()
+        .filter(|t| t.id.starts_with(id.as_str()))
+        .collect();
+    match tasks.len() {
+        0 => die(&format!("no task found matching {id}")),
+        1 => (),
+        n => die(&format!("{n} tasks match {id}; be more specific")),
+    }
+    let t = &tasks[0];
+    let task_id = t.id.clone();
+    println!(
+        "{} {:<14} {} → {} ctx={}",
+        &t.id[..8],
+        t.state,
+        t.from_agent,
+        t.to_agent,
+        t.context_id
+    );
+    if !yes && std::io::IsTerminal::is_terminal(&std::io::stdin()) {
+        use std::io::Write;
+        print!("Retry 1 task? [y/N] ");
+        let _ = std::io::stdout().flush();
+        let mut line = String::new();
+        let _ = std::io::stdin().read_line(&mut line);
+        if !line.trim().eq_ignore_ascii_case("y") {
+            println!("nothing retried");
+            return (0, None);
+        }
+    }
+    let hub = ok(
+        crate::hub::server::Hub::open(&paths::db_path(), &paths::agent_dir())
+            .map_err(|e| e.to_string()),
+    );
+    let mut a = serde_json::Map::new();
+    a.insert("id".into(), serde_json::json!(t.id));
+    a.insert("agent".into(), serde_json::json!(t.from_agent));
+    if let Some(r) = reason {
+        a.insert("reason".into(), serde_json::json!(r));
+    }
+    match hub.call("retry_task", &a) {
+        Some(Ok(result)) => {
+            if let Some(msg) = result.get("message").and_then(|v| v.as_str()) {
+                println!("{msg}");
+            } else {
+                println!("retried {} (now {})", &t.id[..8], result);
+            }
+            (0, Some(task_id))
+        }
+        Some(Err(e)) => {
+            die(&e);
+        }
+        None => {
+            die("hub call failed");
+        }
+    }
+}
 
 /// `oc cancel`: cancel open tasks from the terminal and stop the turns that work on them.
 fn cancel(args: &[String]) -> i32 {
@@ -622,6 +709,7 @@ pub fn run(args: &[String]) -> i32 {
         }
         Some("open-project") => return super::open_project::run(&args[1..]),
         Some("graph") => return crate::graph::run(&args[1..]),
+        Some("retry") => return retry(&args[1..]),
         Some("cancel") => return cancel(&args[1..]),
         Some("trace") => {
             let Some(id) = arg else {
@@ -722,3 +810,7 @@ mod tmux_tests;
 #[cfg(test)]
 #[path = "../../tests/unit/launcher/oc_shutdown_scope_tests.rs"]
 mod shutdown_scope_tests;
+
+#[cfg(test)]
+#[path = "../../tests/unit/launcher/oc_retry_tests.rs"]
+mod retry_tests;

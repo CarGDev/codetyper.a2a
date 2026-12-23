@@ -17,6 +17,8 @@ tools:
   task: false
   "codegraph_*": false
   "engram_*": false
+skills:
+  - doc-lookup
 ---
 
 # Role

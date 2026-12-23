@@ -222,7 +222,7 @@ impl Hub {
                 }
                 let card = json!({
                     "name": ag.id, "description": ag.description, "mode": ag.mode,
-                    "skills": [], "source": "opencode", "hidden": ag.hidden,
+                    "skills": ag.skills, "source": "opencode", "hidden": ag.hidden,
                 });
                 match cards.iter_mut().find(|c| c["name"] == json!(ag.id)) {
                     Some(existing) => *existing = card,

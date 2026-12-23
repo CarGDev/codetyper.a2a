@@ -16,6 +16,8 @@ tools:
   task: false
   "engram_*": false
   "context7_*": false
+skills:
+  - code-reviewer
 permission:
   bash:
     "*": deny

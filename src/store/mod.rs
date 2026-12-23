@@ -23,6 +23,7 @@ pub mod contracts;
 pub mod events;
 pub mod metrics;
 pub mod notifications;
+pub mod nudge_checks;
 pub mod reports;
 pub mod tasks;
 

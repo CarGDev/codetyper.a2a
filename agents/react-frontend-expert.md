@@ -15,6 +15,8 @@ tools:
   webfetch: true
   task: true
   "engram_*": false
+skills:
+  - react-frontend-expert
 ---
 
 # Role

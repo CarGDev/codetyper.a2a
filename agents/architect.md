@@ -17,6 +17,8 @@ tools:
   write: false
   edit: false
   "engram_*": false
+skills:
+  - architect
 permission:
   edit:
     "*": deny

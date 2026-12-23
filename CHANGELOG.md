@@ -4,6 +4,30 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project aims to follow
 [Semantic Versioning](https://semver.org/).
 
+## [4.1.0] - unreleased
+
+### Added
+
+- `oc retry <task-id|8-char-prefix>` command: retry stuck or lease-expired tasks directly from CLI
+  without an agent session. Reuses existing retry budget and side-effect validation.
+- `DISPATCH_SHOW_TABS=0` env var: suppress the automatic opening of opencode TUI tabs when the dispatcher
+  delivers a task to an agent. Dispatch behavior is unchanged; only the tab side effect is suppressed.
+- Auto-close opencode TUI tabs after a task completes, if no other work is queued and no open question is
+  pending for that agent. Never auto-closes the orchestrator's main tab (hard exclusion); this keeps the user's
+  primary interface always available even after task delivery. The auto-close request respects DISPATCH_SHOW_TABS=0.
+- **22 new installable skill files** (`templates/skills/<agent-name>/SKILL.md`): one for each agent (api-design-architect,
+  architect, brain, build, code-debugger, code-reviewer, doc-lookup, git-historian, mentor, orchestrator, owasp-guardian,
+  plan, playwright-tester, pr-commenter, pr-reviewer, react-frontend-expert, security-scanner, software-architecture-expert,
+  summarizer, test-case-generator, test-runner, typescript-mcp-expert). Installed via `codetypera2a init` with the same
+  generic mechanism as agent templates; they define each agent's focused capabilities and specialized workflow.
+- `a2a_list_agents` now returns populated `skills` arrays (previously empty): fixed by reading OpenCode's `/api/agent`
+  response correctly (`request.body.skills`) instead of a hardcoded empty array. Agent discovery tools and UI can now
+  route work based on declared capabilities.
+- **Dispatcher tabs: same-project delivery no longer auto-opens tabs.** A task delivered within the same project as its
+  requester (e.g., requester in `/path/to/project` sending work to an agent also in `/path/to/project`) now skips the tab
+  write to `tabs.jsonl`. Only genuine cross-project dispatches trigger tab auto-open, matching the original intent and
+  avoiding tab clutter for internal work.
+
 ## [4.0.2] - 2026-12-21
 
 ### Changed

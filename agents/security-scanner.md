@@ -17,6 +17,8 @@ tools:
   task: false
   "engram_*": false
   "context7_*": false
+skills:
+  - security-scanner
 permission:
   bash:
     "*": deny

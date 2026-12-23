@@ -18,6 +18,8 @@ tools:
   "codegraph_*": false
   "engram_*": false
   "context7_*": false
+skills:
+  - git-historian
 permission:
   bash:
     "*": deny

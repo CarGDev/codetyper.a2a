@@ -16,6 +16,8 @@ tools:
   task: false
   todowrite: true
   "engram_*": false
+skills:
+  - build
 ---
 
 # Role & Scope

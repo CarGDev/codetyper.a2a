@@ -165,13 +165,11 @@ fn opencode_only_init_writes_no_claude_md() {
     assert!(!sb.root.join("c/opencode/CLAUDE.md").exists());
 }
 
-const SKILL: &str = "skills/rdd-review/SKILL.md";
-
 fn embedded_skill() -> String {
     std::fs::read_to_string(
         Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("templates")
-            .join(SKILL),
+            .join(common::RDD_REVIEW_SKILL),
     )
     .unwrap()
 }
@@ -200,20 +198,20 @@ fn claude_fresh_install_writes_skill() {
         "{}",
         String::from_utf8_lossy(&out.stderr)
     );
-    let installed = sb.root.join("c/claude").join(SKILL);
+    let installed = sb.root.join("c/claude").join(common::RDD_REVIEW_SKILL);
     assert_eq!(
         std::fs::read_to_string(installed).unwrap(),
         embedded_skill()
     );
     let manifest = std::fs::read_to_string(sb.root.join("c/claude/.a2a-manifest.json")).unwrap();
-    assert!(manifest.contains(SKILL), "{manifest}");
+    assert!(manifest.contains(common::RDD_REVIEW_SKILL), "{manifest}");
 }
 
 #[test]
 fn an_edited_skill_is_backed_up_and_replaced() {
     let sb = Sandbox::new("skill-force", true, false);
     sb.init("c", &["--claude"]);
-    let installed = sb.root.join("c/claude").join(SKILL);
+    let installed = sb.root.join("c/claude").join(common::RDD_REVIEW_SKILL);
     std::fs::write(&installed, "my skill\n").unwrap();
     let out = sb.init("c", &["--claude"]);
     assert!(out.status.success());
@@ -258,7 +256,7 @@ fn opencode_install_writes_skill_when_supported() {
         "{}",
         String::from_utf8_lossy(&out.stderr)
     );
-    let installed = sb.root.join("c/opencode").join(SKILL);
+    let installed = sb.root.join("c/opencode").join(common::RDD_REVIEW_SKILL);
     assert_eq!(
         std::fs::read_to_string(installed).unwrap(),
         embedded_skill()
@@ -269,7 +267,7 @@ fn opencode_install_writes_skill_when_supported() {
 fn opencode_existing_different_skill_is_backed_up_and_replaced() {
     let sb = Sandbox::new("skill-oc-keep", false, true);
     sb.init("c", &["--opencode"]);
-    let installed = sb.root.join("c/opencode").join(SKILL);
+    let installed = sb.root.join("c/opencode").join(common::RDD_REVIEW_SKILL);
     std::fs::write(&installed, "my skill\n").unwrap();
     let again = sb.init("c", &["--opencode"]);
     assert!(again.status.success());

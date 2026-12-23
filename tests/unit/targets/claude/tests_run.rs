@@ -220,8 +220,10 @@ fn run_installs_converted_files_once_and_force_replaces_them() {
         "{fourth:?}"
     );
     let fifth = run(&dirs, Path::new("/x/codetypera2a"), &opts, &no_claude).unwrap();
+    let has_agents_zero_written = fifth[0].contains("0 written");
+    let has_pane_zero_written = fifth.iter().any(|l| l.contains("a2a pane mod") && l.contains("0 written"));
     assert!(
-        fifth[0].contains("0 written") && fifth[3].contains("0 written"),
+        has_agents_zero_written && has_pane_zero_written,
         "an up-to-date install writes 0 files: {fifth:?}"
     );
     run(
@@ -260,7 +262,7 @@ fn md_only_refreshes_markdown_and_skips_mcp() {
         &no_claude,
     )
     .unwrap();
-    assert!(lines[3].contains("--md-only"), "{lines:?}");
+    assert!(lines.iter().any(|l| l.contains("--md-only")), "{lines:?}");
     assert!(!dirs.mcp_file.exists());
     let _ = std::fs::remove_dir_all(&dir);
 }

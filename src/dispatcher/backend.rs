@@ -132,6 +132,9 @@ pub trait Backend: Send + Sync {
     /// Show the session to the user, where the runtime has a place for that.
     fn request_tab(&self, _session: &str, _agent: &str, _dir: &str) {}
 
+    /// Close the session's tab when a task completes and no other work is pending.
+    fn request_close_tab(&self, _session: &str, _agent: &str, _dir: &str) {}
+
     /// Stop the turn a session is running (`oc cancel`).
     fn interrupt(&self, session: &str) -> R<()>;
 
@@ -293,7 +296,27 @@ impl Backend for OpencodeBackend {
 
     /// Ask the opencode TUI plugin to show `session` as a tab (it tails tabs.jsonl).
     fn request_tab(&self, session: &str, agent: &str, dir: &str) {
+        if std::env::var("DISPATCH_SHOW_TABS").as_deref() == Ok("0") {
+            return;
+        }
         let line = json!({ "sessionID": session, "agent": agent, "directory": dir, "at": crate::hub::db::now() });
+        let path = opencode::tabs_file();
+        if let Err(err) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&path)
+            .and_then(|mut f| writeln!(f, "{line}"))
+        {
+            log(&format!("could not write {}: {err}", path.display()));
+        }
+    }
+
+    /// Ask the opencode TUI plugin to close `session`'s tab (action="close" to tabs.jsonl).
+    fn request_close_tab(&self, session: &str, agent: &str, dir: &str) {
+        if std::env::var("DISPATCH_SHOW_TABS").as_deref() == Ok("0") {
+            return;
+        }
+        let line = json!({ "action": "close", "sessionID": session, "agent": agent, "directory": dir, "at": crate::hub::db::now() });
         let path = opencode::tabs_file();
         if let Err(err) = std::fs::OpenOptions::new()
             .create(true)

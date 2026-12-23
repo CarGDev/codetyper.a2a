@@ -16,6 +16,8 @@ tools:
   todowrite: true
   "engram_*": false
   "context7_*": false
+skills:
+  - owasp-guardian
 ---
 
 # Role

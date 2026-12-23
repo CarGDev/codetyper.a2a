@@ -46,13 +46,13 @@ fn dry_run_lists_claude_md_and_deletes_nothing() {
     let _ = std::fs::remove_dir_all(home);
 }
 
-const SKILL: &str = "skills/rdd-review/SKILL.md";
-
 fn install_opencode(home: &Path) {
     let out = run(home, &["init", "--opencode", "--no-models", "--no-link"]);
     assert!(out.status.success(), "{}", text(&out));
     assert!(
-        home.join(".config/opencode").join(SKILL).exists(),
+        home.join(".config/opencode")
+            .join(common::RDD_REVIEW_SKILL)
+            .exists(),
         "{}",
         text(&out)
     );
@@ -69,7 +69,7 @@ fn uninstall_removes_only_unchanged_skills_and_empty_dir() {
     assert!(out.status.success(), "{}", text(&out));
     for root in [".claude", ".config/opencode"] {
         assert!(
-            !home.join(root).join(SKILL).exists(),
+            !home.join(root).join(common::RDD_REVIEW_SKILL).exists(),
             "{root}: {}",
             text(&out)
         );
@@ -90,17 +90,22 @@ fn user_skills_and_backups_untouched() {
     let home = sandbox("skill-user");
     install_claude(&home);
     install_opencode(&home);
-    let edited = home.join(".claude").join(SKILL);
+    let edited = home.join(".claude").join(common::RDD_REVIEW_SKILL);
     std::fs::write(&edited, "edited skill\n").unwrap();
     let backup = home.join(".claude/skills/rdd-review/SKILL.md.bak-20260101T000000Z");
     std::fs::write(&backup, "old\n").unwrap();
-    std::fs::write(home.join(".config/opencode").join(SKILL), "changed\n").unwrap();
+    std::fs::write(
+        home.join(".config/opencode").join(common::RDD_REVIEW_SKILL),
+        "changed\n",
+    )
+    .unwrap();
     let out = run(&home, &["uninstall", "--yes", "--keep-binary"]);
     assert!(out.status.success(), "{}", text(&out));
     assert_eq!(std::fs::read_to_string(&edited).unwrap(), "edited skill\n");
     assert!(backup.exists());
     assert_eq!(
-        std::fs::read_to_string(home.join(".config/opencode").join(SKILL)).unwrap(),
+        std::fs::read_to_string(home.join(".config/opencode").join(common::RDD_REVIEW_SKILL))
+            .unwrap(),
         "changed\n"
     );
     let _ = std::fs::remove_dir_all(home);

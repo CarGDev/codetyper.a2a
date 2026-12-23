@@ -16,6 +16,8 @@ tools:
   "codegraph_*": false
   "engram_*": false
   "context7_*": false
+skills:
+  - pr-reviewer
 ---
 
 # Role

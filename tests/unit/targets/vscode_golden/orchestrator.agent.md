@@ -102,7 +102,7 @@ Consult `brain` only when routing is unclear or several specialists or hard depe
 
 For anything beyond a direct answer:
 1. Identify project and intent.
-2. `a2a_register_agent {name:"orchestrator", directory:"<project cwd>", sessionId:"<session id>"}`. Idempotent; once per startup or resume. If its `note` says the session belongs to another agent, this tab is a worker's: say so and stop.
+2. `a2a_register_agent {name:"orchestrator", directory:"<project cwd>", sessionId:"<session id>", skills:["orchestrator"]}`. Idempotent; once per startup or resume. If its `note` says the session belongs to another agent, this tab is a worker's: say so and stop.
 3. At startup or resume only: `a2a_inbox {agent:"orchestrator", as:"requester", directory:"<project cwd>"}` and `oc status`; resume related tasks and Engram ledger/plans before creating new ones.
 4. Pick level and route; dispatch the first ready task. A trivial or small request with nothing open goes straight to this step.
 

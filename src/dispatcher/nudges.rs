@@ -238,12 +238,49 @@ impl Dispatcher {
                 if let (true, Some(d)) = (kind == "assignee", directory)
                     && let Some(backend) = self.backends.iter().find(|b| b.name() == send_backend)
                 {
-                    backend.request_tab(&session, target, d);
+                    let is_cross_project = t.from_directory
+                        .as_deref()
+                        .map(|rd| !crate::hub::project::same_project(d, rd))
+                        .unwrap_or(true);
+                    if is_cross_project {
+                        backend.request_tab(&session, target, d);
+                    }
+                }
+                if kind == "requester" {
+                    let _ = self.maybe_close_tab_after_requester_nudge(t, target, &session, directory);
                 }
             }
             Ok(false) => return self.busy_release(t, &key, target, kind),
             Err(err) => self.delivery_failed(t, kind, target, &session, &key, &err)?,
         }
+        Ok(())
+    }
+
+    /// Auto-close the agent's tab after a requester nudge succeeds, if no other work is queued and no open question
+    /// is pending for that agent. Never close the orchestrator's tab (hard exclusion).
+    fn maybe_close_tab_after_requester_nudge(
+        &self,
+        _t: &TaskRow,
+        target: &str,
+        session: &str,
+        directory: Option<&str>,
+    ) -> R<()> {
+        if target == "orchestrator" {
+            return Ok(());
+        }
+        let Some(d) = directory else { return Ok(()) };
+        let Some(backend) = self.backends.iter().find(|b| b.name() == "opencode") else {
+            return Ok(());
+        };
+        let has_pending_tasks = crate::store::nudge_checks::has_pending_tasks_for(&self.conn, target, d)?;
+        if has_pending_tasks {
+            return Ok(());
+        }
+        let has_open_questions = crate::store::nudge_checks::has_open_questions_for(&self.conn, target)?;
+        if has_open_questions {
+            return Ok(());
+        }
+        backend.request_close_tab(session, target, d);
         Ok(())
     }
 

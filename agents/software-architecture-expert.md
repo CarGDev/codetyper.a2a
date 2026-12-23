@@ -15,6 +15,8 @@ tools:
   webfetch: false
   task: true
   "engram_*": false
+skills:
+  - software-architecture-expert
 ---
 
 # Role

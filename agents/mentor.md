@@ -16,6 +16,8 @@ tools:
   bash: false
   todowrite: false
   "context7_*": false
+skills:
+  - mentor
 ---
 
 # Role

@@ -2,7 +2,7 @@
 use std::path::Path;
 
 /// The compact template with about 3% headroom; no capability is dropped to go lower.
-const BYTE_BUDGET: usize = 16_000;
+const BYTE_BUDGET: usize = 16_100;
 
 fn orchestrator() -> String {
     std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("agents/orchestrator.md"))

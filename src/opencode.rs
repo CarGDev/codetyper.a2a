@@ -14,6 +14,8 @@ pub struct AgentInfo {
     /// The model opencode resolved for this agent (frontmatter or `agents.<name>.model` in the config):
     /// `{id, providerID, variant?}`. A session stores its own model, so it has to be passed on create.
     pub model: Option<Value>,
+    /// Skills from the agent's frontmatter.
+    pub skills: Vec<String>,
 }
 
 type AgentCache =
@@ -43,12 +45,24 @@ pub fn agents(dir: Option<&str>) -> Result<Vec<AgentInfo>, String> {
             .ok_or_else(|| "agent.list returned no data".to_string())?
             .iter()
             .filter_map(|a| {
+                let skills = a
+                    .get("request")
+                    .and_then(|r| r.get("body"))
+                    .and_then(|b| b.get("skills"))
+                    .and_then(|s| s.as_array())
+                    .map(|arr| {
+                        arr.iter()
+                            .filter_map(|v| v.as_str().map(|s| s.to_string()))
+                            .collect()
+                    })
+                    .unwrap_or_default();
                 Some(AgentInfo {
                     id: a["id"].as_str()?.to_string(),
                     description: a["description"].as_str().unwrap_or("").to_string(),
                     mode: a["mode"].as_str().unwrap_or("").to_string(),
                     hidden: a["hidden"].as_bool().unwrap_or(false),
                     model: a.get("model").filter(|m| m.is_object()).cloned(),
+                    skills,
                 })
             })
             .collect();

@@ -2,6 +2,7 @@ use super::*;
 use std::time::{Duration, UNIX_EPOCH};
 
 const NEW: &[u8] = b"new text\n";
+const RDD_REVIEW_SKILL: &str = "skills/rdd-review/SKILL.md";
 
 fn file(bytes: &[u8]) -> Existing {
     Existing::File(bytes.to_vec())
@@ -187,12 +188,10 @@ fn ours_unchanged_needs_a_regular_file_with_the_recorded_hash() {
     let _ = std::fs::remove_dir_all(root);
 }
 
-const SKILL_REL: &str = "skills/rdd-review/SKILL.md";
-
 fn skill_text() -> String {
     let bytes = guarded_files()
         .into_iter()
-        .find(|(rel, _)| rel == SKILL_REL)
+        .find(|(rel, _)| rel == RDD_REVIEW_SKILL)
         .map(|(_, bytes)| bytes)
         .expect("the rdd-review skill is a guarded file");
     String::from_utf8(bytes).unwrap()

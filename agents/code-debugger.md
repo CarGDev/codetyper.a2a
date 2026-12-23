@@ -16,6 +16,8 @@ tools:
   task: true
   todowrite: true
   "engram_*": false
+skills:
+  - code-debugger
 ---
 
 # Role & Scope

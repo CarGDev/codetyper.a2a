@@ -15,6 +15,8 @@ tools:
   task: true
   "codegraph_*": false
   "engram_*": false
+skills:
+  - playwright-tester
 ---
 
 # Role

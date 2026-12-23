@@ -16,6 +16,8 @@ tools:
   task: false
   todowrite: false
   "context7_*": false
+skills:
+  - brain
 ---
 
 # Role

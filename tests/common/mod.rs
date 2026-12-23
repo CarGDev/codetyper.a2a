@@ -140,3 +140,38 @@ pub fn isolate_tmux<'a>(command: &'a mut Command, dir: &Path) -> &'a mut Command
         .env_remove("TMUX")
         .env_remove("TMUX_PANE")
 }
+
+/// Returns all skill names from templates/skills/ directory
+pub fn all_skills() -> Vec<String> {
+    let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let skills_dir = manifest_dir.join("templates/skills");
+
+    match std::fs::read_dir(&skills_dir) {
+        Ok(entries) => entries
+            .filter_map(|entry| {
+                entry.ok().and_then(|e| {
+                    let path = e.path();
+                    if path.is_dir() {
+                        path.file_name()
+                            .and_then(|name| name.to_str())
+                            .map(|s| s.to_string())
+                    } else {
+                        None
+                    }
+                })
+            })
+            .collect(),
+        Err(_) => vec![],
+    }
+}
+
+/// Returns the rdd-review skill path (backward compat constant)
+pub const RDD_REVIEW_SKILL: &str = "skills/rdd-review/SKILL.md";
+
+/// Returns all skill paths in the format "skills/<name>/SKILL.md"
+pub fn all_skill_paths() -> Vec<String> {
+    all_skills()
+        .into_iter()
+        .map(|name| format!("skills/{}/SKILL.md", name))
+        .collect()
+}

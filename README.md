@@ -14,7 +14,7 @@
 
 <p>
 <a href="https://github.com/CarGDev/codetyper.a2a/releases"><img src="https://img.shields.io/github/v/release/CarGDev/codetyper.a2a?style=for-the-badge&label=release" alt="Latest release"></a>
-<img src="https://img.shields.io/badge/version-4.0.2-2ac3de?style=for-the-badge" alt="Version 4.0.2">
+<img src="https://img.shields.io/badge/version-4.1.0-2ac3de?style=for-the-badge" alt="Version 4.1.0">
 <img src="https://img.shields.io/badge/Rust-1.89%2B-f74c00?style=for-the-badge&logo=rust&logoColor=white" alt="Rust 1.89+">
 <img src="https://img.shields.io/badge/macOS%20%C2%B7%20Linux-7aa2f7?style=for-the-badge" alt="Platform">
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg?style=for-the-badge" alt="License: Apache 2.0"></a>
@@ -77,6 +77,7 @@ Common commands (every command and flag is in [docs/REFERENCE.md](docs/REFERENCE
 | `oc trace <task>`         | timeline of one task: sender, claim, delivery, state changes                        |
 | `oc stats`                | tokens, cost and duration per agent (`--model` per model)                           |
 | `oc answer <task> <text>` | reply to a task that waits for you (`input-required`)                               |
+| `oc retry <task>`         | retry a stuck or lease-expired task (id or 8-char prefix)                           |
 | `oc cancel`               | cancel open tasks and interrupt the turns working on them                           |
 | `oc ensure`               | start the dispatcher and the status tab without opencode                            |
 | `oc stop`                 | stop this home's dispatchers                                                        |
@@ -134,7 +135,7 @@ The full guide, with every MCP server, is [docs/INSTALL.md](docs/INSTALL.md). Th
 
 ```sh
 brew install CarGDev/codetypera2a/codetypera2a      # Option A: Homebrew (the tap builds it)
-codetypera2a --version                                # codetypera2a 4.0.2
+codetypera2a --version                                # codetypera2a 4.1.0
 ```
 
 ```sh

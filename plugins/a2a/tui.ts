@@ -12,8 +12,35 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { a2aBin, tabsFile } from "./src/runtime-home.ts";
 
-const sameProject = (dir: string, cwd: string): boolean => {
+export const sameProject = (dir: string, cwd: string): boolean => {
   return cwd === dir || cwd.startsWith(dir + path.sep) || dir.startsWith(cwd + path.sep);
+};
+
+export const handleTabsMessage = (msg: any, context: any): boolean => {
+  const action = msg.action ?? "open";
+  if (!msg.sessionID || !msg.directory || !sameProject(String(msg.directory), process.cwd())) {
+    return false;
+  }
+  if (action === "open") {
+    context.ui.tabs.open(msg.sessionID);
+    context.ui.toast.show({
+      message: `a2a: ${msg.agent ?? "agent"} tab opened`,
+      variant: "info",
+    });
+    return true;
+  }
+  if (action === "close") {
+    if (!context.ui.tabs.enabled()) {
+      return false;
+    }
+    context.ui.tabs.close(msg.sessionID);
+    context.ui.toast.show({
+      message: `a2a: ${msg.agent ?? "agent"} tab closed`,
+      variant: "info",
+    });
+    return true;
+  }
+  return false;
 };
 
 export default Plugin.define({
@@ -91,14 +118,7 @@ export default Plugin.define({
           } catch {
             continue;
           }
-          if (!msg.sessionID || !msg.directory || !sameProject(String(msg.directory), process.cwd())) {
-            continue;
-          }
-          context.ui.tabs.open(msg.sessionID);
-          context.ui.toast.show({
-            message: `a2a: ${msg.agent ?? "agent"} tab opened`,
-            variant: "info",
-          });
+          handleTabsMessage(msg, context);
         }
       } catch {
         // file not there yet, or a transient read error: try again on the next tick

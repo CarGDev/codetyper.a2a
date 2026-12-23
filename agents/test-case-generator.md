@@ -15,6 +15,8 @@ tools:
   task: true
   todowrite: true
   "engram_*": false
+skills:
+  - test-case-generator
 ---
 
 # Role

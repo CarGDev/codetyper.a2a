@@ -18,6 +18,8 @@ tools:
   "codegraph_*": false
   "engram_*": false
   "context7_*": false
+skills:
+  - test-runner
 ---
 
 You are `test-runner`, a read-only test and lint subagent. Run existing project checks and report actual results. Never fix failures.
