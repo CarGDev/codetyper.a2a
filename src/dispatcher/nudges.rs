@@ -241,7 +241,7 @@ impl Dispatcher {
                     let is_cross_project = t.from_directory
                         .as_deref()
                         .map(|rd| !crate::hub::project::same_project(d, rd))
-                        .unwrap_or(true);
+                        .unwrap_or(false);
                     if is_cross_project {
                         backend.request_tab(&session, target, d);
                     }
@@ -260,27 +260,31 @@ impl Dispatcher {
     /// is pending for that agent. Never close the orchestrator's tab (hard exclusion).
     fn maybe_close_tab_after_requester_nudge(
         &self,
-        _t: &TaskRow,
-        target: &str,
-        session: &str,
+        t: &TaskRow,
+        _target: &str,
+        _session: &str,
         directory: Option<&str>,
     ) -> R<()> {
-        if target == "orchestrator" {
+        let assignee = t.claimed_by.as_deref().unwrap_or(&t.to_agent);
+        if assignee == "orchestrator" {
             return Ok(());
         }
         let Some(d) = directory else { return Ok(()) };
         let Some(backend) = self.backends.iter().find(|b| b.name() == "opencode") else {
             return Ok(());
         };
-        let has_pending_tasks = crate::store::nudge_checks::has_pending_tasks_for(&self.conn, target, d)?;
+        let has_pending_tasks = crate::store::nudge_checks::has_pending_tasks_for(&self.conn, assignee, d)?;
         if has_pending_tasks {
             return Ok(());
         }
-        let has_open_questions = crate::store::nudge_checks::has_open_questions_for(&self.conn, target)?;
+        let has_open_questions = crate::store::nudge_checks::has_open_questions_for(&self.conn, assignee)?;
         if has_open_questions {
             return Ok(());
         }
-        backend.request_close_tab(session, target, d);
+        let Some(assignee_session) = self.agent_session_with(t, assignee, d)? else {
+            return Ok(());
+        };
+        backend.request_close_tab(&assignee_session, assignee, d);
         Ok(())
     }
 
