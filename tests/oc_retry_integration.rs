@@ -73,6 +73,31 @@ fn oc_retry_successful_open_task() {
 }
 
 #[test]
+fn oc_retry_reopens_a_failed_task() {
+    let dir = sandbox("failed");
+    let d = seed(&dir);
+    let task_id = "failed-task-1234567890";
+    d.execute(
+        "INSERT INTO tasks (id, context_id, from_agent, to_agent, state, history, created_at, updated_at)
+         VALUES (?, 'ctx1', 'orchestrator', 'worker', 'failed', '[]', 't', 't')",
+        [task_id],
+    )
+    .expect("insert failed task");
+    let (output, success) = run_oc_command(&dir, &["oc", "retry", &task_id[..8], "--yes"]);
+    assert!(
+        success,
+        "a failed task is retried by its prefix. Output: {output}"
+    );
+    let state: String = d
+        .query_row("SELECT state FROM tasks WHERE id = ?", [task_id], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    assert_ne!(state, "failed", "the task was reopened");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn oc_retry_nonexistent_task_fails() {
     let dir = sandbox("nonexist");
     let _d = seed(&dir);

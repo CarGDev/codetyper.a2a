@@ -77,9 +77,9 @@ differs and the `a2a` MCP entry are brought to this release after a `<file>.bak-
 with `--force`. Chosen models stay (saved in `opencode.jsonc`, else the agent file's own `model:` line); other MCP
 entries and files that are not shipped are never touched.
 
-**Claude Code** writes to `~/.claude`: converted `agents/`, `commands/`, a lean `CLAUDE.md`, the `rdd-review` skill,
-`settings.json` (status line and four hooks, only when absent; backup `settings.json.bak-a2a`) and the MCP servers in
-`~/.claude.json` (backup `~/.claude.json.bak-<UTC>`). `init` remembers what it wrote in `.a2a-manifest.json`.
+**Claude Code** writes to `~/.claude`: converted `agents/`, `commands/`, a lean `CLAUDE.md`, the skills (one per agent
+plus `rdd-review`), `settings.json` (status line and four hooks, only when absent; backup `settings.json.bak-a2a`)
+and the MCP servers in `~/.claude.json` (backup `~/.claude.json.bak-<UTC>`). `init` remembers what it wrote in `.a2a-manifest.json`.
 
 `init` itself has no dry run (it writes as soon as you run it); `uninstall` and `reinstall` do (section 11). To see what
 `init` would change first, run `codetypera2a init --diff` with the same target flags: it prints, per file, create / update /
@@ -129,6 +129,7 @@ one tool and give the same result as picking only that tool on the screen; `--al
 | the agents, converted (`agents/`)                                                                                                                               | `~/.claude/agents/<name>.md` (model tier, tool list and color translated; `mode`, `steps` and `permission` have no Claude Code equivalent and are dropped)                                                          |
 | a lean `CLAUDE.md` (about 3 kB: authorization, blocking choices, A2A coordination and reports, RDD pointer, Engram, safety, language)                           | `~/.claude/CLAUDE.md`. A differing file (yours, edited or managed by gentle-ai) is replaced after a backup `CLAUDE.md.bak-<UTC timestamp>`; a symlink is never replaced. `uninstall` removes it only when unchanged |
 | the `rdd-review` skill (about 3 kB, loaded on demand when a gentle-ai review is due; also installed for opencode under `~/.config/opencode/skills/rdd-review/`) | `~/.claude/skills/rdd-review/SKILL.md`, with the same backup rules as `CLAUDE.md`, in opencode too. `uninstall` removes only unchanged copies (and the folder when empty); skills of yours are never touched        |
+| one skill per shipped agent (22, from `templates/skills/<agent>/`: its purpose, when to use it, its workflow); each agent file names it under `skills:`         | `~/.claude/skills/<agent>/SKILL.md` and `~/.config/opencode/skills/<agent>/SKILL.md`, with the same backup and uninstall rules as `rdd-review`                                                                      |
 | slash commands, converted (`commands/`)                                                                                                                         | `~/.claude/commands/` (`/plan-new`, `/plan-continue`, `/plan-status`, `/a2a-answer`, `/a2a-continue`, `/a2a-cancel`; opencode's `agent:` becomes "delegate to that subagent")                                       |
 | MCP servers `a2a`, `codegraph`, `context7`, `engram`, `playwright`                                                                                              | `~/.claude.json` (`mcpServers`, the user scope `claude mcp add --scope user` writes; backup `~/.claude.json.bak-<UTC>`; `a2a` is replaced by this release's entry, other existing entries are never overwritten)    |
 | a footer status line and four hooks (`SubagentStart`, `SubagentStop`, `UserPromptSubmit`, `SessionStart`)                                                       | `~/.claude/settings.json` (`statusLine`, `hooks`; backup `settings.json.bak-a2a`; only added when absent, your own status line and hooks are kept)                                                                  |

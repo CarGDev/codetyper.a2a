@@ -221,7 +221,9 @@ fn run_installs_converted_files_once_and_force_replaces_them() {
     );
     let fifth = run(&dirs, Path::new("/x/codetypera2a"), &opts, &no_claude).unwrap();
     let has_agents_zero_written = fifth[0].contains("0 written");
-    let has_pane_zero_written = fifth.iter().any(|l| l.contains("a2a pane mod") && l.contains("0 written"));
+    let has_pane_zero_written = fifth
+        .iter()
+        .any(|l| l.contains("a2a pane mod") && l.contains("0 written"));
     assert!(
         has_agents_zero_written && has_pane_zero_written,
         "an up-to-date install writes 0 files: {fifth:?}"

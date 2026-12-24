@@ -21,7 +21,9 @@ Each entry: purpose, required args, who may call, idempotent?
 
 - **`register_agent`** — publish/update an AgentCard, report live tools. Req: `name`. Any agent, about itself.
   Yes (upsert).
-- **`list_agents`** — discover agents, filterable by capability. No required args. Any agent. Yes (read).
+- **`list_agents`** — discover agents, filterable by capability. No required args. Any agent. Yes (read). Each
+  card's `skills` come from the `skills:` list of the agent's file (else from what it registered or opencode
+  reports), at most 16 plain names of up to 64 characters.
 - **`send_message`** — create a task, reply, or add a requirement. Req: `from`. Any agent; `requirement=true`
   only the requester. A new task with `idempotencyKey` returns the existing one, `duplicate: true`, on repeat.
 - **`inbox`** — check assignee/requester notices. Req: `agent`. Any agent, about itself. Yes (marks seen unless

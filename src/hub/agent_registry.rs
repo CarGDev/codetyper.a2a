@@ -79,3 +79,17 @@ pub fn record(conn: &Connection, agent: &str, config: &Configuration) -> Result<
     .map_err(db_err)?;
     Ok(id)
 }
+
+/// Follow the agent file in a card seeded from it: an older release stored such cards without skills.
+pub fn set_file_card_skills(
+    conn: &Connection,
+    agent: &str,
+    skills: &[String],
+) -> Result<(), String> {
+    conn.execute(
+        "UPDATE agents SET card = json_set(card, '$.skills', json(?)) WHERE name = ? AND json_extract(card, '$.source') = 'agent-file'",
+        params![serde_json::json!(skills).to_string(), agent],
+    )
+    .map(|_| ())
+    .map_err(db_err)
+}

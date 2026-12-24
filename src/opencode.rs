@@ -14,7 +14,7 @@ pub struct AgentInfo {
     /// The model opencode resolved for this agent (frontmatter or `agents.<name>.model` in the config):
     /// `{id, providerID, variant?}`. A session stores its own model, so it has to be passed on create.
     pub model: Option<Value>,
-    /// Skills from the agent's frontmatter.
+    /// Skills opencode reports for the agent (cleaned); see `agents` for where they come from.
     pub skills: Vec<String>,
 }
 
@@ -45,17 +45,13 @@ pub fn agents(dir: Option<&str>) -> Result<Vec<AgentInfo>, String> {
             .ok_or_else(|| "agent.list returned no data".to_string())?
             .iter()
             .filter_map(|a| {
-                let skills = a
-                    .get("request")
-                    .and_then(|r| r.get("body"))
-                    .and_then(|b| b.get("skills"))
-                    .and_then(|s| s.as_array())
-                    .map(|arr| {
-                        arr.iter()
-                            .filter_map(|v| v.as_str().map(|s| s.to_string()))
-                            .collect()
-                    })
-                    .unwrap_or_default();
+                // opencode's agent has no skills field: a V1 agent file's unknown `skills:` key is migrated into
+                // its `request.body` (kept, never sent to the model). A V2 file drops it, so this is a fallback only.
+                let skills = crate::hub::agent_skills::from_json(
+                    a.get("request")
+                        .and_then(|r| r.get("body"))
+                        .and_then(|b| b.get("skills")),
+                );
                 Some(AgentInfo {
                     id: a["id"].as_str()?.to_string(),
                     description: a["description"].as_str().unwrap_or("").to_string(),

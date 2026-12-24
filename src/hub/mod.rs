@@ -1,4 +1,5 @@
 pub mod agent_registry;
+pub mod agent_skills;
 pub mod artifacts;
 pub mod auth;
 mod backup;

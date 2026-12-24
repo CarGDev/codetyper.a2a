@@ -443,6 +443,9 @@ mod server_scope_tests;
 mod server_send;
 #[path = "server_sessions.rs"]
 mod server_sessions;
+#[cfg(test)]
+#[path = "../../tests/unit/hub/server_skills_tests.rs"]
+mod server_skills_tests;
 #[path = "server_tasks.rs"]
 mod server_tasks;
 #[cfg(test)]

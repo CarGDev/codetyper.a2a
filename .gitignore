@@ -166,3 +166,8 @@ Cargo.lock
 
 # MSVC Windows builds of rustc generate these, which store debugging information
 *.pdb
+
+# Scratch harness output and Python caches: never part of the product
+tmp-harness-test/
+__pycache__/
+*.pyc

@@ -164,7 +164,8 @@ ENV:
   DISPATCH_BACKEND, DISPATCH_BACKEND_<AGENT>  run all / one agent on claude or opencode (default opencode)
   DISPATCH_ONLY  claude | opencode: never build, ask or wake the other runtime (optional; a runtime with
                  no open work is not contacted anyway)
-   DISPATCH_SHOW_TABS  0 = never open an opencode TUI tab when a task is delivered (default on; set to 0 to suppress)
+  DISPATCH_SHOW_TABS  0 = never open or close an opencode TUI tab for a delivery (default on; Claude's tmux
+                 follow windows use DISPATCH_AUTO_OPEN instead)
   A2A_CREDENTIAL_FILE  one-shot 0600 credential the trusted runtime hands the hub; used only when
                  <runtime home>/auth/trusted-keys exists (then only the signed orchestrator can create tasks)
   A2A_CLAUDE_AUTH  auto | subscription | api: which credentials headless Claude turns use when both a

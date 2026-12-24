@@ -99,7 +99,7 @@ impl Hub {
             let card = json!({
                 "name": name,
                 "description": a.get("description").and_then(Value::as_str).unwrap_or(""),
-                "skills": a.get("skills").cloned().unwrap_or(json!([])),
+                "skills": crate::hub::agent_skills::from_json(a.get("skills")),
                 "tags": a.get("tags").cloned().unwrap_or(json!([])),
                 "source": "registered",
             });
@@ -214,15 +214,21 @@ impl Hub {
             .then(|| crate::opencode::agents(s(a, "directory")).ok())
             .flatten();
         if let Some(known) = known {
+            let agent_dir = crate::paths::agent_dir();
             for ag in known {
                 let named = query.is_some_and(|q| q.eq_ignore_ascii_case(&ag.id));
                 if ag.hidden && !want_hidden && !named {
                     cards.retain(|c| c["name"] != json!(ag.id));
                     continue;
                 }
+                // our agent file is the source of an agent's skills; opencode's report only fills in for others
+                let mut skills = crate::hub::agent_skills::of_agent_file(&agent_dir, &ag.id);
+                if skills.is_empty() {
+                    skills = ag.skills;
+                }
                 let card = json!({
                     "name": ag.id, "description": ag.description, "mode": ag.mode,
-                    "skills": ag.skills, "source": "opencode", "hidden": ag.hidden,
+                    "skills": skills, "source": "opencode", "hidden": ag.hidden,
                 });
                 match cards.iter_mut().find(|c| c["name"] == json!(ag.id)) {
                     Some(existing) => *existing = card,
@@ -299,14 +305,16 @@ pub(super) fn seed_agent_cards(conn: &Connection, dir: &Path) {
                 .unwrap_or_default()
         };
         let description = quotes.replace_all(&cap(&desc_re), "").into_owned();
+        let skills = crate::hub::agent_skills::from_frontmatter(head);
         let card = json!({
             "name": name, "description": description, "mode": cap(&mode_re).trim(),
-            "skills": [], "source": "agent-file",
+            "skills": skills, "source": "agent-file",
         });
         let _ = conn.execute(
             "INSERT OR IGNORE INTO agents (name, card, status, created_at, updated_at) VALUES (?, ?, 'active', ?, ?)",
             params![name, card.to_string(), now(), now()],
         );
+        let _ = crate::store::agents::set_file_card_skills(conn, &name, &skills);
         // which version of the agent's file an execution ran under, and what that file allows or forbids
         let checksum: String = Sha256::digest(text.as_bytes())
             .iter()
@@ -333,7 +341,7 @@ pub(super) fn seed_agent_cards(conn: &Connection, dir: &Path) {
                 model: model.as_deref(),
                 source_path: path.to_str(),
                 checksum: &checksum,
-                skills: &[],
+                skills: &skills,
             },
         );
     }

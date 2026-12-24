@@ -4,29 +4,55 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project aims to follow
 [Semantic Versioning](https://semver.org/).
 
-## [4.1.0] - unreleased
+## [4.1.0] - 2026-12-23
 
 ### Added
 
-- `oc retry <task-id|8-char-prefix>` command: retry stuck or lease-expired tasks directly from CLI
-  without an agent session. Reuses existing retry budget and side-effect validation.
-- `DISPATCH_SHOW_TABS=0` env var: suppress the automatic opening of opencode TUI tabs when the dispatcher
-  delivers a task to an agent. Dispatch behavior is unchanged; only the tab side effect is suppressed.
-- Auto-close opencode TUI tabs after a task completes, if no other work is queued and no open question is
-  pending for that agent. Never auto-closes the orchestrator's main tab (hard exclusion); this keeps the user's
-  primary interface always available even after task delivery. The auto-close request respects DISPATCH_SHOW_TABS=0.
-- **22 new installable skill files** (`templates/skills/<agent-name>/SKILL.md`): one for each agent (api-design-architect,
-  architect, brain, build, code-debugger, code-reviewer, doc-lookup, git-historian, mentor, orchestrator, owasp-guardian,
-  plan, playwright-tester, pr-commenter, pr-reviewer, react-frontend-expert, security-scanner, software-architecture-expert,
-  summarizer, test-case-generator, test-runner, typescript-mcp-expert). Installed via `codetypera2a init` with the same
-  generic mechanism as agent templates; they define each agent's focused capabilities and specialized workflow.
-- `a2a_list_agents` now returns populated `skills` arrays (previously empty): fixed by reading OpenCode's `/api/agent`
-  response correctly (`request.body.skills`) instead of a hardcoded empty array. Agent discovery tools and UI can now
-  route work based on declared capabilities.
-- **Dispatcher tabs: same-project delivery no longer auto-opens tabs.** A task delivered within the same project as its
-  requester (e.g., requester in `/path/to/project` sending work to an agent also in `/path/to/project`) now skips the tab
-  write to `tabs.jsonl`. Only genuine cross-project dispatches trigger tab auto-open, matching the original intent and
-  avoiding tab clutter for internal work.
+- **`oc retry <task>`** (id or 8-character prefix): retry a failed, lease-expired or stuck task from the terminal,
+  without an agent session. It finds every task `retry_task` can reopen (`failed`, `rejected` and the open states)
+  and acts as the task's requester through the hub's `retry_task`, so the same retry budget and side-effect check
+  apply. `--reason <text>` records why; in a terminal it asks to confirm unless `--yes` is given. Like `oc cancel` it
+  is a local command and is not subject to the trusted-keys check of MCP connections (documented under Caller
+  identity).
+- **One skill per agent.** 22 skill files (`templates/skills/<agent>/SKILL.md`: what the agent is for, when to use it,
+  its workflow) are installed by `codetypera2a init` next to `rdd-review`, for Claude Code (`~/.claude/skills/`) and
+  opencode (`<config>/skills/`), with the same backup, symlink and uninstall rules. Each agent file names its skill
+  under `skills:`, and the orchestrator registers with `skills:["orchestrator"]`.
+- **Agent cards list their skills.** `a2a_list_agents` now reports each agent's skills, read from the `skills:` list
+  of its agent file (else from what it registered or what opencode reports). Every source is cleaned the same way:
+  at most 16 names of at most 64 plain characters (`src/hub/agent_skills.rs`). Cards an earlier release stored from an
+  agent file pick up their skills on the next start.
+- **opencode tabs close by themselves.** Each time the requester is woken about a task, the assignee's opencode tab is
+  closed when the assignee has no open task left in that project and no open question. The orchestrator's tab is
+  never closed. The TUI plugin handles `{"action":"close"}` lines in `tabs.jsonl`.
+- **`DISPATCH_SHOW_TABS=0`** stops the dispatcher from opening or closing opencode TUI tabs. Delivery itself is
+  unchanged. Claude's tmux follow windows keep their own switch, `DISPATCH_AUTO_OPEN=0`.
+
+### Changed
+
+- **opencode tabs open only for work in another project.** A task delivered to an agent in the requester's own project
+  no longer opens that agent's tab (a task whose requester folder is unknown counts as the same project), so internal
+  work does not clutter the TUI. Headless Claude turns still get their tmux follow window for every delivery.
+- `oc retry` lives in its own module (`src/launcher/oc_retry.rs`); its unit tests now call the same lookup the
+  command uses instead of a copy of its SQL.
+
+### Fixed
+
+- **Claude agents got no tmux window for work in their own project.** The new same-project rule for tabs was applied
+  to every runtime, and for Claude it suppressed the follow window, the only place a headless turn can be watched. It
+  now applies to opencode tabs only (`shows_session` in `src/dispatcher/nudges.rs`, with unit tests). This is what
+  failed CI (`a_claude_turn_gets_its_own_tmux_window_and_closing_it_does_not_cancel_the_turn`).
+- **`oc retry` could not find a failed or lease-expired task**, the case it was made for: it searched only the open
+  states. It now searches what `retry_task` reopens (unit tests per state and an end-to-end retry of a failed task).
+- **A tab could close while its agent still had work in the same project.** The auto-close looked for open tasks in
+  the exact folder, while sessions and tabs are one per agent per project; it now checks the whole project.
+- **Skills from opencode were read from a field opencode does not define.** opencode's agent has no `skills`; the
+  value only appeared as `request.body.skills` for V1-style agent files (and a V2 file drops it). The agent file is
+  now the source, and opencode's value is a cleaned fallback.
+- The help text lines up `DISPATCH_SHOW_TABS` with the other variables. `docs/REFERENCE.md` lists `oc retry`, the tab
+  behavior and the `orchestration` eval scenario; `docs/INSTALL.md` lists the per-agent skills.
+- `.gitignore` keeps scratch harness output and Python caches (`tmp-harness-test/`, `__pycache__/`, `*.pyc`) out of
+  the repository.
 
 ## [4.0.2] - 2026-12-21
 

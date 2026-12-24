@@ -237,17 +237,13 @@ impl Dispatcher {
                 ));
                 if let (true, Some(d)) = (kind == "assignee", directory)
                     && let Some(backend) = self.backends.iter().find(|b| b.name() == send_backend)
+                    && shows_session(&send_backend, d, t.from_directory.as_deref())
                 {
-                    let is_cross_project = t.from_directory
-                        .as_deref()
-                        .map(|rd| !crate::hub::project::same_project(d, rd))
-                        .unwrap_or(false);
-                    if is_cross_project {
-                        backend.request_tab(&session, target, d);
-                    }
+                    backend.request_tab(&session, target, d);
                 }
                 if kind == "requester" {
-                    let _ = self.maybe_close_tab_after_requester_nudge(t, target, &session, directory);
+                    let _ =
+                        self.maybe_close_tab_after_requester_nudge(t, target, &session, directory);
                 }
             }
             Ok(false) => return self.busy_release(t, &key, target, kind),
@@ -273,11 +269,13 @@ impl Dispatcher {
         let Some(backend) = self.backends.iter().find(|b| b.name() == "opencode") else {
             return Ok(());
         };
-        let has_pending_tasks = crate::store::nudge_checks::has_pending_tasks_for(&self.conn, assignee, d)?;
+        let has_pending_tasks =
+            crate::store::nudge_checks::has_pending_tasks_for(&self.conn, assignee, d)?;
         if has_pending_tasks {
             return Ok(());
         }
-        let has_open_questions = crate::store::nudge_checks::has_open_questions_for(&self.conn, assignee)?;
+        let has_open_questions =
+            crate::store::nudge_checks::has_open_questions_for(&self.conn, assignee)?;
         if has_open_questions {
             return Ok(());
         }
@@ -452,6 +450,14 @@ pub(super) use super::prompts::{nudge_text, size_note};
 
 pub(super) const NUDGE_LEASE_MS: i64 = 60_000;
 
+/// Whether delivering a task to `dir` shows the assignee's session to the user. Claude's follow window is the only
+/// place a headless turn can be watched, so it always opens. An opencode TUI tab opens only for a delivery to another
+/// project than the requester's (an unknown requester directory counts as the same project).
+pub(super) fn shows_session(backend: &str, dir: &str, requester_dir: Option<&str>) -> bool {
+    backend != "opencode"
+        || requester_dir.is_some_and(|rd| !crate::hub::project::same_project(dir, rd))
+}
+
 /// The instant `ms` from now (negative = before), as the hub writes timestamps. Never panics: the offset is clamped to
 /// about 100 years either way, and an instant that still does not fit is "now".
 pub(super) fn iso_after_ms(ms: i64) -> String {
@@ -463,3 +469,7 @@ pub(super) fn iso_after_ms(ms: i64) -> String {
         .unwrap_or(now)
         .to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/dispatcher/nudges_tests.rs"]
+mod tests;
